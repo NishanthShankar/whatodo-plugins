@@ -28,6 +28,9 @@ export const NO_NOTE = ["no", "nope", "none", "nothing", "no note", "no notes", 
 
 /** On a bill that is kept and not yet filed. */
 export const KEPT = fixed("👍");
+/** The two answers to the yes for statements sent in WhatsApp, in this order (the vote is read by its place). */
+export const STATEMENTS_YES_OPTION = fixed("Yes, keep them");
+export const STATEMENTS_NO_OPTION = fixed("No");
 
 /**
  * Emoji that never stand for a book: they mean "done" everywhere in Zelfred, and ❌ will mean
@@ -87,6 +90,21 @@ export const copy = {
   // ── Answers ──
   /** A reply named two books, or none: which one. */
   whichBook: msg(["Which folder is this bill for?"]),
+  // Statements sent in WhatsApp (docs/billkeeper-statements-paths.md). The yes asked once, with its own words, since
+  // here the file reaches my Makers' server; the file sent before the yes was neither read nor deleted.
+  statementsAsk: msg([
+    "Before I read statements sent here: I'd read the file on my Makers' server, once, and keep only each payment's date, amount and what the bank wrote beside it, with long numbers hidden. The file isn't kept, and I delete your message from this chat. I can read the payments, the names of people you paid included. I haven't read this one, and it's still here.",
+  ]),
+  statementsAskPoll: msg(["Keep payments from statements sent here?"]),
+  statementsAgain: msg(["Thank you. Send the statement again and I'll read it."]),
+  statementsNo: msg(["Understood. I won't read statements sent here. Your page can still take one."]),
+  statementKept: msg<{ count: number; open: number; deleted: boolean }>([
+    ({ count, open, deleted }) =>
+      `Kept ${count} ${count === 1 ? "payment" : "payments"}${open ? `; ${open} ${open === 1 ? "has" : "have"} no bill yet` : ", each with its bill or needing none"}. ${deleted ? "I deleted the file from this chat." : "I couldn't delete your message; please delete it yourself."}`,
+  ]),
+  statementEmpty: msg<{ deleted: boolean }>([
+    ({ deleted }) => `Sorry, I couldn't find any payments in that file. ${deleted ? "I deleted it from this chat." : "I couldn't delete your message; please delete it yourself."}`,
+  ]),
   /** The person sent "books". */
   books: msg<{ books: BookLine[]; more: number }>([
     ({ books, more }) => `Your folders:\n\n${bookList(books)}${more ? `\n\n${more} more on your page, without an emoji.` : ""}`,

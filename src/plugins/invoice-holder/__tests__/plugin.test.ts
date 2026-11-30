@@ -1162,3 +1162,27 @@ describe("invoice-holder: 1.17.0, bulk no bill", () => {
     expect(Object.entries(t.dump()).filter(([k]) => k.startsWith("lines/")).every(([, v]) => (v as { quiet: boolean; text: string }).quiet && (v as { text: string }).text === "")).toBe(true);
   });
 });
+
+describe("invoice-holder: 1.18.0, a statement sent in WhatsApp", () => {
+  const kit = () => createTestKit({ today: "2026-11-30", hour: 10 });
+  const row = (date: string, text: string, amount: number) => ({ date, text, amount, dir: "debit" as const, key: (date + text).padEnd(64, "0").replace(/[^0-9a-f]/g, "0").slice(0, 64) });
+
+  it("asks first with a poll, keeps nothing before the yes, records the yes with its words", async () => {
+    const t = kit();
+    await t.message(plugin, "", null, null, undefined, undefined, { statement: { ask: true, name: null, rows: [], deleted: false } });
+    expect(t.asked.at(-1)!.options).toEqual(["Yes, keep them", "No"]);
+    expect(Object.keys(t.dump()).some((k) => k.startsWith("lines/"))).toBe(false);
+    await t.answer(plugin, t.asked.at(-1)!.ref, 0);
+    expect((t.dump()["state/statementsYesChat"] as { words: string }).words).toMatch(/Makers' server/);
+    expect(t.sent.at(-1)!.text).toMatch(/Send the statement again/);
+  });
+
+  it("keeps the payments, says how many and that the file was deleted, or that it couldn't be", async () => {
+    const t = kit();
+    await t.message(plugin, "", null, null, undefined, undefined, { statement: { ask: false, name: "HDFC ••••", rows: [row("2026-11-02", "UPI SHOP", 120), row("2026-11-03", "UPI CAFE", 80)], deleted: true } });
+    expect(Object.keys(t.dump()).filter((k) => k.startsWith("lines/"))).toHaveLength(2);
+    expect(t.sent.at(-1)!.text).toMatch(/Kept 2 payments; 2 have no bill yet\. I deleted the file from this chat\./);
+    await t.message(plugin, "", null, null, undefined, undefined, { statement: { ask: false, name: null, rows: [], deleted: false } });
+    expect(t.sent.at(-1)!.text).toMatch(/couldn't find any payments.*please delete it yourself/);
+  });
+});

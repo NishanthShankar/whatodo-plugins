@@ -1,5 +1,5 @@
 import { definePlugin, type Json, type Kit, type MailEvent, type Photo, type Sender } from "../../sdk";
-import { BOOK_EMOJI, BOOKS, BOOKS_TOO, MAIL_SUMMARY_MANY, MAIL_SUMMARY_ONE, NO_NOTE, copy, KEPT, money, NEVER_A_BOOK, type BookLine } from "./copy";
+import { BOOK_EMOJI, BOOKS, BOOKS_TOO, STATEMENTS_NO_OPTION, STATEMENTS_YES_OPTION, MAIL_SUMMARY_MANY, MAIL_SUMMARY_ONE, NO_NOTE, copy, KEPT, money, NEVER_A_BOOK, type BookLine } from "./copy";
 import { fit, lineOf, mask, notRound, sureOf, type BillForMatch, type Line, type Statement } from "./statements";
 import { bare, cleanGst, cleanName, CURRENCIES, MAX_NAME, MAX_NOTE, oneEmoji, readWords, type Currency } from "./words";
 
@@ -553,6 +553,28 @@ async function autoMatch(kit: Kit) {
   }
 }
 
+/**
+ * Keeps a statement's payments, from the page or from WhatsApp: each row checked and masked again here, repeats (by the
+ * key made from the raw row) kept once, then matched. Null when the file had no payments at all.
+ */
+async function keepStatement(kit: Kit, source: Statement["source"], rawName: unknown, rows: unknown[]) {
+  const id = kit.id();
+  const seen = new Set((await kit.store.list<Line>("lines")).map((l) => l.data.key).filter(Boolean));
+  const all = rows.slice(0, 5000).map((r) => lineOf(r, id)).filter((l): l is Line => !!l);
+  if (!all.length) return null;
+  const lines = all.filter((l) => !l.key || !seen.has(l.key));
+  if (!lines.length) return { id: null, kept: 0, again: all.length, open: 0 };
+  const dates = lines.map((l) => l.date).sort();
+  // A bank export is often named with the account number: masked like a line.
+  const name = typeof rawName === "string" ? mask(rawName).slice(0, 80) || null : null;
+  const st: Statement = { v: 1, source, name, at: kit.now, by: kit.person.id ?? null, book: null, from: dates[0], to: dates[dates.length - 1], count: lines.length };
+  await kit.store.put("statements", id, st as unknown as Json);
+  for (const l of lines) await kit.store.put("lines", kit.id(), l as unknown as Json);
+  await autoMatch(kit);
+  const open = (await kit.store.list<Line>("lines")).filter((l) => l.data.statement === id && !l.data.bill && !l.data.quiet && !l.data.kind).length;
+  return { id, kept: lines.length, again: all.length - lines.length, open };
+}
+
 /** The statements and their lines for the page: each open debit line with up to 3 bills that could be the one. */
 async function statementsView(kit: Kit, bills: { key: string; data: Bill }[]) {
   const statements = await kit.store.list<Statement>("statements");
@@ -833,7 +855,7 @@ function wordsOf(text: string | null): { name: string | null; note: string | nul
 
 export default definePlugin({
   id: "invoice-holder",
-  version: "1.17.0",
+  version: "1.18.0",
   sdk: "1",
   name: "BillKeeper",
   icon: "📑",
@@ -845,7 +867,7 @@ export default definePlugin({
   // Tier 2: it stores a photo for every bill.
   tier: 2,
   // "sort": jev picks a mailed bill's folder from its seller's name, only when nothing else fits (since 1.7.0).
-  permissions: ["photos", "mail", "sort"],
+  permissions: ["photos", "mail", "sort", "statements"],
   // Being tried out first: only people Zelfred allows can add it.
   unlisted: true,
   listing: {
@@ -867,6 +889,17 @@ export default definePlugin({
   help: copy.help(),
 
   async onMessage(event, kit) {
+    // A statement sent in the group (SDK 1.42.0): read by Zelfred, masked payments only, the file never here.
+    if (event.statement) {
+      if (event.statement.ask) {
+        kit.send(copy.statementsAsk());
+        kit.ask(copy.statementsAskPoll(), [STATEMENTS_YES_OPTION, STATEMENTS_NO_OPTION], { ref: { kind: "statementsYes" } as unknown as Json, confirm: false });
+        return;
+      }
+      const r = await keepStatement(kit, "whatsapp", event.statement.name, event.statement.rows);
+      if (!r) return kit.send(copy.statementEmpty({ deleted: event.statement.deleted }));
+      return kit.send(copy.statementKept({ count: r.kept, open: r.open, deleted: event.statement.deleted }));
+    }
     const text = event.text.trim().replace(/\s+/g, " ");
     // A PDF sent in the group (SDK 1.41.0) is a bill like a photo; Zelfred reads it right after and answers onFileRead.
     const pdfs = (event as { files?: { id: string; type: string; size: number; name?: string }[] }).files ?? [];
@@ -1089,6 +1122,14 @@ export default definePlugin({
   },
 
   async onAnswer(event, kit) {
+    if ((event.ref as { kind?: string } | null)?.kind === "statementsYes") {
+      kit.close(event.ref as unknown as Json);
+      if (event.choice !== 0) return kit.send(copy.statementsNo());
+      // The yes for statements sent in WhatsApp, kept with its date and the question's words. The platform reads the
+      // next file only once this exists.
+      await kit.store.put("state", "statementsYesChat", { at: kit.now, words: `${copy.statementsAsk()} ${copy.statementsAskPoll()}`, by: senderOf(event.sender) } as unknown as Json);
+      return kit.send(copy.statementsAgain());
+    }
     if (!isWhichRef(event.ref)) return;
     kit.close(event.ref as unknown as Json);
     const bookId = event.ref.books[event.choice];
@@ -1143,30 +1184,16 @@ export default definePlugin({
       },
       /** A statement read from a CSV on the page: its lines are kept (masked, checked here) and tied to bills. */
       async addStatement(kit, args) {
-        const rows = Array.isArray(args.rows) ? args.rows.slice(0, 5000) : [];
-        const id = kit.id();
-        // The same spend uploaded twice (overlapping months) is kept once, by the key the browser made from its raw row.
-        const seen = new Set((await kit.store.list<Line>("lines")).map((l) => l.data.key).filter(Boolean));
-        const all = rows.map((r) => lineOf(r, id)).filter((l): l is Line => !!l);
-        const lines = all.filter((l) => !l.key || !seen.has(l.key));
-        if (!all.length) throw new Error("I couldn't find any payments in that file.");
         // The person's yes, once, at the first upload, kept with its date and the words shown (the owner, 2026-11-30:
         // "yes, if they agree to it. ask once when they upload. record the consent").
-        const consent = await kit.store.get<{ at: number; words: string }>("state", "statementsYes");
-        if (!consent) {
+        if (!(await kit.store.get("state", "statementsYes"))) {
           const words = typeof args.consent === "string" ? args.consent.slice(0, 2000) : "";
           if (!words) throw new Error("Not kept: the page must ask first.");
           await kit.store.put("state", "statementsYes", { at: kit.now, words, by: kit.person.id ?? null } as unknown as Json);
         }
-        if (!lines.length) return { id: null, kept: 0, again: all.length } as unknown as Json;
-        const dates = lines.map((l) => l.date).sort();
-        // A bank export is often named with the account number: masked like a line.
-        const name = typeof args.name === "string" ? mask(args.name).slice(0, 80) || null : null;
-        const st: Statement = { v: 1, source: "page", name, at: kit.now, by: kit.person.id ?? null, book: null, from: dates[0], to: dates[dates.length - 1], count: lines.length };
-        await kit.store.put("statements", id, st as unknown as Json);
-        for (const l of lines) await kit.store.put("lines", kit.id(), l as unknown as Json);
-        await autoMatch(kit);
-        return { id, kept: lines.length, again: all.length - lines.length } as unknown as Json;
+        const r = await keepStatement(kit, "page", args.name, Array.isArray(args.rows) ? args.rows : []);
+        if (!r) throw new Error("I couldn't find any payments in that file.");
+        return { id: r.id, kept: r.kept, again: r.again } as unknown as Json;
       },
       /** Which folder a statement's account belongs to: its tied bills in no folder go there. */
       async setStatementBook(kit, args) {
