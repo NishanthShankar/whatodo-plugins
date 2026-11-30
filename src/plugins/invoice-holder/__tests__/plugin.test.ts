@@ -1186,3 +1186,17 @@ describe("invoice-holder: 1.18.0, a statement sent in WhatsApp", () => {
     expect(t.sent.at(-1)!.text).toMatch(/couldn't find any payments.*please delete it yourself/);
   });
 });
+
+describe("invoice-holder: 1.18.0, whose yes", () => {
+  it("another member's vote changes nothing; a no is remembered", async () => {
+    const t = createTestKit({ today: "2026-11-30", hour: 10 });
+    await t.message(plugin, "", null, null, undefined, undefined, { statement: { ask: true, name: null, rows: [], deleted: false } });
+    const ref = t.asked.at(-1)!.ref;
+    // Another member's vote never reaches an app without "members" (convex/asks.ts, ownerFor): the kit refuses it too.
+    await expect(t.answer(plugin, ref, 0, { id: "friend", owner: false })).rejects.toThrow(/members/);
+    expect(t.dump()["state/statementsYesChat"]).toBeUndefined();
+    await t.answer(plugin, ref, 1);
+    await t.message(plugin, "", null, null, undefined, undefined, { statement: { ask: true, name: null, rows: [], deleted: false } });
+    expect(t.sent.at(-1)!.text).toMatch(/asked me not to read/);
+  });
+});

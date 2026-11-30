@@ -98,6 +98,10 @@ export const copy = {
   statementsAskPoll: msg(["Keep payments from statements sent here?"]),
   statementsAgain: msg(["Thank you. Send the statement again and I'll read it."]),
   statementsNo: msg(["Understood. I won't read statements sent here. Your page can still take one."]),
+  statementsStillNo: msg(["You asked me not to read statements sent here, so I haven't. Your page can still take one."]),
+  statementAgain: msg<{ deleted: boolean }>([
+    ({ deleted }) => `I had every payment in that file already. ${deleted ? "I deleted it from this chat." : "I couldn't delete your message; please delete it yourself."}`,
+  ]),
   statementKept: msg<{ count: number; open: number; deleted: boolean }>([
     ({ count, open, deleted }) =>
       `Kept ${count} ${count === 1 ? "payment" : "payments"}${open ? `; ${open} ${open === 1 ? "has" : "have"} no bill yet` : ", each with its bill or needing none"}. ${deleted ? "I deleted the file from this chat." : "I couldn't delete your message; please delete it yourself."}`,

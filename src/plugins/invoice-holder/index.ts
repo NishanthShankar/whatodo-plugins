@@ -892,12 +892,15 @@ export default definePlugin({
     // A statement sent in the group (SDK 1.42.0): read by Zelfred, masked payments only, the file never here.
     if (event.statement) {
       if (event.statement.ask) {
+        // They said no before: one short line, not the whole question again.
+        if (await kit.store.get("state", "statementsNoChat")) return kit.send(copy.statementsStillNo());
         kit.send(copy.statementsAsk());
         kit.ask(copy.statementsAskPoll(), [STATEMENTS_YES_OPTION, STATEMENTS_NO_OPTION], { ref: { kind: "statementsYes" } as unknown as Json, confirm: false });
         return;
       }
       const r = await keepStatement(kit, "whatsapp", event.statement.name, event.statement.rows);
       if (!r) return kit.send(copy.statementEmpty({ deleted: event.statement.deleted }));
+      if (!r.kept) return kit.send(copy.statementAgain({ deleted: event.statement.deleted }));
       return kit.send(copy.statementKept({ count: r.kept, open: r.open, deleted: event.statement.deleted }));
     }
     const text = event.text.trim().replace(/\s+/g, " ");
@@ -1123,8 +1126,14 @@ export default definePlugin({
 
   async onAnswer(event, kit) {
     if ((event.ref as { kind?: string } | null)?.kind === "statementsYes") {
+      // Only the account's own person answers for their statements: another member's vote changes nothing.
+      if (!event.sender?.owner) return;
       kit.close(event.ref as unknown as Json);
-      if (event.choice !== 0) return kit.send(copy.statementsNo());
+      if (event.choice !== 0) {
+        await kit.store.put("state", "statementsNoChat", { at: kit.now } as unknown as Json);
+        return kit.send(copy.statementsNo());
+      }
+      await kit.store.delete("state", "statementsNoChat");
       // The yes for statements sent in WhatsApp, kept with its date and the question's words. The platform reads the
       // next file only once this exists.
       await kit.store.put("state", "statementsYesChat", { at: kit.now, words: `${copy.statementsAsk()} ${copy.statementsAskPoll()}`, by: senderOf(event.sender) } as unknown as Json);
