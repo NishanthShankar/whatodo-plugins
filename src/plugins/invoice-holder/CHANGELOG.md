@@ -2,6 +2,18 @@
 
 All notable changes to this plugin. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.17.0] - 2026-11-30
+
+### Added
+- Statements (the owner): a bank or card statement uploaded on the page (a CSV read in the browser) is kept as lines, each with its date, its description with every run of 6 or more digits masked, its amount and debit or credit. No balance, no account number.
+- Each debit line is checked against the bills, in BillKeeper's own code, never jev: same currency, amount equal (or within 1%), the line from 3 days before the bill's date to 45 after, and the company's name in the description. Zelfred ties a line alone only when it is sure and nothing else fits; otherwise up to 3 bills are offered on the page.
+- A new bill is tried against the unpaid lines as soon as it has its amount.
+- A statement's folder: say once whose account it is, and its tied bills in no folder go there.
+- Lines with no bill are tagged on the page; "No bill needed" quiets one. Remove a statement and its lines; its bills stay.
+
+### Data
+- New collections `statements` and `lines` (statements.ts). `tagged.how` may be "statement".
+
 ## [1.16.0] - 2026-11-28
 
 ### Added

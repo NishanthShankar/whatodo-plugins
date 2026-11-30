@@ -1011,3 +1011,61 @@ describe("invoice-holder: 1.16.0, a PDF sent in the group", () => {
     expect(bills(t)[0]).toMatchObject({ amount: 1180, billDate: "2026-11-20", state: "filed", tagged: { how: "gstin" } });
   });
 });
+
+describe("invoice-holder: 1.17.0, statements", () => {
+  const airtel = { address: "bills@airtel.in", domain: "airtel.in", kind: "company" as const };
+  const kit = () => createTestKit({ today: "2026-11-30", hour: 10 });
+  const pdf = (id: string, read: Partial<MailRead>) => ({ id, type: "application/pdf" as const, size: 9, read: { state: "read", kind: "bill", ...read } as MailRead });
+  const lines = (t: T) =>
+    Object.entries(t.dump())
+      .filter(([k]) => k.startsWith("lines/"))
+      .map(([k, v]) => ({ key: k.slice(6), data: v as unknown as { bill: string | null; how: string | null; text: string; quiet: boolean } }));
+
+  it("keeps masked lines, ties the sure one, and files it by the statement's folder", async () => {
+    const t = kit();
+    await t.act(plugin, "addBook", { name: "Home" });
+    const [home] = books(t);
+    await t.mail(plugin, mail({ id: "m1", at: t.kit.now, from: airtel, files: [pdf("f1", { amount: 1180, currency: "INR", date: "2026-11-05" })] }));
+    const res = (await t.act(plugin, "addStatement", { name: "HDFC Nov.csv", rows: [
+      { date: "2026-11-07", text: "UPI-AIRTEL-PAYMENTS-482910384756-REF", amount: 1180, dir: "debit" },
+      { date: "2026-11-09", text: "SWIGGY BANGALORE", amount: 450, dir: "debit" },
+      { date: "2026-11-10", text: "SALARY", amount: 90000, dir: "credit" },
+      { date: "bad", text: "x", amount: 1, dir: "debit" },
+    ] })) as { id: string };
+    const ls = lines(t);
+    expect(ls).toHaveLength(3);
+    expect(ls.find((l) => l.data.text.includes("AIRTEL"))!.data).toMatchObject({ how: "auto", text: "UPI-AIRTEL-PAYMENTS-••••-REF" });
+    expect(bills(t)[0].book).toBeNull();
+    await t.act(plugin, "setStatementBook", { id: res.id, book: home.id });
+    expect(bills(t)[0]).toMatchObject({ book: home.id, tagged: { how: "statement" } });
+  });
+
+  it("a new invoice finds its unpaid line, and two equal candidates are left for the person", async () => {
+    const t = kit();
+    await t.act(plugin, "addStatement", { rows: [
+      { date: "2026-11-20", text: "POS MONID TECH", amount: 999, dir: "debit" },
+      { date: "2026-11-21", text: "POS SOMETHING", amount: 250, dir: "debit" },
+      { date: "2026-11-21", text: "POS OTHER", amount: 250, dir: "debit" },
+    ] });
+    await t.mail(plugin, mail({ id: "m1", at: t.kit.now, from: { address: "x@monid.com", domain: "monid.com", kind: "company" }, files: [pdf("f1", { amount: 999, date: "2026-11-19" })] }));
+    expect(lines(t).find((l) => l.data.text.includes("MONID"))!.data.how).toBe("auto");
+    await t.mail(plugin, mail({ id: "m2", at: t.kit.now, from: { address: "y@z.com", domain: "z.com", kind: "company" }, files: [pdf("f2", { amount: 250, date: "2026-11-21" })] }));
+    expect(lines(t).filter((l) => l.data.bill).length).toBe(1);
+    const page = (await t.load(plugin)) as { lines: { text: string; maybe: string[] }[] };
+    expect(page.lines.find((l) => l.text === "POS SOMETHING")!.maybe).toHaveLength(1);
+  });
+
+  it("the person ties, unties and quiets lines; removing a statement keeps its bills", async () => {
+    const t = kit();
+    await t.mail(plugin, mail({ id: "m1", at: t.kit.now, from: airtel, files: [pdf("f1", { amount: 300, date: "2026-11-01" })] }));
+    const { id } = (await t.act(plugin, "addStatement", { rows: [{ date: "2026-11-25", text: "TRANSFER", amount: 300, dir: "debit" }] })) as { id: string };
+    const [l] = lines(t);
+    await t.act(plugin, "tieLine", { line: l.key, bill: bills(t)[0].id });
+    expect(lines(t)[0].data).toMatchObject({ how: "person" });
+    await t.act(plugin, "quietLine", { line: l.key });
+    expect(lines(t)[0].data).toMatchObject({ quiet: true, bill: null });
+    await t.act(plugin, "removeStatement", { id });
+    expect(lines(t)).toHaveLength(0);
+    expect(bills(t)).toHaveLength(1);
+  });
+});
