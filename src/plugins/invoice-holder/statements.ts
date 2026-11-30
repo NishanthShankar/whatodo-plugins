@@ -1,23 +1,26 @@
 /**
- * Statements (the owner, 2026-11-30): a bank or card statement's lines, checked against the bills. Each line that
- * paid a bill is tied to it; the lines with no bill are tagged on the page; a new bill is tried against the unpaid
- * lines. All matching is in this code, never jev: a statement's lines never leave BillKeeper.
+ * Statements (the owner, 2026-11-30): a bank or card statement's spends, checked against the bills. Each spend that
+ * paid a bill is tied to it; the spends with no bill are tagged on the page; a new bill is tried against the unpaid
+ * ones. All matching is in this code, never jev: a statement's lines never leave BillKeeper.
  *
- * What is kept of a line: its date, its description with every run of 6 or more digits masked (UPI, reference and
- * account numbers), its amount and whether it is a debit or a credit. No balance, no account number.
+ * Built to z-research-bot's review (docs/billkeeper-statements-research.md), 2026-11-30:
+ * - Debits only. Credits are salary and money from people: the most private half, and no use for bills.
+ * - What is kept of a spend: its date, its amount, and its description with long numbers and the part of an email
+ *   before the @ masked. No balance, no account number. The page masks too; this file masks again and checks all.
+ * - A spend tied to a bill is kept as long as the bill; "No bill needed" drops its description at once; one with no
+ *   bill and nothing done goes 18 months after its date.
  */
 
 export interface Statement {
   v: 1;
-  /** Where it came from: uploaded on the page (a CSV read in the browser), or later a read PDF. */
   source: "page" | "whatsapp" | "mail";
-  /** Its file name, cleaned, to tell statements apart. */
+  /** The account's label (the file's name, or what the person called it). */
   name: string | null;
   at: number;
   by: string | null;
-  /** The folder this account's spending belongs to, once the person says so: matched unfiled bills go there. */
+  /** The folder this account's spending belongs to, once the person says so: matched bills in no folder go there. */
   book: string | null;
-  /** First and last line dates. */
+  /** First and last dates covered: "no payment found" is only true for a bill inside them. */
   from: string | null;
   to: string | null;
   count: number;
@@ -28,39 +31,72 @@ export interface Line {
   statement: string;
   /** YYYY-MM-DD. */
   date: string;
-  /** The description, masked, at most 120 characters. */
+  /** The description, masked, at most 120 characters; empty once the person says no bill is needed. */
   text: string;
-  /** Always positive; `dir` says which way. */
+  /** Always positive: a spend. */
   amount: number;
-  dir: "debit" | "credit";
+  /** Always "debit" since the review (credits are never taken); kept for the shape. */
+  dir: "debit";
+  /** Rupees, unless the statement said otherwise. */
   currency: string | null;
-  /** The bill this line paid, and how it was tied: by Zelfred's matching, or by the person. */
+  /** The foreign amount and its currency, when the line printed them (a dollar charge on an Indian card). */
+  fx: { amount: number; currency: string } | null;
+  /** A key made in the browser from the raw row, so the same spend uploaded twice is kept once. */
+  key: string | null;
+  /** The bank's own kind of line, kept out of "No bill": a fee, interest, cash, a loan or investment, own money. */
+  kind: "fee" | "own" | null;
   bill: string | null;
   how: "auto" | "person" | null;
-  /** The person said this line needs no bill (a transfer, a fee). */
+  /** The person said this spend needs no bill. */
   quiet: boolean;
 }
 
-/** Every run of 6 or more digits, masked: references and account numbers never kept. */
+/**
+ * Long numbers hidden: any run of digits, alone or joined by spaces, hyphens, dots or slashes, that adds up to 6 or
+ * more digits ("1234 5678 9012" is an Aadhaar or account number), and the part of an email before the @. UPI ids made
+ * of letters stay: they name who was paid.
+ */
 export function mask(text: string): string {
   return text
     .replace(/[\u0000-\u001f\u007f]/g, " ")
-    .replace(/\d[\d\s-]{4,}\d/g, (m) => (m.replace(/\D/g, "").length >= 6 ? "••••" : m))
+    .replace(/[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+\.[A-Za-z.]{2,})/g, "••••@$1")
+    .replace(/\d(?:[\d\s./-]*\d)?/g, (m) => (m.replace(/\D/g, "").length >= 6 ? "••••" : m))
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, 120);
 }
 
-/** A row the page read from a CSV, checked here: nothing the page sends is trusted. */
+const FEE = /\b(charges?|chrg|fee|fees|interest|int\.? ?(pd|paid|coll)|igst|cgst|sgst|gst on|markup|mark-up|dcc|cash ?(wdl|withdrawal)|atm|emi|loan|sip|mutual fund|mf |nach)\b/i;
+const OWN = /\b(own a\/?c|self|card payment|cc payment|credit card payment|payment received|autopay|bill ?pay.*card)\b/i;
+
+/** A row the page read from a CSV, checked here: nothing the page sends is trusted. Credits are refused. */
 export function lineOf(raw: unknown, statement: string): Line | null {
-  const r = raw as { date?: unknown; text?: unknown; amount?: unknown; dir?: unknown; currency?: unknown } | null;
-  if (!r || typeof r !== "object") return null;
+  const r = raw as { date?: unknown; text?: unknown; amount?: unknown; dir?: unknown; currency?: unknown; key?: unknown; fx?: unknown } | null;
+  if (!r || typeof r !== "object" || r.dir !== "debit") return null;
   const date = typeof r.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(r.date) ? r.date : null;
   const amount = typeof r.amount === "number" && Number.isFinite(r.amount) && r.amount > 0 && r.amount < 1e10 ? Math.round(r.amount * 100) / 100 : null;
-  const dir = r.dir === "credit" ? "credit" : r.dir === "debit" ? "debit" : null;
-  if (!date || amount === null || !dir) return null;
-  const currency = typeof r.currency === "string" && /^[A-Z]{3}$/.test(r.currency) ? r.currency : null;
-  return { v: 1, statement, date, text: mask(typeof r.text === "string" ? r.text : ""), amount, dir, currency, bill: null, how: null, quiet: false };
+  if (!date || amount === null) return null;
+  const text = mask(typeof r.text === "string" ? r.text : "");
+  const fxRaw = r.fx as { amount?: unknown; currency?: unknown } | null | undefined;
+  const fx =
+    fxRaw && typeof fxRaw.amount === "number" && fxRaw.amount > 0 && typeof fxRaw.currency === "string" && /^[A-Z]{3}$/.test(fxRaw.currency)
+      ? { amount: Math.round(fxRaw.amount * 100) / 100, currency: fxRaw.currency }
+      : null;
+  return {
+    v: 1,
+    statement,
+    date,
+    text,
+    amount,
+    dir: "debit",
+    currency: typeof r.currency === "string" && /^[A-Z]{3}$/.test(r.currency) ? r.currency : null,
+    fx,
+    key: typeof r.key === "string" && /^[0-9a-f]{64}$/.test(r.key) ? r.key : null,
+    kind: FEE.test(text) ? "fee" : OWN.test(text) ? "own" : null,
+    bill: null,
+    how: null,
+    quiet: false,
+  };
 }
 
 const DAY = 86_400_000;
@@ -73,39 +109,80 @@ export interface BillForMatch {
   currency: string | null;
   /** The bill's own date, else the day it came. */
   date: string;
-  /** Words naming who it is from: company domain, seller, folder. */
+  /** When it is due, if the bill says. */
+  due: string | null;
+  /** Names it goes by, the sender's domain first: it beats the legal name (Bundl Technologies is Swiggy). */
   names: string[];
   aside: boolean;
 }
 
-/** The words of a name worth looking for in a statement line ("airtel.in" gives "airtel"). */
+/** Payment gateways that hide the merchant at the start of a line; build the list from real files over time. */
+const GATEWAY = /^(raz\*?|razorpay|payu\*?|pyu\*?|paytm\*?|cashfree\*?|billdesk|ccavenue|ind\*|www\.?|google \*?|apple\.com\/bill|amzn|upi[-/])+/i;
+const STOP = new Set(["india", "pvt", "private", "ltd", "limited", "llp", "technologies", "technology", "solutions", "services", "pay", "online", "bank", "upi", "payment", "payments", "invoice", "bill", "store", "mail", "billing", "bangalore", "bengaluru", "mumbai", "delhi", "chennai", "hyderabad", "pune", "kolkata", "gurgaon", "gurugram", "noida", "india.com"]);
+
+/** The words of a name worth looking for in a statement line ("airtel.in" gives "airtel"): 4 letters or more. */
 export function nameWords(names: string[]): string[] {
   const out = new Set<string>();
   for (const n of names) {
-    const base = n.toLowerCase().replace(/\.(com|in|co|net|org|io|ai|app|co\.in)$/g, "").replace(/^www\./, "");
+    const base = n.toLowerCase().replace(/^www\./, "").replace(/\.(com|in|co|net|org|io|ai|app|co\.in)$/g, "");
     for (const w of base.split(/[^a-z0-9]+/)) if (w.length >= 4 && !STOP.has(w)) out.add(w);
   }
   return [...out];
 }
-const STOP = new Set(["private", "limited", "india", "services", "technologies", "solutions", "invoice", "bill", "payment", "store", "online", "mail", "billing"]);
 
-/** How well a line fits a bill, or null when it can't be the one. */
-export function fit(line: Line, bill: BillForMatch, own: string | null): { score: number; exact: boolean; named: boolean; near: boolean } | null {
-  if (line.dir !== "debit" || line.quiet || bill.aside || bill.amount === null) return null;
-  const lc = line.currency ?? own;
-  const bc = bill.currency ?? own;
-  if (lc && bc && lc !== bc) return null;
-  const diff = Math.abs(line.amount - bill.amount);
-  const exact = diff < 0.005;
-  if (!exact && diff > Math.max(1, bill.amount * 0.01)) return null;
-  // Paid from 3 days before the bill's date (a card charge before the receipt) to 45 after (paid on its due date).
-  const gap = dayNum(line.date) - dayNum(bill.date);
-  if (gap < -3 || gap > 45) return null;
-  const text = line.text.toLowerCase();
-  const named = nameWords(bill.names).some((w) => text.includes(w));
-  const near = Math.abs(gap) <= 3;
-  return { score: (exact ? 4 : 2) + (named ? 3 : 0) + (near ? 1 : 0) - Math.abs(gap) / 100, exact, named, near };
+/** A line's words, gateway start stripped. */
+const lineWords = (text: string) => text.toLowerCase().replace(GATEWAY, " ");
+
+/** Not a round figure: not a multiple of 50 (Rs 500 by chance is everywhere; Rs 1,179.82 is not). */
+export const notRound = (n: number) => Math.round(n * 100) % 5000 !== 0;
+
+export interface Fit {
+  score: number;
+  /** The amount the same, to the paisa or once both are rounded to the rupee. */
+  exact: boolean;
+  named: boolean;
+  /** Inside the narrow window a tie made alone needs. */
+  tight: boolean;
+  /** Paid in another currency: rupees over dollars in a believable band. Only ever a suggestion. */
+  converted: boolean;
+  /** Rupees off, when not exact (a gateway's fee): shown beside the suggestion. */
+  diff: number;
 }
 
-/** A tie Zelfred makes alone: one candidate only, the amount exact, and the name or the date fitting. */
-export const sureOf = (f: { exact: boolean; named: boolean; near: boolean }) => f.exact && (f.named || f.near);
+/** How well a spend fits a bill, or null when it can't be the one. Suggestions: 10 days before the bill to 45 after. */
+export function fit(line: Line, bill: BillForMatch, own: string | null): Fit | null {
+  if (line.quiet || line.kind || bill.aside || bill.amount === null) return null;
+  const lc = line.currency ?? own ?? "INR";
+  const bc = bill.currency ?? own ?? "INR";
+  let exact = false;
+  let converted = false;
+  let diff = 0;
+  if (lc === bc) {
+    exact = Math.abs(line.amount - bill.amount) < 0.005 || Math.round(line.amount) === Math.round(bill.amount);
+    diff = Math.round((line.amount - bill.amount) * 100) / 100;
+    // A fee-sized gap above the bill (1 to 2 in 100) is a suggestion that shows the difference; nothing below it.
+    if (!exact && (diff < 0 || diff > Math.max(2, bill.amount * 0.025))) return null;
+  } else if (line.fx && line.fx.currency === bc) {
+    exact = Math.abs(line.fx.amount - bill.amount) < 0.005;
+    if (!exact) return null;
+  } else if (lc === "INR" && (bc === "USD" || bc === "EUR" || bc === "GBP")) {
+    // No rate feed: a believable band only, and only ever a suggestion.
+    const rate = line.amount / bill.amount;
+    const band = bc === "USD" ? [80, 100] : bc === "EUR" ? [85, 110] : [100, 125];
+    if (rate < band[0] || rate > band[1]) return null;
+    converted = true;
+  } else return null;
+  const gap = dayNum(line.date) - dayNum(bill.date);
+  if (gap < -10 || gap > 45) return null;
+  const words = lineWords(line.text);
+  const named = nameWords(bill.names).some((w) => words.includes(w));
+  // A tie made alone: a receipt 3 days either side; a bill with a due date, its date to 7 days past due.
+  const tight = bill.due ? gap >= -1 && dayNum(line.date) <= dayNum(bill.due) + 7 : Math.abs(gap) <= 3;
+  return { score: (exact ? 4 : 1) + (named ? 3 : 0) + (tight ? 1 : 0) - Math.abs(gap) / 100 - (converted ? 2 : 0), exact, named, tight, converted, diff };
+}
+
+/**
+ * A tie Zelfred makes alone: the amount exact, inside the narrow window, and either the name found, or the amount
+ * not round and seen once among the spends in that window (`unique`). Never a converted amount.
+ */
+export const sureOf = (f: Fit, unique: boolean) => f.exact && !f.converted && f.tight && (f.named || unique);

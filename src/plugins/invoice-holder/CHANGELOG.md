@@ -5,11 +5,12 @@ All notable changes to this plugin. The format follows [Keep a Changelog](https:
 ## [1.17.0] - 2026-11-30
 
 ### Added
-- Statements (the owner): a bank or card statement uploaded on the page (a CSV read in the browser) is kept as lines, each with its date, its description with every run of 6 or more digits masked, its amount and debit or credit. No balance, no account number.
-- Each debit line is checked against the bills, in BillKeeper's own code, never jev: same currency, amount equal (or within 1%), the line from 3 days before the bill's date to 45 after, and the company's name in the description. Zelfred ties a line alone only when it is sure and nothing else fits; otherwise up to 3 bills are offered on the page.
-- A new bill is tried against the unpaid lines as soon as it has its amount.
-- A statement's folder: say once whose account it is, and its tied bills in no folder go there.
-- Lines with no bill are tagged on the page; "No bill needed" quiets one. Remove a statement and its lines; its bills stay.
+- Statements (the owner), built to z-research-bot's review (docs/billkeeper-statements-research.md in whatodo): a bank or card statement's CSV is read in the browser and only its spends are sent. Credits are never taken.
+- What is kept of a spend: its date, amount and description, with every long number (6 digits or more, even when spaced like an account or Aadhaar number) and the part of an email before the @ masked, in the browser and again here. No balance, no account number. The same spend uploaded twice is kept once, by a key the browser makes from the raw row.
+- Matching in BillKeeper's own code, never jev. A tie made alone needs the amount exact (to the paisa, or the same rupee), a narrow window (a receipt 3 days either side; a bill with a due date, its date to 7 days past due), and the name found, or an amount that is not round and seen once. Wider (10 days before to 45 after), fee-sized gaps and dollar bills against rupees are suggestions only, showing the difference.
+- The bank's own lines (charges, interest, GST on fees, cash, EMI, SIP, own-account and card payments) are tagged and kept out of "No bill".
+- A statement's account folder files its tied bills that are in no folder; removing a statement undoes its matches and leaves the bills.
+- "No bill needed" drops the description at once; for one payee, all at once. A spend with no bill and nothing done goes 18 months after its date.
 
 ### Data
 - New collections `statements` and `lines` (statements.ts). `tagged.how` may be "statement".

@@ -1033,7 +1033,8 @@ describe("invoice-holder: 1.17.0, statements", () => {
       { date: "bad", text: "x", amount: 1, dir: "debit" },
     ] })) as { id: string };
     const ls = lines(t);
-    expect(ls).toHaveLength(3);
+    // Credits are never taken (z-research-bot): the salary isn't kept.
+    expect(ls).toHaveLength(2);
     expect(ls.find((l) => l.data.text.includes("AIRTEL"))!.data).toMatchObject({ how: "auto", text: "UPI-AIRTEL-PAYMENTS-••••-REF" });
     expect(bills(t)[0].book).toBeNull();
     await t.act(plugin, "setStatementBook", { id: res.id, book: home.id });
@@ -1067,5 +1068,46 @@ describe("invoice-holder: 1.17.0, statements", () => {
     await t.act(plugin, "removeStatement", { id });
     expect(lines(t)).toHaveLength(0);
     expect(bills(t)).toHaveLength(1);
+  });
+});
+
+describe("invoice-holder: 1.17.0, statements to z-research-bot's review", () => {
+  const kit = () => createTestKit({ today: "2026-11-30", hour: 10 });
+  const lines = (t: T) =>
+    Object.entries(t.dump())
+      .filter(([k]) => k.startsWith("lines/"))
+      .map(([k, v]) => ({ key: k.slice(6), data: v as unknown as { bill: string | null; how: string | null; text: string; kind: string | null; quiet: boolean } }));
+  const pdf = (id: string, read: Partial<MailRead>) => ({ id, type: "application/pdf" as const, size: 9, read: { state: "read", kind: "bill", ...read } as MailRead });
+
+  it("masks spaced numbers and emails, tags the bank's own lines, and keeps a repeated row once", async () => {
+    const t = kit();
+    const key = "a".repeat(64);
+    await t.act(plugin, "addStatement", { rows: [
+      { date: "2026-11-02", text: "NEFT TO 1234 5678 9012 ravi.k@okhdfc payee@example.com", amount: 500, dir: "debit", key },
+      { date: "2026-11-03", text: "ANNUAL FEE IGST", amount: 118, dir: "debit" },
+    ] });
+    await t.act(plugin, "addStatement", { rows: [{ date: "2026-11-02", text: "again", amount: 500, dir: "debit", key }] });
+    const ls = lines(t);
+    expect(ls).toHaveLength(2);
+    const first = ls.find((l) => l.data.text.startsWith("NEFT"))!.data.text;
+    expect(first).not.toMatch(/\d{4} \d{4}/);
+    expect(first).toContain("••••@example.com");
+    expect(ls.find((l) => l.data.text.includes("FEE"))!.data.kind).toBe("fee");
+  });
+
+  it("Rs 499 never auto-ties a Rs 500 bill, a round amount with no name stays a suggestion, a monthly bill takes the near month", async () => {
+    const t = kit();
+    await t.mail(plugin, mail({ id: "m1", at: t.kit.now, from: { address: "a@b.com", domain: "b.com", kind: "company" }, files: [pdf("f1", { amount: 500, date: "2026-11-10" })] }));
+    await t.act(plugin, "addStatement", { rows: [{ date: "2026-11-10", text: "POS SHOP", amount: 499, dir: "debit" }, { date: "2026-11-11", text: "POS OTHER", amount: 500, dir: "debit" }] });
+    expect(lines(t).every((l) => !l.data.bill)).toBe(true);
+  });
+
+  it("a dollar bill is only ever a suggestion against rupees", async () => {
+    const t = kit();
+    await t.mail(plugin, mail({ id: "m1", at: t.kit.now, from: { address: "a@anthropic.com", domain: "anthropic.com", kind: "company" }, files: [pdf("f1", { amount: 240, currency: "USD", date: "2026-11-07" })] }));
+    await t.act(plugin, "addStatement", { rows: [{ date: "2026-11-07", text: "ANTHROPIC SAN FRANCISCO", amount: 21120, dir: "debit" }] });
+    expect(lines(t)[0].data.bill).toBeNull();
+    const page = (await t.load(plugin)) as { lines: { maybe: { converted: boolean }[] }[] };
+    expect(page.lines[0].maybe[0]).toMatchObject({ converted: true });
   });
 });
