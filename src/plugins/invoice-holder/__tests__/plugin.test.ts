@@ -1148,3 +1148,17 @@ describe("invoice-holder: 1.17.0, statements after the second review", () => {
     expect(lines(t).filter((l) => l.data.quiet)).toHaveLength(1);
   });
 });
+
+describe("invoice-holder: 1.17.0, bulk no bill", () => {
+  it("marks the picked lines, skips tied ones, deletes their text", async () => {
+    const t = createTestKit({ today: "2026-11-30", hour: 10 });
+    await t.act(plugin, "addStatement", { consent: "yes", rows: [
+      { date: "2026-11-02", text: "UPI CHAI", amount: 20, dir: "debit" },
+      { date: "2026-11-03", text: "UPI SNACK", amount: 40, dir: "debit" },
+    ] });
+    const ids = Object.keys(t.dump()).filter((k) => k.startsWith("lines/")).map((k) => k.slice(6));
+    const r = (await t.act(plugin, "quietLines", { ids: [...ids, "nope"] })) as { n: number };
+    expect(r.n).toBe(2);
+    expect(Object.entries(t.dump()).filter(([k]) => k.startsWith("lines/")).every(([, v]) => (v as { quiet: boolean; text: string }).quiet && (v as { text: string }).text === "")).toBe(true);
+  });
+});

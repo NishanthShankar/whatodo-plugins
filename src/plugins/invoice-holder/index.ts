@@ -1214,6 +1214,21 @@ export default definePlugin({
         for (const { key, data } of await kit.store.list<Line>("lines"))
           if (!data.bill && !data.quiet && re.test(data.text.toLowerCase())) await kit.store.put("lines", key, { ...data, quiet: true, text: "" } as unknown as Json);
       },
+      /**
+       * "No bill needed" for many at once, picked on the page by a filter or as similar recipients (the owner: "allow me
+       * to filter and bulk tag"). The page shows the count and asks first: their descriptions are deleted for good.
+       */
+      async quietLines(kit, args) {
+        const ids = Array.isArray(args.ids) ? args.ids.filter((x): x is string => typeof x === "string").slice(0, 5000) : [];
+        let n = 0;
+        for (const id of ids) {
+          const l = await kit.store.get<Line>("lines", id);
+          if (!l || l.bill || l.quiet) continue;
+          await kit.store.put("lines", id, { ...l, quiet: true, text: "" } as unknown as Json);
+          n++;
+        }
+        return { n } as unknown as Json;
+      },
       /** Take the bank's tag off a line ("this is a real payment"), so it shows and matches like any other. */
       async untagLine(kit, args) {
         const id = String(args.line ?? "");
