@@ -1,6 +1,6 @@
 import { definePlugin, type Json, type Kit, type MailEvent, type Photo, type Sender } from "../../sdk";
 import { BOOK_EMOJI, BOOKS, BOOKS_TOO, MAIL_SUMMARY_MANY, MAIL_SUMMARY_ONE, NO_NOTE, copy, KEPT, money, NEVER_A_BOOK, type BookLine } from "./copy";
-import { fit, lineOf, notRound, sureOf, type BillForMatch, type Line, type Statement } from "./statements";
+import { fit, lineOf, mask, notRound, sureOf, type BillForMatch, type Line, type Statement } from "./statements";
 import { bare, cleanGst, cleanName, CURRENCIES, MAX_NAME, MAX_NOTE, oneEmoji, readWords, type Currency } from "./words";
 
 /**
@@ -503,7 +503,9 @@ function folderFor(
 /** What a bill offers a statement line: its amount and date, and the names it goes by. */
 function forMatch(id: string, b: Bill, books: Map<string, Book>): BillForMatch {
   const day = b.billDate ?? new Date(b.mail?.sent ?? b.at).toISOString().slice(0, 10);
-  const names = [b.mail?.forwarded, b.mail?.kind !== "mailbox" ? b.mail?.domain : null, b.facts?.site, b.facts?.seller, b.name, b.book ? books.get(b.book)?.name : null].filter((x): x is string => !!x);
+  // The folder's name is not the seller's: "Home" or "NVerse" in a line says nothing about which bill it paid.
+  void books;
+  const names = [b.mail?.forwarded, b.mail?.kind !== "mailbox" ? b.mail?.domain : null, b.facts?.site, b.facts?.seller, b.name].filter((x): x is string => !!x);
   return { id, amount: b.amount, currency: b.currency ?? null, date: day, due: b.facts?.due ?? null, names, aside: !!b.aside };
 }
 
@@ -520,7 +522,7 @@ async function autoMatch(kit: Kit) {
   const tied = new Set(lines.map((l) => l.data.bill).filter(Boolean));
   const bills = (await kit.store.list<Bill>("bills")).filter((r) => !tied.has(r.key) && r.data.amount !== null && !r.data.aside).map((r) => ({ r, m: forMatch(r.key, r.data, books) }));
   // Worked in date order, one to one: a spend takes one bill, a bill one spend.
-  const open = lines.filter((l) => !l.data.bill && !l.data.quiet && !l.data.kind).sort((a, b) => (a.data.date < b.data.date ? -1 : 1));
+  const open = lines.filter((l) => !l.data.bill && !l.data.quiet).sort((a, b) => (a.data.date < b.data.date ? -1 : 1));
   const sure = new Map<string, string[]>();
   const pick = new Map<string, string>();
   for (const l of open) {
@@ -786,6 +788,8 @@ async function removeBill(kit: Kit, id: string) {
   if (!bill) return;
   for (const f of bill.files) await kit.files.remove(f.id);
   await kit.store.delete("bills", id);
+  // A statement line tied to this bill is untied, never left pointing at nothing (z-research-bot).
+  for (const { key, data } of await kit.store.list<Line>("lines")) if (data.bill === id) await kit.store.put("lines", key, { ...data, bill: null, how: null } as unknown as Json);
 }
 
 /** An emoji the page offers for a book, checked: one emoji, never a "done" one, not another book's. */
@@ -976,8 +980,8 @@ export default definePlugin({
       return kit.send(copy.waiting({ count }));
     }
     if (event.id === "statements") {
-      const cutoff = new Date(kit.now - 548 * 86_400_000).toISOString().slice(0, 10);
-      for (const { key, data } of await kit.store.list<Line>("lines")) if (!data.bill && !data.quiet && data.date < cutoff) await kit.store.delete("lines", key);
+      // Off until the day-before warning exists (the owner: "delete it one at a time after warning the user a day ahead";
+      // nothing removed silently). The 18 months are the owner's; the warning's words go through z-copy-bot.
       return;
     }
     if (event.id === "catchup") {
@@ -1110,6 +1114,8 @@ export default definePlugin({
         // Which +label files to which folder by itself, learnt from the person's own filing.
         labels: (await kit.store.list<{ book: string }>("labels")).map((r) => ({ label: r.key, book: r.data.book })),
         ...(await statementsView(kit, bills)),
+        // Whether the person has said yes to keeping statement lines (asked once, at the first upload).
+        statementsYes: !!(await kit.store.get("state", "statementsYes")),
         // Per sender, whether a note is asked for when their bill comes: "auto", "yes" or "no".
         senders: Object.fromEntries((await kit.store.list<SenderPref>("senders")).map((r) => [r.key, r.data.ask])),
         total: bills.length,
@@ -1143,10 +1149,19 @@ export default definePlugin({
         const seen = new Set((await kit.store.list<Line>("lines")).map((l) => l.data.key).filter(Boolean));
         const all = rows.map((r) => lineOf(r, id)).filter((l): l is Line => !!l);
         const lines = all.filter((l) => !l.key || !seen.has(l.key));
-        if (!all.length) throw new Error("I couldn't find any spends in that file.");
+        if (!all.length) throw new Error("I couldn't find any payments in that file.");
+        // The person's yes, once, at the first upload, kept with its date and the words shown (the owner, 2026-11-30:
+        // "yes, if they agree to it. ask once when they upload. record the consent").
+        const consent = await kit.store.get<{ at: number; words: string }>("state", "statementsYes");
+        if (!consent) {
+          const words = typeof args.consent === "string" ? args.consent.slice(0, 2000) : "";
+          if (!words) throw new Error("Not kept: the page must ask first.");
+          await kit.store.put("state", "statementsYes", { at: kit.now, words, by: kit.person.id ?? null } as unknown as Json);
+        }
         if (!lines.length) return { id: null, kept: 0, again: all.length } as unknown as Json;
         const dates = lines.map((l) => l.date).sort();
-        const name = typeof args.name === "string" ? args.name.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 120) || null : null;
+        // A bank export is often named with the account number: masked like a line.
+        const name = typeof args.name === "string" ? mask(args.name).slice(0, 80) || null : null;
         const st: Statement = { v: 1, source: "page", name, at: kit.now, by: kit.person.id ?? null, book: null, from: dates[0], to: dates[dates.length - 1], count: lines.length };
         await kit.store.put("statements", id, st as unknown as Json);
         for (const l of lines) await kit.store.put("lines", kit.id(), l as unknown as Json);
@@ -1193,9 +1208,19 @@ export default definePlugin({
       /** "No bill needed" for every open spend whose description has this word (one payee: a person, a landlord). */
       async quietPayee(kit, args) {
         const word = typeof args.word === "string" ? args.word.toLowerCase().trim() : "";
-        if (word.length < 3) throw new Error("That name is too short to go by.");
+        if (word.length < 4 || !/^[a-z]+$/.test(word)) throw new Error("That name is too short to go by.");
+        // Whole words only, so "ravi" never takes "ravindra"; the page shows the count and asks first.
+        const re = new RegExp(`(^|[^a-z])${word}([^a-z]|$)`);
         for (const { key, data } of await kit.store.list<Line>("lines"))
-          if (!data.bill && !data.quiet && data.text.toLowerCase().includes(word)) await kit.store.put("lines", key, { ...data, quiet: true, text: "" } as unknown as Json);
+          if (!data.bill && !data.quiet && re.test(data.text.toLowerCase())) await kit.store.put("lines", key, { ...data, quiet: true, text: "" } as unknown as Json);
+      },
+      /** Take the bank's tag off a line ("this is a real payment"), so it shows and matches like any other. */
+      async untagLine(kit, args) {
+        const id = String(args.line ?? "");
+        const l = await kit.store.get<Line>("lines", id);
+        if (!l) throw new Error("That line isn't here any more.");
+        await kit.store.put("lines", id, { ...l, kind: null } as unknown as Json);
+        await autoMatch(kit);
       },
       /** Remove a statement and all its lines; its bills stay. The page asks first. */
       async removeStatement(kit, args) {

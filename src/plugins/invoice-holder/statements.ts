@@ -66,8 +66,11 @@ export function mask(text: string): string {
     .slice(0, 120);
 }
 
-const FEE = /\b(charges?|chrg|fee|fees|interest|int\.? ?(pd|paid|coll)|igst|cgst|sgst|gst on|markup|mark-up|dcc|cash ?(wdl|withdrawal)|atm|emi|loan|sip|mutual fund|mf |nach)\b/i;
-const OWN = /\b(own a\/?c|self|card payment|cc payment|credit card payment|payment received|autopay|bill ?pay.*card)\b/i;
+// The bank's own lines. Not "autopay", "nach" or "charges": a Netflix autopay or an insurance NACH debit is a payment
+// with a bill (z-research-bot). A tagged line still matches a bill that fits by name and amount, and the person can
+// take a tag off.
+const FEE = /\b(annual fee|joining fee|late fee|finance charges?|interest|int\.? ?(pd|paid|coll)|igst|cgst|sgst|gst on|markup|mark-up|dcc|cash ?(wdl|withdrawal)|atm wdl|loan emi|mutual fund)\b/i;
+const OWN = /\b(own a\/?c|self transfer|to self|card payment|cc payment|credit card payment|payment received|bill ?pay.*card)\b/i;
 
 /** A row the page read from a CSV, checked here: nothing the page sends is trusted. Credits are refused. */
 export function lineOf(raw: unknown, statement: string): Line | null {
@@ -151,7 +154,7 @@ export interface Fit {
 
 /** How well a spend fits a bill, or null when it can't be the one. Suggestions: 10 days before the bill to 45 after. */
 export function fit(line: Line, bill: BillForMatch, own: string | null): Fit | null {
-  if (line.quiet || line.kind || bill.aside || bill.amount === null) return null;
+  if (line.quiet || bill.aside || bill.amount === null) return null;
   const lc = line.currency ?? own ?? "INR";
   const bc = bill.currency ?? own ?? "INR";
   let exact = false;
@@ -176,6 +179,8 @@ export function fit(line: Line, bill: BillForMatch, own: string | null): Fit | n
   if (gap < -10 || gap > 45) return null;
   const words = lineWords(line.text);
   const named = nameWords(bill.names).some((w) => words.includes(w));
+  // A line tagged as the bank's own fits only a bill it names, at the same amount.
+  if (line.kind && !(named && exact)) return null;
   // A tie made alone: a receipt 3 days either side; a bill with a due date, its date to 7 days past due.
   const tight = bill.due ? gap >= -1 && dayNum(line.date) <= dayNum(bill.due) + 7 : Math.abs(gap) <= 3;
   return { score: (exact ? 4 : 1) + (named ? 3 : 0) + (tight ? 1 : 0) - Math.abs(gap) / 100 - (converted ? 2 : 0), exact, named, tight, converted, diff };

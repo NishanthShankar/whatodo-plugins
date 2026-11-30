@@ -10,7 +10,10 @@ All notable changes to this plugin. The format follows [Keep a Changelog](https:
 - Matching in BillKeeper's own code, never jev. A tie made alone needs the amount exact (to the paisa, or the same rupee), a narrow window (a receipt 3 days either side; a bill with a due date, its date to 7 days past due), and the name found, or an amount that is not round and seen once. Wider (10 days before to 45 after), fee-sized gaps and dollar bills against rupees are suggestions only, showing the difference.
 - The bank's own lines (charges, interest, GST on fees, cash, EMI, SIP, own-account and card payments) are tagged and kept out of "No bill".
 - A statement's account folder files its tied bills that are in no folder; removing a statement undoes its matches and leaves the bills.
-- "No bill needed" drops the description at once; for one payee, all at once. A spend with no bill and nothing done goes 18 months after its date.
+- "No bill needed" drops the description at once; for one payee (whole words, asked first), all at once.
+- Asked once, at the first upload, whether the lines may be kept readable (the owner): the yes is kept with its date and the words shown. Nothing is kept without it.
+- The file's name is masked like a line. A tagged line still matches a bill that names it at the same amount, and the person can take a tag off. Removing a bill unties its line.
+- Nothing is removed by age yet: the owner wants a warning the day before, which isn't built.
 
 ### Data
 - New collections `statements` and `lines` (statements.ts). `tagged.how` may be "statement".
