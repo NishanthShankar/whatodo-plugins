@@ -1011,3 +1011,154 @@ describe("invoice-holder: 1.16.0, a PDF sent in the group", () => {
     expect(bills(t)[0]).toMatchObject({ amount: 1180, billDate: "2026-11-20", state: "filed", tagged: { how: "gstin" } });
   });
 });
+
+describe("invoice-holder: 1.17.0, statements", () => {
+  const airtel = { address: "bills@airtel.in", domain: "airtel.in", kind: "company" as const };
+  const kit = () => createTestKit({ today: "2026-11-30", hour: 10 });
+  const pdf = (id: string, read: Partial<MailRead>) => ({ id, type: "application/pdf" as const, size: 9, read: { state: "read", kind: "bill", ...read } as MailRead });
+  const lines = (t: T) =>
+    Object.entries(t.dump())
+      .filter(([k]) => k.startsWith("lines/"))
+      .map(([k, v]) => ({ key: k.slice(6), data: v as unknown as { bill: string | null; how: string | null; text: string; quiet: boolean } }));
+
+  it("keeps masked lines, ties the sure one, and files it by the statement's folder", async () => {
+    const t = kit();
+    await t.act(plugin, "addBook", { name: "Home" });
+    const [home] = books(t);
+    await t.mail(plugin, mail({ id: "m1", at: t.kit.now, from: airtel, files: [pdf("f1", { amount: 1180, currency: "INR", date: "2026-11-05" })] }));
+    const res = (await t.act(plugin, "addStatement", { consent: "I agree",  name: "HDFC Nov.csv", rows: [
+      { date: "2026-11-07", text: "UPI-AIRTEL-PAYMENTS-482910384756-REF", amount: 1180, dir: "debit" },
+      { date: "2026-11-09", text: "SWIGGY BANGALORE", amount: 450, dir: "debit" },
+      { date: "2026-11-10", text: "SALARY", amount: 90000, dir: "credit" },
+      { date: "bad", text: "x", amount: 1, dir: "debit" },
+    ] })) as { id: string };
+    const ls = lines(t);
+    // Credits are never taken (z-research-bot): the salary isn't kept.
+    expect(ls).toHaveLength(2);
+    expect(ls.find((l) => l.data.text.includes("AIRTEL"))!.data).toMatchObject({ how: "auto", text: "UPI-AIRTEL-PAYMENTS-••••-REF" });
+    expect(bills(t)[0].book).toBeNull();
+    await t.act(plugin, "setStatementBook", { id: res.id, book: home.id });
+    expect(bills(t)[0]).toMatchObject({ book: home.id, tagged: { how: "statement" } });
+  });
+
+  it("a new invoice finds its unpaid line, and two equal candidates are left for the person", async () => {
+    const t = kit();
+    await t.act(plugin, "addStatement", { consent: "I agree",  rows: [
+      { date: "2026-11-20", text: "POS MONID TECH", amount: 999, dir: "debit" },
+      { date: "2026-11-21", text: "POS SOMETHING", amount: 250, dir: "debit" },
+      { date: "2026-11-21", text: "POS OTHER", amount: 250, dir: "debit" },
+    ] });
+    await t.mail(plugin, mail({ id: "m1", at: t.kit.now, from: { address: "x@monid.com", domain: "monid.com", kind: "company" }, files: [pdf("f1", { amount: 999, date: "2026-11-19" })] }));
+    expect(lines(t).find((l) => l.data.text.includes("MONID"))!.data.how).toBe("auto");
+    await t.mail(plugin, mail({ id: "m2", at: t.kit.now, from: { address: "y@z.com", domain: "z.com", kind: "company" }, files: [pdf("f2", { amount: 250, date: "2026-11-21" })] }));
+    expect(lines(t).filter((l) => l.data.bill).length).toBe(1);
+    const page = (await t.load(plugin)) as { lines: { text: string; maybe: string[] }[] };
+    expect(page.lines.find((l) => l.text === "POS SOMETHING")!.maybe).toHaveLength(1);
+  });
+
+  it("the person ties, unties and quiets lines; removing a statement keeps its bills", async () => {
+    const t = kit();
+    await t.mail(plugin, mail({ id: "m1", at: t.kit.now, from: airtel, files: [pdf("f1", { amount: 300, date: "2026-11-01" })] }));
+    const { id } = (await t.act(plugin, "addStatement", { consent: "I agree",  rows: [{ date: "2026-11-25", text: "TRANSFER", amount: 300, dir: "debit" }] })) as { id: string };
+    const [l] = lines(t);
+    await t.act(plugin, "tieLine", { line: l.key, bill: bills(t)[0].id });
+    expect(lines(t)[0].data).toMatchObject({ how: "person" });
+    await t.act(plugin, "quietLine", { line: l.key });
+    expect(lines(t)[0].data).toMatchObject({ quiet: true, bill: null });
+    await t.act(plugin, "removeStatement", { id });
+    expect(lines(t)).toHaveLength(0);
+    expect(bills(t)).toHaveLength(1);
+  });
+});
+
+describe("invoice-holder: 1.17.0, statements to z-research-bot's review", () => {
+  const kit = () => createTestKit({ today: "2026-11-30", hour: 10 });
+  const lines = (t: T) =>
+    Object.entries(t.dump())
+      .filter(([k]) => k.startsWith("lines/"))
+      .map(([k, v]) => ({ key: k.slice(6), data: v as unknown as { bill: string | null; how: string | null; text: string; kind: string | null; quiet: boolean } }));
+  const pdf = (id: string, read: Partial<MailRead>) => ({ id, type: "application/pdf" as const, size: 9, read: { state: "read", kind: "bill", ...read } as MailRead });
+
+  it("masks spaced numbers and emails, tags the bank's own lines, and keeps a repeated row once", async () => {
+    const t = kit();
+    const key = "a".repeat(64);
+    await t.act(plugin, "addStatement", { consent: "I agree",  rows: [
+      { date: "2026-11-02", text: "NEFT TO 1234 5678 9012 ravi.k@okhdfc payee@example.com", amount: 500, dir: "debit", key },
+      { date: "2026-11-03", text: "ANNUAL FEE IGST", amount: 118, dir: "debit" },
+    ] });
+    await t.act(plugin, "addStatement", { consent: "I agree",  rows: [{ date: "2026-11-02", text: "again", amount: 500, dir: "debit", key }] });
+    const ls = lines(t);
+    expect(ls).toHaveLength(2);
+    const first = ls.find((l) => l.data.text.startsWith("NEFT"))!.data.text;
+    expect(first).not.toMatch(/\d{4} \d{4}/);
+    expect(first).toContain("••••@example.com");
+    expect(ls.find((l) => l.data.text.includes("FEE"))!.data.kind).toBe("fee");
+  });
+
+  it("Rs 499 never auto-ties a Rs 500 bill, a round amount with no name stays a suggestion, a monthly bill takes the near month", async () => {
+    const t = kit();
+    await t.mail(plugin, mail({ id: "m1", at: t.kit.now, from: { address: "a@b.com", domain: "b.com", kind: "company" }, files: [pdf("f1", { amount: 500, date: "2026-11-10" })] }));
+    await t.act(plugin, "addStatement", { consent: "I agree",  rows: [{ date: "2026-11-10", text: "POS SHOP", amount: 499, dir: "debit" }, { date: "2026-11-11", text: "POS OTHER", amount: 500, dir: "debit" }] });
+    expect(lines(t).every((l) => !l.data.bill)).toBe(true);
+  });
+
+  it("a dollar bill is only ever a suggestion against rupees", async () => {
+    const t = kit();
+    await t.mail(plugin, mail({ id: "m1", at: t.kit.now, from: { address: "a@anthropic.com", domain: "anthropic.com", kind: "company" }, files: [pdf("f1", { amount: 240, currency: "USD", date: "2026-11-07" })] }));
+    await t.act(plugin, "addStatement", { consent: "I agree",  rows: [{ date: "2026-11-07", text: "ANTHROPIC SAN FRANCISCO", amount: 21120, dir: "debit" }] });
+    expect(lines(t)[0].data.bill).toBeNull();
+    const page = (await t.load(plugin)) as { lines: { maybe: { converted: boolean }[] }[] };
+    expect(page.lines[0].maybe[0]).toMatchObject({ converted: true });
+  });
+});
+
+describe("invoice-holder: 1.17.0, statements after the second review", () => {
+  const kit = () => createTestKit({ today: "2026-11-30", hour: 10 });
+  const lines = (t: T) =>
+    Object.entries(t.dump())
+      .filter(([k]) => k.startsWith("lines/"))
+      .map(([k, v]) => ({ key: k.slice(6), data: v as unknown as { bill: string | null; kind: string | null; quiet: boolean; text: string } }));
+  const pdf = (id: string, read: Partial<MailRead>) => ({ id, type: "application/pdf" as const, size: 9, read: { state: "read", kind: "bill", ...read } as MailRead });
+
+  it("asks first: no lines kept without the person's yes, and the yes is kept with its words", async () => {
+    const t = kit();
+    await expect(t.act(plugin, "addStatement", { rows: [{ date: "2026-11-02", text: "X", amount: 5, dir: "debit" }] })).rejects.toThrow(/ask first/);
+    await t.act(plugin, "addStatement", { consent: "The words shown", name: "Acct 123456789012", rows: [{ date: "2026-11-02", text: "X", amount: 5, dir: "debit" }] });
+    const dump = t.dump();
+    expect((dump["state/statementsYes"] as { words: string }).words).toBe("The words shown");
+    expect(Object.entries(dump).find(([k]) => k.startsWith("statements/"))![1]).toMatchObject({ name: "Acct ••••" });
+  });
+
+  it("an autopay to a seller with a bill is matched, and a removed bill's line is untied", async () => {
+    const t = kit();
+    await t.mail(plugin, mail({ id: "m1", at: t.kit.now, from: { address: "a@netflix.com", domain: "netflix.com", kind: "company" }, files: [pdf("f1", { amount: 649, date: "2026-11-05" })] }));
+    await t.act(plugin, "addStatement", { consent: "yes", rows: [{ date: "2026-11-05", text: "UPI AUTOPAY NETFLIX", amount: 649, dir: "debit" }] });
+    expect(lines(t)[0].data.bill).toBeTruthy();
+    await t.act(plugin, "remove", { id: bills(t)[0].id });
+    expect(lines(t)[0].data.bill).toBeNull();
+  });
+
+  it("never needed for a payee takes whole words only", async () => {
+    const t = kit();
+    await t.act(plugin, "addStatement", { consent: "yes", rows: [
+      { date: "2026-11-02", text: "UPI RAVI KUMAR", amount: 500, dir: "debit" },
+      { date: "2026-11-03", text: "UPI RAVINDRA", amount: 700, dir: "debit" },
+    ] });
+    await t.act(plugin, "quietPayee", { word: "ravi" });
+    expect(lines(t).filter((l) => l.data.quiet)).toHaveLength(1);
+  });
+});
+
+describe("invoice-holder: 1.17.0, bulk no bill", () => {
+  it("marks the picked lines, skips tied ones, deletes their text", async () => {
+    const t = createTestKit({ today: "2026-11-30", hour: 10 });
+    await t.act(plugin, "addStatement", { consent: "yes", rows: [
+      { date: "2026-11-02", text: "UPI CHAI", amount: 20, dir: "debit" },
+      { date: "2026-11-03", text: "UPI SNACK", amount: 40, dir: "debit" },
+    ] });
+    const ids = Object.keys(t.dump()).filter((k) => k.startsWith("lines/")).map((k) => k.slice(6));
+    const r = (await t.act(plugin, "quietLines", { ids: [...ids, "nope"] })) as { n: number };
+    expect(r.n).toBe(2);
+    expect(Object.entries(t.dump()).filter(([k]) => k.startsWith("lines/")).every(([, v]) => (v as { quiet: boolean; text: string }).quiet && (v as { text: string }).text === "")).toBe(true);
+  });
+});

@@ -2,6 +2,22 @@
 
 All notable changes to this plugin. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.17.0] - 2026-11-30
+
+### Added
+- Statements (the owner), built to z-research-bot's review (docs/billkeeper-statements-research.md in whatodo): a bank or card statement's CSV is read in the browser and only its spends are sent. Credits are never taken.
+- What is kept of a spend: its date, amount and description, with every long number (6 digits or more, even when spaced like an account or Aadhaar number) and the part of an email before the @ masked, in the browser and again here. No balance, no account number. The same spend uploaded twice is kept once, by a key the browser makes from the raw row.
+- Matching in BillKeeper's own code, never jev. A tie made alone needs the amount exact (to the paisa, or the same rupee), a narrow window (a receipt 3 days either side; a bill with a due date, its date to 7 days past due), and the name found, or an amount that is not round and seen once. Wider (10 days before to 45 after), fee-sized gaps and dollar bills against rupees are suggestions only, showing the difference.
+- The bank's own lines (charges, interest, GST on fees, cash, EMI, SIP, own-account and card payments) are tagged and kept out of "No bill".
+- A statement's account folder files its tied bills that are in no folder; removing a statement undoes its matches and leaves the bills.
+- "No bill needed" drops the description at once; for one payee (whole words, asked first), all at once.
+- Asked once, at the first upload, whether the lines may be kept readable (the owner): the yes is kept with its date and the words shown. Nothing is kept without it.
+- The file's name is masked like a line. A tagged line still matches a bill that names it at the same amount, and the person can take a tag off. Removing a bill unties its line.
+- Nothing is removed by age yet: the owner wants a warning the day before, which isn't built.
+
+### Data
+- New collections `statements` and `lines` (statements.ts). `tagged.how` may be "statement".
+
 ## [1.16.0] - 2026-11-28
 
 ### Added

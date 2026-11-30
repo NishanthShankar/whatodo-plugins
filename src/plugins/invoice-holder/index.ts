@@ -1,5 +1,6 @@
 import { definePlugin, type Json, type Kit, type MailEvent, type Photo, type Sender } from "../../sdk";
 import { BOOK_EMOJI, BOOKS, BOOKS_TOO, MAIL_SUMMARY_MANY, MAIL_SUMMARY_ONE, NO_NOTE, copy, KEPT, money, NEVER_A_BOOK, type BookLine } from "./copy";
+import { fit, lineOf, mask, notRound, sureOf, type BillForMatch, type Line, type Statement } from "./statements";
 import { bare, cleanGst, cleanName, CURRENCIES, MAX_NAME, MAX_NOTE, oneEmoji, readWords, type Currency } from "./words";
 
 /**
@@ -79,7 +80,7 @@ export interface Book {
   at: number;
 }
 
-export type How = "reaction" | "reply" | "caption" | "poll" | "page" | "first" | "sender" | "gstin" | "seller" | "guess" | "label" | "mailbox";
+export type How = "reaction" | "reply" | "caption" | "poll" | "page" | "first" | "sender" | "gstin" | "seller" | "guess" | "label" | "mailbox" | "statement";
 
 /** Filed by the person's own hand: what Zelfred may learn from (a label's folder, since 1.11.0). */
 const BY_HAND: How[] = ["reaction", "reply", "caption", "poll", "page", "first"];
@@ -499,6 +500,89 @@ function folderFor(
   return null;
 }
 
+/** What a bill offers a statement line: its amount and date, and the names it goes by. */
+function forMatch(id: string, b: Bill, books: Map<string, Book>): BillForMatch {
+  const day = b.billDate ?? new Date(b.mail?.sent ?? b.at).toISOString().slice(0, 10);
+  // The folder's name is not the seller's: "Home" or "NVerse" in a line says nothing about which bill it paid.
+  void books;
+  const names = [b.mail?.forwarded, b.mail?.kind !== "mailbox" ? b.mail?.domain : null, b.facts?.site, b.facts?.seller, b.name].filter((x): x is string => !!x);
+  return { id, amount: b.amount, currency: b.currency ?? null, date: day, due: b.facts?.due ?? null, names, aside: !!b.aside };
+}
+
+/**
+ * Ties statement lines to bills where Zelfred is sure (statements.ts, `sureOf`): the line has one such bill, and the
+ * bill has no other such line. A tied bill in no folder goes to the statement's folder, when the person named one.
+ * Run after a statement comes and whenever a bill gets its amount, so a new invoice finds its unpaid line.
+ */
+async function autoMatch(kit: Kit) {
+  const lines = await kit.store.list<Line>("lines");
+  if (!lines.length) return;
+  const own = (kit.person.currency ?? "INR") as string;
+  const books = new Map((await allBooks(kit)).map((b) => [b.id, b.book]));
+  const tied = new Set(lines.map((l) => l.data.bill).filter(Boolean));
+  const bills = (await kit.store.list<Bill>("bills")).filter((r) => !tied.has(r.key) && r.data.amount !== null && !r.data.aside).map((r) => ({ r, m: forMatch(r.key, r.data, books) }));
+  // Worked in date order, one to one: a spend takes one bill, a bill one spend.
+  const open = lines.filter((l) => !l.data.bill && !l.data.quiet).sort((a, b) => (a.data.date < b.data.date ? -1 : 1));
+  const sure = new Map<string, string[]>();
+  const pick = new Map<string, string>();
+  for (const l of open) {
+    const fits = bills
+      .map((b) => {
+        const f = fit(l.data, b.m, own);
+        if (!f) return null;
+        // An amount with no name counts only when it is not round and seen once among the spends around the bill.
+        const unique =
+          notRound(l.data.amount) &&
+          open.filter((o) => Math.abs(o.data.amount - l.data.amount) < 0.005 && Math.abs(Date.parse(o.data.date) - Date.parse(b.m.date)) <= 45 * 86_400_000).length === 1;
+        return sureOf(f, unique) ? b : null;
+      })
+      .filter((b): b is (typeof bills)[number] => !!b);
+    if (fits.length !== 1) continue;
+    pick.set(l.key, fits[0].r.key);
+    sure.set(fits[0].r.key, [...(sure.get(fits[0].r.key) ?? []), l.key]);
+  }
+  const statements = new Map((await kit.store.list<Statement>("statements")).map((r) => [r.key, r.data]));
+  for (const [lineId, billId] of pick) {
+    if ((sure.get(billId) ?? []).length !== 1) continue;
+    const l = lines.find((x) => x.key === lineId)!.data;
+    await kit.store.put("lines", lineId, { ...l, bill: billId, how: "auto" } as unknown as Json);
+    // Only a bill in no folder is filed by its account: a GST number, a label or the person's own choice wins.
+    const book = statements.get(l.statement)?.book;
+    const bill = bills.find((b) => b.r.key === billId)!.r.data;
+    if (book && !bill.book && books.has(book)) await file(kit, billId, book, "statement", null);
+  }
+}
+
+/** The statements and their lines for the page: each open debit line with up to 3 bills that could be the one. */
+async function statementsView(kit: Kit, bills: { key: string; data: Bill }[]) {
+  const statements = await kit.store.list<Statement>("statements");
+  if (!statements.length) return { statements: [], lines: [] };
+  const own = (kit.person.currency ?? "INR") as string;
+  const books = new Map((await allBooks(kit)).map((b) => [b.id, b.book]));
+  const lines = await kit.store.list<Line>("lines");
+  const tied = new Set(lines.map((l) => l.data.bill).filter(Boolean));
+  const free = bills.filter((r) => !tied.has(r.key) && r.data.amount !== null && !r.data.aside).map((r) => forMatch(r.key, r.data, books));
+  return {
+    statements: statements.map((r) => ({ id: r.key, ...r.data })),
+    lines: lines
+      .sort((a, b) => (a.data.date < b.data.date ? 1 : a.data.date > b.data.date ? -1 : 0))
+      .slice(0, 3000)
+      .map((r) => ({
+        id: r.key,
+        ...r.data,
+        maybe:
+          r.data.bill || r.data.quiet || r.data.kind
+            ? []
+            : free
+                .map((b) => ({ id: b.id, f: fit(r.data, b, own) }))
+                .filter((x) => x.f)
+                .sort((x, y) => y.f!.score - x.f!.score)
+                .slice(0, 3)
+                .map((x) => ({ id: x.id, diff: x.f!.exact ? 0 : x.f!.diff, converted: x.f!.converted })),
+      })),
+  };
+}
+
 async function keepMail(kit: Kit, e: MailEvent): Promise<"took" | "not-for-me"> {
   if (!e.files.length) return "not-for-me";
   const all = await kit.store.list<Bill>("bills");
@@ -564,6 +648,7 @@ async function keepMail(kit: Kit, e: MailEvent): Promise<"took" | "not-for-me"> 
   }
   // Nothing set aside is asked about: no note question for a ticket.
   if (asked.length) await noteQuestion(kit, e, asked);
+  await autoMatch(kit);
   return "took";
 }
 
@@ -703,6 +788,8 @@ async function removeBill(kit: Kit, id: string) {
   if (!bill) return;
   for (const f of bill.files) await kit.files.remove(f.id);
   await kit.store.delete("bills", id);
+  // A statement line tied to this bill is untied, never left pointing at nothing (z-research-bot).
+  for (const { key, data } of await kit.store.list<Line>("lines")) if (data.bill === id) await kit.store.put("lines", key, { ...data, bill: null, how: null } as unknown as Json);
 }
 
 /** An emoji the page offers for a book, checked: one emoji, never a "done" one, not another book's. */
@@ -746,7 +833,7 @@ function wordsOf(text: string | null): { name: string | null; note: string | nul
 
 export default definePlugin({
   id: "invoice-holder",
-  version: "1.16.0",
+  version: "1.17.0",
   sdk: "1",
   name: "BillKeeper",
   icon: "📑",
@@ -771,6 +858,8 @@ export default definePlugin({
     { id: "month", hour: MONTH_HOUR },
     // Old mailed bills with no company to name them by are read again, a few a day (since 1.10.0).
     { id: "catchup", hour: 3 },
+    // A spend with no bill and nothing done goes 18 months after its date (z-research-bot; the owner may change it).
+    { id: "statements", hour: 4 },
   ],
   // Zelfred's 8pm line when the day's mail lines were held back past the cap (og-copy-bot's words, SDK 1.34.0).
   mailSummary: { one: MAIL_SUMMARY_ONE, many: MAIL_SUMMARY_MANY },
@@ -890,6 +979,11 @@ export default definePlugin({
       await kit.store.put("state", "weekly", kit.today);
       return kit.send(copy.waiting({ count }));
     }
+    if (event.id === "statements") {
+      // Off until the day-before warning exists (the owner: "delete it one at a time after warning the user a day ahead";
+      // nothing removed silently). The 18 months are the owner's; the warning's words go through z-copy-bot.
+      return;
+    }
     if (event.id === "catchup") {
       // Zelfred does this, not the person: bills forwarded before Zelfred could tell the company are read again for
       // the domain the PDF prints. 15 a day, leaving the person 5 of the 20 for their own "Read again". Silent.
@@ -973,7 +1067,8 @@ export default definePlugin({
     }
     next.history = [...bill.history, { at: kit.now, what: "read" }];
     await kit.store.put("bills", billId, next as unknown as Json);
-    if (bill.book || next.aside) return;
+    await autoMatch(kit);
+    if ((await kit.store.get<Bill>("bills", billId))?.book || next.aside) return;
     const books = await allBooks(kit);
     const to = folderFor(books, [], null, facts);
     if (to) return void (await file(kit, billId, to.book, to.how, null));
@@ -1018,6 +1113,9 @@ export default definePlugin({
         notBills: bills.filter((b) => b.data.aside).length,
         // Which +label files to which folder by itself, learnt from the person's own filing.
         labels: (await kit.store.list<{ book: string }>("labels")).map((r) => ({ label: r.key, book: r.data.book })),
+        ...(await statementsView(kit, bills)),
+        // Whether the person has said yes to keeping statement lines (asked once, at the first upload).
+        statementsYes: !!(await kit.store.get("state", "statementsYes")),
         // Per sender, whether a note is asked for when their bill comes: "auto", "yes" or "no".
         senders: Object.fromEntries((await kit.store.list<SenderPref>("senders")).map((r) => [r.key, r.data.ask])),
         total: bills.length,
@@ -1040,7 +1138,116 @@ export default definePlugin({
       async removeAll(kit, args) {
         if (args.sure !== "remove all bills") throw new Error("Not removed: the page must ask first.");
         for (const { key } of await kit.store.list<Bill>("bills")) await removeBill(kit, key);
+        for (const { key, data } of await kit.store.list<Line>("lines")) if (data.bill) await kit.store.put("lines", key, { ...data, bill: null, how: null } as unknown as Json);
         for (const k of ["noteOpen", "notBills", "weekly", "month"]) await kit.store.delete("state", k);
+      },
+      /** A statement read from a CSV on the page: its lines are kept (masked, checked here) and tied to bills. */
+      async addStatement(kit, args) {
+        const rows = Array.isArray(args.rows) ? args.rows.slice(0, 5000) : [];
+        const id = kit.id();
+        // The same spend uploaded twice (overlapping months) is kept once, by the key the browser made from its raw row.
+        const seen = new Set((await kit.store.list<Line>("lines")).map((l) => l.data.key).filter(Boolean));
+        const all = rows.map((r) => lineOf(r, id)).filter((l): l is Line => !!l);
+        const lines = all.filter((l) => !l.key || !seen.has(l.key));
+        if (!all.length) throw new Error("I couldn't find any payments in that file.");
+        // The person's yes, once, at the first upload, kept with its date and the words shown (the owner, 2026-11-30:
+        // "yes, if they agree to it. ask once when they upload. record the consent").
+        const consent = await kit.store.get<{ at: number; words: string }>("state", "statementsYes");
+        if (!consent) {
+          const words = typeof args.consent === "string" ? args.consent.slice(0, 2000) : "";
+          if (!words) throw new Error("Not kept: the page must ask first.");
+          await kit.store.put("state", "statementsYes", { at: kit.now, words, by: kit.person.id ?? null } as unknown as Json);
+        }
+        if (!lines.length) return { id: null, kept: 0, again: all.length } as unknown as Json;
+        const dates = lines.map((l) => l.date).sort();
+        // A bank export is often named with the account number: masked like a line.
+        const name = typeof args.name === "string" ? mask(args.name).slice(0, 80) || null : null;
+        const st: Statement = { v: 1, source: "page", name, at: kit.now, by: kit.person.id ?? null, book: null, from: dates[0], to: dates[dates.length - 1], count: lines.length };
+        await kit.store.put("statements", id, st as unknown as Json);
+        for (const l of lines) await kit.store.put("lines", kit.id(), l as unknown as Json);
+        await autoMatch(kit);
+        return { id, kept: lines.length, again: all.length - lines.length } as unknown as Json;
+      },
+      /** Which folder a statement's account belongs to: its tied bills in no folder go there. */
+      async setStatementBook(kit, args) {
+        const id = String(args.id ?? "");
+        const st = await kit.store.get<Statement>("statements", id);
+        if (!st) throw new Error("That statement isn't here any more.");
+        const book = typeof args.book === "string" && args.book ? args.book : null;
+        if (book && !(await kit.store.get("books", book))) throw new Error("That folder isn't here any more.");
+        await kit.store.put("statements", id, { ...st, book } as unknown as Json);
+        if (!book) return;
+        for (const { data: l } of await kit.store.list<Line>("lines")) {
+          if (l.statement !== id || !l.bill) continue;
+          const bill = await kit.store.get<Bill>("bills", l.bill);
+          if (bill && !bill.book) await file(kit, l.bill, book, "statement", kit.person.id ?? null);
+        }
+      },
+      /** The person ties a line to a bill, or unties it (bill null). */
+      async tieLine(kit, args) {
+        const id = String(args.line ?? "");
+        const l = await kit.store.get<Line>("lines", id);
+        if (!l) throw new Error("That line isn't here any more.");
+        const bill = typeof args.bill === "string" && args.bill ? args.bill : null;
+        if (bill && !(await kit.store.get("bills", bill))) throw new Error("That bill isn't here any more.");
+        if (bill) for (const o of await kit.store.list<Line>("lines")) if (o.key !== id && o.data.bill === bill) await kit.store.put("lines", o.key, { ...o.data, bill: null, how: null } as unknown as Json);
+        await kit.store.put("lines", id, { ...l, bill, how: bill ? "person" : null, quiet: bill ? false : l.quiet } as unknown as Json);
+        const st = await kit.store.get<Statement>("statements", l.statement);
+        const b = bill ? await kit.store.get<Bill>("bills", bill) : null;
+        if (bill && b && !b.book && st?.book) await file(kit, bill, st.book, "statement", kit.person.id ?? null);
+      },
+      /** "No bill needed" for a line (a transfer, a fee), or undo that. */
+      async quietLine(kit, args) {
+        const id = String(args.line ?? "");
+        const l = await kit.store.get<Line>("lines", id);
+        if (!l) throw new Error("That line isn't here any more.");
+        // "No bill needed" drops the description at once: only the date and amount stay (z-research-bot).
+        const quiet = args.quiet !== false;
+        await kit.store.put("lines", id, { ...l, quiet, text: quiet ? "" : l.text, bill: null, how: null } as unknown as Json);
+      },
+      /** "No bill needed" for every open spend whose description has this word (one payee: a person, a landlord). */
+      async quietPayee(kit, args) {
+        const word = typeof args.word === "string" ? args.word.toLowerCase().trim() : "";
+        if (word.length < 4 || !/^[a-z]+$/.test(word)) throw new Error("That name is too short to go by.");
+        // Whole words only, so "ravi" never takes "ravindra"; the page shows the count and asks first.
+        const re = new RegExp(`(^|[^a-z])${word}([^a-z]|$)`);
+        for (const { key, data } of await kit.store.list<Line>("lines"))
+          if (!data.bill && !data.quiet && re.test(data.text.toLowerCase())) await kit.store.put("lines", key, { ...data, quiet: true, text: "" } as unknown as Json);
+      },
+      /**
+       * "No bill needed" for many at once, picked on the page by a filter or as similar recipients (the owner: "allow me
+       * to filter and bulk tag"). The page shows the count and asks first: their descriptions are deleted for good.
+       */
+      async quietLines(kit, args) {
+        const ids = Array.isArray(args.ids) ? args.ids.filter((x): x is string => typeof x === "string").slice(0, 5000) : [];
+        let n = 0;
+        for (const id of ids) {
+          const l = await kit.store.get<Line>("lines", id);
+          if (!l || l.bill || l.quiet) continue;
+          await kit.store.put("lines", id, { ...l, quiet: true, text: "" } as unknown as Json);
+          n++;
+        }
+        return { n } as unknown as Json;
+      },
+      /** Take the bank's tag off a line ("this is a real payment"), so it shows and matches like any other. */
+      async untagLine(kit, args) {
+        const id = String(args.line ?? "");
+        const l = await kit.store.get<Line>("lines", id);
+        if (!l) throw new Error("That line isn't here any more.");
+        await kit.store.put("lines", id, { ...l, kind: null } as unknown as Json);
+        await autoMatch(kit);
+      },
+      /** Remove a statement and all its lines; its bills stay. The page asks first. */
+      async removeStatement(kit, args) {
+        const id = String(args.id ?? "");
+        for (const { key, data } of await kit.store.list<Line>("lines")) {
+          if (data.statement !== id) continue;
+          // Its matches undone: a bill it filed goes back to no folder; the bill itself stays.
+          const bill = data.bill ? await kit.store.get<Bill>("bills", data.bill) : null;
+          if (bill && data.bill && bill.tagged?.how === "statement") await file(kit, data.bill, null, "statement", kit.person.id ?? null);
+          await kit.store.delete("lines", key);
+        }
+        await kit.store.delete("statements", id);
       },
       /** Stop filing a +label's bills by itself. */
       async unlinkLabel(kit, args) {
@@ -1096,6 +1303,7 @@ export default definePlugin({
         if ("note" in args) next.note = noteOf(args.note);
         if ("name" in args) next.name = nameOf(args.name);
         await kit.store.put("bills", id, withEvent(next, { at: kit.now, what: "changed", how: "page", by: kit.person.id ?? null }) as unknown as Json);
+        await autoMatch(kit);
       },
       /** Bills added on the page: one per picture, the pictures added together in one batch. */
       async add(kit, args) {
