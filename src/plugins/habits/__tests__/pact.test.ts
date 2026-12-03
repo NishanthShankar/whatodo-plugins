@@ -478,3 +478,22 @@ describe("the owner's own side of a group habit, on the web", () => {
     expect(own.people!.map((p) => [p.me, p.streak])).toEqual([[false, 1], [true, 1]]);
   });
 });
+
+describe("a pact's check-in and the clock", () => {
+  // The test kit cannot move the person's zone; the hour and day are moved by hand instead.
+  it("goes up to 3 hours late, once, and not while its last day is ahead of today", async () => {
+    const t = createTestKit({ today: "2026-11-16", hour: 19 });
+    await pact(t);
+    const sent = () => t.asked.filter((a) => a.group === P).length;
+    t.setHour(22);
+    await t.schedule(habits, "checkin");
+    expect(sent()).toBe(1);
+    t.setHour(23);
+    await t.schedule(habits, "checkin");
+    expect(sent()).toBe(1);
+    t.setToday("2026-11-15");
+    t.setHour(20);
+    await t.schedule(habits, "checkin");
+    expect(sent()).toBe(1);
+  });
+});

@@ -620,7 +620,9 @@ export function askBatch(kit: Kit, group: string, batch: Batch, due: Due[], shar
  */
 export async function openBatch(kit: Kit, group: string, batch: Batch): Promise<boolean> {
   const last = await kit.store.get<Sent>("batches", `${group}:${batch}`);
-  if (last?.day === kit.today) return false;
+  // A marker ahead of today means the clock went back (flying west): that day's check-in has
+  // gone already, so nothing goes again until the day after it.
+  if (last && last.day >= kit.today) return false;
   for (const ref of last?.refs ?? []) kit.close(ref);
   return true;
 }
