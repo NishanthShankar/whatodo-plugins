@@ -2,9 +2,13 @@
  * Everything Digits can say, captured exactly, so the wording changes on purpose and never by
  * accident: a change here is a change people see.
  */
-import { expect, it } from "vitest";
+import { afterAll, beforeAll, expect, it } from "vitest";
 import digits from "..";
 import { copy } from "../copy";
+import { useRandom } from "../../../copy";
+
+beforeAll(() => useRandom(() => 0));
+afterAll(() => useRandom());
 
 const line = { name: "weight", value: "72.4 kg", when: "today", count: 6, first: { value: "75", when: "on 3 August" } };
 
@@ -55,4 +59,13 @@ it("digits copy", () => {
     full: copy.full({ max: 300 }),
     fullOne: copy.fullOne({ max: "2,000" }),
   }).toMatchSnapshot();
+});
+
+it("digits copy, second wordings", () => {
+  useRandom(() => 0.99);
+  expect({
+    remindLate: copy.reminder({ name: "Riya birthday", date: "12 March 2015", due: "late", kind: "yearly" }),
+    remindLateSoon: copy.reminder({ name: "passport", date: "3 March 2031", due: "lateSoon", kind: "once" }),
+  }).toMatchSnapshot();
+  useRandom(() => 0);
 });

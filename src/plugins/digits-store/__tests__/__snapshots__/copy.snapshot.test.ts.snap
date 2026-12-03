@@ -61,8 +61,8 @@ What number is it?",
   "recallMany": "*Weight*: 72.4 kg, kept today.
 *Waist*: 34, kept today.",
   "recallOne": "*Weight*: 72.4 kg, kept today.",
-  "remindLate": "Sorry, this one is late: *Riya birthday*, 12 March 2015.",
-  "remindLateSoon": "Sorry, this one is late: *Passport*, 3 March 2031.",
+  "remindLate": "*Riya birthday*, 12 March 2015. Sorry, I should have said so on the day.",
+  "remindLateSoon": "Less than a week away: *Passport*, 3 March 2031. Sorry, I meant to say so sooner.",
   "remindSoon": "A week from today: *Passport*, 3 March 2031.",
   "remindToday": "Today: *Riya birthday*, 12 March.",
   "removedLabel": "Weight is gone, with everything kept under it.",
@@ -78,5 +78,12 @@ What number is it?",
 
 You may stop scrolling up for it.",
   "whatIsIt": "What is 72.4?",
+}
+`;
+
+exports[`digits copy, second wordings 1`] = `
+{
+  "remindLate": "Late, and a butler shouldn't be. Sorry: *Riya birthday*, 12 March 2015.",
+  "remindLateSoon": "Coming up soon: *Passport*, 3 March 2031. I'm late saying so, sorry.",
 }
 `;

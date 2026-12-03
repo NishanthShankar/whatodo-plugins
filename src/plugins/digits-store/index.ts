@@ -562,7 +562,8 @@ export default definePlugin({
         const due = r.day === ref ? "today" : r.kind === "once" && r.day === kit.time.shiftDay(ref, BEFORE_DAYS) ? "soon" : null;
         if (!due) continue;
         // Late only for what was kept before that morning: a birthday sent the day after is not owed a message.
-        if (back > 0 && e.day >= ref) continue;
+        // The moment it was kept, not the day it belongs to: "3 days ago" can set that back.
+        if (back > 0 && kit.time.day(e.at) >= ref) continue;
         const told = `told:${l.key}:${r.day}:${due}`;
         if (await kit.store.get("state", told)) continue;
         await kit.store.put("state", told, 1);

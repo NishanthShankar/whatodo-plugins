@@ -122,14 +122,25 @@ export const copy = {
   remindLine: msg<{ kind: "yearly" | "once" }>([({ kind }) => (kind === "yearly" ? "I'll say so on the day, every year." : "I'll say so a week before, and on the day.")]),
 
   /** The morning a date is due, or a week before one that comes once. */
-  /** "late" and "lateSoon": the morning it was due never came for the person; it names its date and never says "today". */
+  /** "late" and "lateSoon": the morning it was due never came for the person; it names its date and never says "today".
+   * lateSoon goes at most 2 days late, so the date is always 5 to 7 days ahead. z-copy-bot's lines (voice 10, 12). */
   reminder: msg<{ name: string; date: string; due: "today" | "soon" | "late" | "lateSoon"; kind: "yearly" | "once" }>([
     ({ name, date, due }) =>
       due === "today"
         ? `Today: *${shown(name)}*, ${date}.`
         : due === "soon"
           ? `A week from today: *${shown(name)}*, ${date}.`
-          : `Sorry, this one is late: *${shown(name)}*, ${date}.`,
+          : due === "late"
+            ? `*${shown(name)}*, ${date}. Sorry, I should have said so on the day.`
+            : `Less than a week away: *${shown(name)}*, ${date}. Sorry, I meant to say so sooner.`,
+    ({ name, date, due }) =>
+      due === "today"
+        ? `Today: *${shown(name)}*, ${date}.`
+        : due === "soon"
+          ? `A week from today: *${shown(name)}*, ${date}.`
+          : due === "late"
+            ? `Late, and a butler shouldn't be. Sorry: *${shown(name)}*, ${date}.`
+            : `Coming up soon: *${shown(name)}*, ${date}. I'm late saying so, sorry.`,
   ]),
 
   /** Asked once, when one name was asked for in place of another (the owner: "ask once and remember when in doubt"). The owner picked the plainest (2026-11-26): a question is always simple and never puzzling; any quirk goes in a line of its own. */

@@ -4,7 +4,7 @@
 
 ### Fixed
 
-- A date's message is no longer lost when 9 in the morning of its day never comes for the person (a move far east, or Zelfred down past its 3 hour catch up). Missed by up to 2 days, it goes late and says so, naming its date, never "Today". The week-ahead notice the same. A date kept after its day had passed is owed nothing (docs/timezones-research.md, section 15).
+- A date's message is no longer lost when 9 in the morning of its day never comes for the person (a move far east, or Zelfred down past its 3 hour catch up). Missed by up to 2 days, it goes late with an apology, naming its date, never "Today"; a missed week-ahead notice says the date is less than a week away. A date kept after its morning had passed (by when it was kept, not the day it was put under) is owed nothing (docs/timezones-research.md, section 15).
 
 ### Data
 
