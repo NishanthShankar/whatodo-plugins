@@ -279,8 +279,34 @@ function turnOf(job: Job, folk: Folk, day: string): { slot: string | null; who: 
   return { slot: null, who: null };
 }
 
+/**
+ * Has today's list gone out? Also true when the last list was for a later day: after a move
+ * west the person's day can go back by one, and the list they already had is not sent again.
+ * Day strings compare in order.
+ */
+const listSent = (home: Home, today: string): boolean => !!home.sent && home.sent >= today;
+
+/** How many days, today included, a morning looks back for jobs due on a day no list went out. */
+export const LOOK_BACK = 7;
+
+/**
+ * Was the job due on a day from the one after the last list up to today, and not ticked since?
+ * A move far east can skip a day: a job due only on that date still opens. Without a list
+ * before, or after a long quiet, only the last LOOK_BACK days count.
+ */
+function dueSince(job: Job, home: Home, today: string): boolean {
+  const floor = shift(today, 1 - LOOK_BACK);
+  let day = home.sent && home.sent < today ? shift(home.sent, 1) : today;
+  if (day < floor) day = floor;
+  for (; day <= today; day = shift(day, 1)) {
+    if (job.last?.occ && job.last.occ >= day) continue;
+    if (dueOn(job.rhythm, day)) return true;
+  }
+  return false;
+}
+
 /** Is the job on today's list, sent or not yet? */
-const dueToday = (job: Job, home: Home, today: string): boolean => job.open !== null || (home.sent !== today && job.last?.occ !== today && dueOn(job.rhythm, today));
+const dueToday = (job: Job, home: Home, today: string): boolean => job.open !== null || (!listSent(home, today) && job.last?.occ !== today && dueOn(job.rhythm, today));
 
 /** Take a person out of a job's rota, keeping the turn where it was. */
 function without(job: Job, id: string): Job {
@@ -297,7 +323,7 @@ type Ticked = { status: "done"; by: string | null; next: string | null; /** Whos
 /** Someone did a job: they get the credit, and the turn moves on by the home's rule. */
 async function tick(kit: Kit, here: Here, home: Home, f: Found, sender: Sender, folk: Folk): Promise<Ticked> {
   const job = f.job;
-  const occ = job.open ?? (job.last?.occ !== kit.today && (job.rhythm.kind === "asked" || (home.sent !== kit.today && dueOn(job.rhythm, kit.today))) ? kit.today : null);
+  const occ = job.open ?? (job.last?.occ !== kit.today && (job.rhythm.kind === "asked" || (!listSent(home, kit.today) && dueOn(job.rhythm, kit.today))) ? kit.today : null);
   if (!occ) return job.last?.day === kit.today ? { status: "already", by: nameOf(folk, job.last.by) } : { status: "notDue" };
   const me = await meet(kit, here, sender, folk);
   const { slot, who } = turnOf(job, folk, kit.today);
@@ -367,17 +393,22 @@ async function morning(kit: Kit, here: Here, home: Home): Promise<void> {
   for (const ref of home.last ?? []) kit.close(ref);
   const folk = await folkOf(kit, here);
   const missed: string[] = [];
+  // The last day the missed jobs were on a list, to name it when it wasn't yesterday.
+  let missedOn = "";
   const due: Found[] = [];
   for (const f of await jobsOf(kit, here)) {
     if (f.job.open && f.job.open < today) {
       // Left from an earlier day. It stays with the same person, and is said once.
-      if (f.job.rhythm.kind !== "asked") missed.push(f.job.name);
+      if (f.job.rhythm.kind !== "asked") {
+        missed.push(f.job.name);
+        if (f.job.open > missedOn) missedOn = f.job.open;
+      }
       f.job = { ...f.job, open: today };
       await saveJob(kit, here, f);
       due.push(f);
     } else if (f.job.open) {
       due.push(f);
-    } else if (f.job.last?.occ !== today && dueOn(f.job.rhythm, today)) {
+    } else if (dueSince(f.job, home, today)) {
       f.job = { ...f.job, open: today };
       await saveJob(kit, here, f);
       due.push(f);
@@ -389,6 +420,8 @@ async function morning(kit: Kit, here: Here, home: Home): Promise<void> {
     if (c.total) kit.send(copy.count({ title: copy.weeklyTitle(), rows: c.rows, total: c.total }), to(here));
   }
 
+  // Null when it was yesterday, which is said as "yesterday".
+  const missedDay = missedOn && missedOn !== shift(today, -1) ? missedOn : null;
   const next: Home = { ...home, sent: today, last: [] };
   if (!due.length) return saveHome(kit, here, next);
   const teach = !home.taughtList;
@@ -401,14 +434,14 @@ async function morning(kit: Kit, here: Here, home: Home): Promise<void> {
   if (rows.length === 1) {
     // A poll needs two options: one job goes out as a line to react to.
     const ref: OneRef = { kind: "one", home: hk(here), day: today, job: rows[0].f.id };
-    kit.send(copy.todayOne({ name: rows[0].f.job.name, who: rows[0].who, missed: missed.length > 0, teach, page }), { ref: ref as unknown as Json, ...to(here) });
+    kit.send(copy.todayOne({ name: rows[0].f.job.name, who: rows[0].who, missed: missed.length > 0, on: missedDay, teach, page }), { ref: ref as unknown as Json, ...to(here) });
     return saveHome(kit, here, next);
   }
 
   // Twelve to a poll, split evenly so none is left with a single job.
   const parts = Math.ceil(rows.length / 12);
   const size = Math.ceil(rows.length / parts);
-  const intro = [...(page ? [copy.thePage()] : []), ...(teach ? [copy.teachList()] : []), ...(missed.length ? [copy.missed({ names: missed })] : [])].join("\n\n");
+  const intro = [...(page ? [copy.thePage()] : []), ...(teach ? [copy.teachList()] : []), ...(missed.length ? [copy.missed({ names: missed, on: missedDay })] : [])].join("\n\n");
   for (let i = 0; i < parts; i++) {
     const page = rows.slice(i * size, (i + 1) * size);
     const ref: DayRef = { kind: "day", home: hk(here), day: today, part: i, ids: page.map((r) => r.f.id) };
@@ -490,7 +523,7 @@ function offerIdeas(kit: Kit, here: Here, home: Home, jobs: Found[]): void {
  */
 async function tryNow(kit: Kit, here: Here, home: Home, f: Found, jobs: Found[], folk: Folk, lead: string | null): Promise<void> {
   const today = kit.today;
-  const due = home.sent !== today && f.job.last?.occ !== today && dueOn(f.job.rhythm, today);
+  const due = !listSent(home, today) && f.job.last?.occ !== today && dueOn(f.job.rhythm, today);
   const parts = lead ? [lead] : [];
   if (due) {
     // Today's list is this one message: the morning's doesn't go out a second time today.
@@ -1030,7 +1063,7 @@ export default definePlugin({
     const hour = kit.time.hour(kit.now);
     for (const h of await kit.store.list<Home>("homes")) {
       // At its hour, or later the same day when that hour was missed.
-      if (h.data.left || h.data.sent === kit.today || hour < h.data.hour) continue;
+      if (h.data.left || listSent(h.data, kit.today) || hour < h.data.hour) continue;
       await morning(kit, hereOf(h.key), h.data);
     }
   },
@@ -1225,7 +1258,7 @@ export default definePlugin({
             await saveJob(kit, c.here, a.f);
           }
         }
-        const today = c.jobs.some((j) => dueOn(j.job.rhythm, kit.today)) && h.sent !== kit.today;
+        const today = c.jobs.some((j) => dueOn(j.job.rhythm, kit.today)) && !listSent(h, kit.today);
         const add = unseen(c.here, h, c.folk);
         await saveHome(kit, c.here, h);
         kit.send(copy.setUp({ jobs: c.jobs.map((j) => j.job.name), people: names, today, hour: h.hour, add }), to(c.here));

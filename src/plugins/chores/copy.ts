@@ -234,11 +234,12 @@ export const copy = {
   /** Said once in a home, with its first list, when ticking wasn't learnt already. */
   teachList: msg(["Here is today's list. Whoever ticks a job did it, and the turn moves on to the next person."]),
   /** Jobs from an earlier day that nobody ticked. */
-  missed: msg<{ names: string[] }>([({ names }) => `Not ticked yesterday: ${and(names)}. ${names.length === 1 ? "It stays" : "They stay"} with the same person and ${names.length === 1 ? "is" : "are"} on today's list.`]),
+  /** `on`: the day they were last on a list, when it wasn't yesterday (after a skipped day); null for yesterday. */
+  missed: msg<{ names: string[]; on?: string | null }>([({ names, on }) => `Not ticked ${on ? `on ${sayWeekday(on)}` : "yesterday"}: ${and(names)}. ${names.length === 1 ? "It stays" : "They stay"} with the same person and ${names.length === 1 ? "is" : "are"} on today's list.`]),
   /** A day with one job: no list, a line to react to. */
-  todayOne: msg<{ name: string; who: string | null; missed: boolean; teach: boolean; page?: boolean }>([
-    ({ name, who: w, missed, teach, page }) =>
-      `${page ? `There is a page for this home too, with the week ahead and who did what: ${PAGE}\n\n` : ""}${missed ? `*${name}* (${who(w)}) wasn't ticked yesterday, so it is today's job again.` : `Today: *${name}* (${who(w)}).`} React 👍 when it's done.${teach ? " Whoever reacts did it, and the turn moves on to the next person." : ""}`,
+  todayOne: msg<{ name: string; who: string | null; missed: boolean; on?: string | null; teach: boolean; page?: boolean }>([
+    ({ name, who: w, missed, on, teach, page }) =>
+      `${page ? `There is a page for this home too, with the week ahead and who did what: ${PAGE}\n\n` : ""}${missed ? `*${name}* (${who(w)}) wasn't ticked ${on ? `on ${sayWeekday(on)}` : "yesterday"}, so it is today's job again.` : `Today: *${name}* (${who(w)}).`} React 👍 when it's done.${teach ? " Whoever reacts did it, and the turn moves on to the next person." : ""}`,
   ]),
   today: msg<{ rows: DayRow[] }>([
     ({ rows }) => `*Today*\n\n${rows.map((r) => (r.done ? `${DONE} ${r.name}${r.done.by ? ` · ${r.done.by}` : ""}` : `☐ ${r.name} (${who(r.who)})`)).join("\n")}`,

@@ -397,6 +397,87 @@ describe("the morning list", () => {
     expect(t.sent).toHaveLength(before);
   });
 
+  // The test kit has no way to change a person's zone between events. A move west is played by
+  // setting the day back, which is what the person's clock does; a move far east by skipping a day.
+  it("doesn't send the list again when the day goes back after it went out", async () => {
+    const t = home();
+    await two(t);
+    await morning(t, TUE);
+    expect(t.asked).toHaveLength(1);
+    // Flown west after the list: it is Monday evening again where they are now.
+    t.setToday(MON);
+    t.setHour(20);
+    await t.schedule(chores, "day");
+    expect(t.asked).toHaveLength(1);
+    // Tuesday comes round again: that list went out already.
+    await morning(t, TUE);
+    expect(t.asked).toHaveLength(1);
+    await morning(t, "2026-11-18");
+    expect(t.asked).toHaveLength(2);
+  });
+
+  it("treats a list kept for a later day as sent, set straight in the store", async () => {
+    const t = home();
+    await two(t);
+    const h = (await t.kit.store.get<{ [k: string]: Json }>("homes", "main"))!.data as { [k: string]: Json };
+    await t.kit.store.put("homes", "main", { ...h, sent: TUE }, 1);
+    await morning(t, MON);
+    expect(t.asked).toHaveLength(0);
+    // Nor is a job ticked by words on the day gone back taken as due again.
+    await t.message(chores, "bins done");
+    expect(done(t)).toHaveLength(0);
+  });
+
+  it("opens a job that was due only on a day the list never came", async () => {
+    const t = home();
+    await t.message(chores, "bathroom every monday, Ravi Asha");
+    await morning(t, SUN);
+    const before = t.sent.length;
+    // Flown far east: Monday never had a morning.
+    await morning(t, TUE);
+    expect(t.sent).toHaveLength(before + 1);
+    expect(last(t)).toBe(copy.todayOne({ name: "Bathroom", who: "Ravi", missed: false, teach: true }));
+    expect(job(t, "Bathroom").open).toBe(TUE);
+    // Once ticked, the skipped Monday does not open it again the next day.
+    await t.react(chores, "👍", t.sent.at(-1)!.ref);
+    expect(job(t, "Bathroom").open).toBeNull();
+    await morning(t, "2026-11-18");
+    expect(job(t, "Bathroom").open).toBeNull();
+  });
+
+  it("looks back no more than a week after a long quiet", async () => {
+    const t = home();
+    // Due on the 20th of October, long before; and on Wednesday 11 Nov, five days before Monday.
+    await t.message(chores, "society bill monthly on the 20th");
+    await t.message(chores, "mopping every wednesday");
+    const h = (await t.kit.store.get<{ [k: string]: Json }>("homes", "main"))!.data as { [k: string]: Json };
+    await t.kit.store.put("homes", "main", { ...h, sent: "2026-10-01" }, 1);
+    await morning(t, MON);
+    expect(job(t, "Mopping").open).toBe(MON);
+    expect(job(t, "Society bill").open).toBeNull();
+  });
+
+  it("names the day the jobs were left on when it wasn't yesterday", async () => {
+    const t = home();
+    await two(t);
+    await morning(t, MON);
+    // Yesterday says yesterday, as before.
+    await morning(t, TUE);
+    expect(openList(t).intro).toBe("Not ticked yesterday: Bins and Dishes. They stay with the same person and are on today's list.");
+    // Wednesday never had a morning.
+    await morning(t, "2026-11-19");
+    expect(openList(t).intro).toBe("Not ticked on Tue 17 Nov: Bins and Dishes. They stay with the same person and are on today's list.");
+  });
+
+  it("names the day for a single job left on an earlier day", async () => {
+    const t = home();
+    await t.message(chores, "bins every day, Ravi Asha");
+    await morning(t, MON);
+    await morning(t, "2026-11-18");
+    expect(last(t)).toContain("*Bins* (Ravi) wasn't ticked on Mon 16 Nov, so it is today's job again.");
+    expect(copy.todayOne({ name: "Bins", who: "Ravi", missed: true, teach: false })).toBe("*Bins* (Ravi) wasn't ticked yesterday, so it is today's job again. React 👍 when it's done.");
+  });
+
   it("gives the credit to whoever ticks, and moves the turn on", async () => {
     const t = home();
     await two(t);
