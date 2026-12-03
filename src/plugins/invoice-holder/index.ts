@@ -1,5 +1,5 @@
 import { definePlugin, type Json, type Kit, type MailEvent, type Photo, type Sender } from "../../sdk";
-import { BOOK_EMOJI, BOOKS, BOOKS_TOO, MAIL_SUMMARY_MANY, MAIL_SUMMARY_ONE, NO_NOTE, copy, KEPT, money, NEVER_A_BOOK, type BookLine } from "./copy";
+import { BOOK_EMOJI, BOOKS, BOOKS_TOO, STATEMENTS_NO_OPTION, STATEMENTS_YES_OPTION, MAIL_SUMMARY_MANY, MAIL_SUMMARY_ONE, NO_NOTE, copy, KEPT, money, NEVER_A_BOOK, type BookLine } from "./copy";
 import { fit, lineOf, mask, notRound, sureOf, type BillForMatch, type Line, type Statement } from "./statements";
 import { bare, cleanGst, cleanName, CURRENCIES, MAX_NAME, MAX_NOTE, oneEmoji, readWords, type Currency } from "./words";
 
@@ -501,10 +501,10 @@ function folderFor(
 }
 
 /** What a bill offers a statement line: its amount and date, and the names it goes by. */
-function forMatch(id: string, b: Bill, books: Map<string, Book>): BillForMatch {
-  const day = b.billDate ?? new Date(b.mail?.sent ?? b.at).toISOString().slice(0, 10);
-  // The folder's name is not the seller's: "Home" or "NVerse" in a line says nothing about which bill it paid.
-  void books;
+function forMatch(kit: Kit, id: string, b: Bill): BillForMatch {
+  // The person's own day, not UTC's: a bill mailed in India before 5:30am belongs to that day (z-research-bot,
+  // docs/timezones-research.md section 14). The folder's name is not the seller's, so it is not one of the names.
+  const day = b.billDate ?? kit.time.day(b.mail?.sent ?? b.at);
   const names = [b.mail?.forwarded, b.mail?.kind !== "mailbox" ? b.mail?.domain : null, b.facts?.site, b.facts?.seller, b.name].filter((x): x is string => !!x);
   return { id, amount: b.amount, currency: b.currency ?? null, date: day, due: b.facts?.due ?? null, names, aside: !!b.aside };
 }
@@ -520,7 +520,7 @@ async function autoMatch(kit: Kit) {
   const own = (kit.person.currency ?? "INR") as string;
   const books = new Map((await allBooks(kit)).map((b) => [b.id, b.book]));
   const tied = new Set(lines.map((l) => l.data.bill).filter(Boolean));
-  const bills = (await kit.store.list<Bill>("bills")).filter((r) => !tied.has(r.key) && r.data.amount !== null && !r.data.aside).map((r) => ({ r, m: forMatch(r.key, r.data, books) }));
+  const bills = (await kit.store.list<Bill>("bills")).filter((r) => !tied.has(r.key) && r.data.amount !== null && !r.data.aside).map((r) => ({ r, m: forMatch(kit, r.key, r.data) }));
   // Worked in date order, one to one: a spend takes one bill, a bill one spend.
   const open = lines.filter((l) => !l.data.bill && !l.data.quiet).sort((a, b) => (a.data.date < b.data.date ? -1 : 1));
   const sure = new Map<string, string[]>();
@@ -553,6 +553,75 @@ async function autoMatch(kit: Kit) {
   }
 }
 
+/**
+ * Keeps a statement's payments, from the page or from WhatsApp: each row checked and masked again here, repeats (by the
+ * key made from the raw row) kept once, then matched. Null when the file had no payments at all.
+ */
+async function keepStatement(kit: Kit, source: Statement["source"], rawName: unknown, rows: unknown[]) {
+  const id = kit.id();
+  const seen = new Set((await kit.store.list<Line>("lines")).map((l) => l.data.key).filter(Boolean));
+  const all = rows.slice(0, 5000).map((r) => lineOf(r, id)).filter((l): l is Line => !!l);
+  if (!all.length) return null;
+  const lines = all.filter((l) => !l.key || !seen.has(l.key));
+  if (!lines.length) return { id: null, kept: 0, again: all.length, open: 0 };
+  const dates = lines.map((l) => l.date).sort();
+  // A bank export is often named with the account number: masked like a line.
+  const name = typeof rawName === "string" ? mask(rawName).slice(0, 80) || null : null;
+  const st: Statement = { v: 1, source, name, at: kit.now, by: kit.person.id ?? null, book: null, from: dates[0], to: dates[dates.length - 1], count: lines.length };
+  await kit.store.put("statements", id, st as unknown as Json);
+  for (const l of lines) await kit.store.put("lines", kit.id(), l as unknown as Json);
+  await autoMatch(kit);
+  const open = (await kit.store.list<Line>("lines")).filter((l) => l.data.statement === id && !l.data.bill && !l.data.quiet && !l.data.kind).length;
+  return { id, kept: lines.length, again: all.length - lines.length, open };
+}
+
+/**
+ * A statement sent in WhatsApp before the person's yes: its masked payments held (never the file) until they answer,
+ * dropped on a no or after 7 days unanswered. In parts of 1,000 rows, each its own record.
+ */
+interface Held {
+  batch: string;
+  at: number;
+  name: string | null;
+  rows: unknown[];
+}
+const HELD_DAYS = 7;
+const HELD_MAX = 5;
+
+async function hold(kit: Kit, name: string | null, rows: unknown[]) {
+  const batch = kit.id();
+  for (let i = 0; i < rows.length; i += 1000) await kit.store.put("held", `${batch}-${i / 1000}`, { batch, at: kit.now, name, rows: rows.slice(i, i + 1000) } as unknown as Json);
+}
+
+async function dropHeld(kit: Kit, older?: number) {
+  for (const r of await kit.store.list<Held>("held")) if (older === undefined || r.data.at < older) await kit.store.delete("held", r.key);
+}
+
+/** The person said yes: every held statement kept, in the order sent. */
+async function keepHeld(kit: Kit) {
+  const parts = (await kit.store.list<Held>("held")).sort((a, b) => a.data.at - b.data.at || (a.key < b.key ? -1 : 1));
+  const batches = new Map<string, { name: string | null; rows: unknown[] }>();
+  for (const p of parts) {
+    const b = batches.get(p.data.batch) ?? { name: p.data.name, rows: [] };
+    b.rows.push(...p.data.rows);
+    batches.set(p.data.batch, b);
+  }
+  let kept = 0;
+  let found = false;
+  const ids = new Set<string>();
+  for (const b of batches.values()) {
+    const r = await keepStatement(kit, "whatsapp", b.name, b.rows);
+    if (!r) continue;
+    found = true;
+    kept += r.kept;
+    if (r.id) ids.add(r.id);
+  }
+  await dropHeld(kit);
+  if (!found) return null;
+  const open = (await kit.store.list<Line>("lines")).filter((l) => ids.has(l.data.statement) && !l.data.bill && !l.data.quiet && !l.data.kind).length;
+  return { kept, open };
+}
+
 /** The statements and their lines for the page: each open debit line with up to 3 bills that could be the one. */
 async function statementsView(kit: Kit, bills: { key: string; data: Bill }[]) {
   const statements = await kit.store.list<Statement>("statements");
@@ -561,7 +630,7 @@ async function statementsView(kit: Kit, bills: { key: string; data: Bill }[]) {
   const books = new Map((await allBooks(kit)).map((b) => [b.id, b.book]));
   const lines = await kit.store.list<Line>("lines");
   const tied = new Set(lines.map((l) => l.data.bill).filter(Boolean));
-  const free = bills.filter((r) => !tied.has(r.key) && r.data.amount !== null && !r.data.aside).map((r) => forMatch(r.key, r.data, books));
+  const free = bills.filter((r) => !tied.has(r.key) && r.data.amount !== null && !r.data.aside).map((r) => forMatch(kit, r.key, r.data));
   return {
     statements: statements.map((r) => ({ id: r.key, ...r.data })),
     lines: lines
@@ -833,7 +902,7 @@ function wordsOf(text: string | null): { name: string | null; note: string | nul
 
 export default definePlugin({
   id: "invoice-holder",
-  version: "1.17.0",
+  version: "1.18.0",
   sdk: "1",
   name: "BillKeeper",
   icon: "📑",
@@ -845,7 +914,7 @@ export default definePlugin({
   // Tier 2: it stores a photo for every bill.
   tier: 2,
   // "sort": jev picks a mailed bill's folder from its seller's name, only when nothing else fits (since 1.7.0).
-  permissions: ["photos", "mail", "sort"],
+  permissions: ["photos", "mail", "sort", "statements"],
   // Being tried out first: only people Zelfred allows can add it.
   unlisted: true,
   listing: {
@@ -867,6 +936,34 @@ export default definePlugin({
   help: copy.help(),
 
   async onMessage(event, kit) {
+    // A statement sent in the group (SDK 1.42.0): read by Zelfred, masked payments only, the file never here.
+    if (event.statement) {
+      const st = event.statement;
+      if (st.ask) {
+        // They said no before: the file was not read; one short line, not the whole question again.
+        if (await kit.store.get("state", "statementsNoChat")) return kit.send(copy.statementsStillNo());
+        // Nothing to ask about when the file had no payments.
+        if (!st.rows.length) return kit.send(copy.statementEmpty({ deleted: st.deleted }));
+        // Read and held until the one question is answered: never sent again (the owner, 2026-12-03).
+        const held = new Set((await kit.store.list<Held>("held")).map((r) => r.data.batch));
+        // At most 5 statements wait on one answer (z-research-bot).
+        if (held.size >= HELD_MAX) return kit.send(copy.statementsAnswerFirst({ deleted: st.deleted }));
+        const waiting = held.size > 0;
+        await hold(kit, st.name, st.rows);
+        if (waiting) return kit.send(copy.statementsHeldToo({ deleted: st.deleted }));
+        // The words exactly as shown, so the yes is recorded with them.
+        const said = copy.statementsAsk({ count: st.rows.length, deleted: st.deleted });
+        const poll = copy.statementsAskPoll();
+        await kit.store.put("state", "statementsAskWords", `${said} ${poll}`);
+        kit.send(said);
+        kit.ask(poll, [STATEMENTS_YES_OPTION, STATEMENTS_NO_OPTION], { ref: { kind: "statementsYes" } as unknown as Json, confirm: false });
+        return;
+      }
+      const r = await keepStatement(kit, "whatsapp", event.statement.name, event.statement.rows);
+      if (!r) return kit.send(copy.statementEmpty({ deleted: event.statement.deleted }));
+      if (!r.kept) return kit.send(copy.statementAgain({ deleted: event.statement.deleted }));
+      return kit.send(copy.statementKept({ count: r.kept, open: r.open, deleted: event.statement.deleted }));
+    }
     const text = event.text.trim().replace(/\s+/g, " ");
     // A PDF sent in the group (SDK 1.41.0) is a bill like a photo; Zelfred reads it right after and answers onFileRead.
     const pdfs = (event as { files?: { id: string; type: string; size: number; name?: string }[] }).files ?? [];
@@ -982,6 +1079,11 @@ export default definePlugin({
     if (event.id === "statements") {
       // Off until the day-before warning exists (the owner: "delete it one at a time after warning the user a day ahead";
       // nothing removed silently). The 18 months are the owner's; the warning's words go through z-copy-bot.
+      // What is dropped here is only what was never kept: a statement's payments held for a yes that didn't come.
+      const before = (await kit.store.list<Held>("held")).length;
+      await dropHeld(kit, kit.now - HELD_DAYS * 86_400_000);
+      // Nothing left waiting: the question goes too, so a new statement asks afresh with one poll.
+      if (before && !(await kit.store.list<Held>("held")).length) kit.close({ kind: "statementsYes" } as unknown as Json);
       return;
     }
     if (event.id === "catchup") {
@@ -1089,6 +1191,24 @@ export default definePlugin({
   },
 
   async onAnswer(event, kit) {
+    if ((event.ref as { kind?: string } | null)?.kind === "statementsYes") {
+      // Only the account's own person answers for their statements: another member's vote changes nothing.
+      if (!event.sender?.owner) return;
+      kit.close(event.ref as unknown as Json);
+      if (event.choice !== 0) {
+        await kit.store.put("state", "statementsNoChat", { at: kit.now } as unknown as Json);
+        await dropHeld(kit);
+        return kit.send(copy.statementsNo());
+      }
+      await kit.store.delete("state", "statementsNoChat");
+      // The yes for statements sent in WhatsApp, kept with its date and the question's words. The platform reads every
+      // file either way; with this, the next ones are kept at once instead of held.
+      await kit.store.put("state", "statementsYesChat", { at: kit.now, words: (await kit.store.get<string>("state", "statementsAskWords")) ?? copy.statementsAskPoll(), by: senderOf(event.sender) } as unknown as Json);
+      const r = await keepHeld(kit);
+      if (!r) return kit.send(copy.statementsGone());
+      if (!r.kept) return kit.send(copy.statementAgainHeld());
+      return kit.send(copy.statementKeptHeld({ count: r.kept, open: r.open }));
+    }
     if (!isWhichRef(event.ref)) return;
     kit.close(event.ref as unknown as Json);
     const bookId = event.ref.books[event.choice];
@@ -1143,30 +1263,16 @@ export default definePlugin({
       },
       /** A statement read from a CSV on the page: its lines are kept (masked, checked here) and tied to bills. */
       async addStatement(kit, args) {
-        const rows = Array.isArray(args.rows) ? args.rows.slice(0, 5000) : [];
-        const id = kit.id();
-        // The same spend uploaded twice (overlapping months) is kept once, by the key the browser made from its raw row.
-        const seen = new Set((await kit.store.list<Line>("lines")).map((l) => l.data.key).filter(Boolean));
-        const all = rows.map((r) => lineOf(r, id)).filter((l): l is Line => !!l);
-        const lines = all.filter((l) => !l.key || !seen.has(l.key));
-        if (!all.length) throw new Error("I couldn't find any payments in that file.");
         // The person's yes, once, at the first upload, kept with its date and the words shown (the owner, 2026-11-30:
         // "yes, if they agree to it. ask once when they upload. record the consent").
-        const consent = await kit.store.get<{ at: number; words: string }>("state", "statementsYes");
-        if (!consent) {
+        if (!(await kit.store.get("state", "statementsYes"))) {
           const words = typeof args.consent === "string" ? args.consent.slice(0, 2000) : "";
           if (!words) throw new Error("Not kept: the page must ask first.");
           await kit.store.put("state", "statementsYes", { at: kit.now, words, by: kit.person.id ?? null } as unknown as Json);
         }
-        if (!lines.length) return { id: null, kept: 0, again: all.length } as unknown as Json;
-        const dates = lines.map((l) => l.date).sort();
-        // A bank export is often named with the account number: masked like a line.
-        const name = typeof args.name === "string" ? mask(args.name).slice(0, 80) || null : null;
-        const st: Statement = { v: 1, source: "page", name, at: kit.now, by: kit.person.id ?? null, book: null, from: dates[0], to: dates[dates.length - 1], count: lines.length };
-        await kit.store.put("statements", id, st as unknown as Json);
-        for (const l of lines) await kit.store.put("lines", kit.id(), l as unknown as Json);
-        await autoMatch(kit);
-        return { id, kept: lines.length, again: all.length - lines.length } as unknown as Json;
+        const r = await keepStatement(kit, "page", args.name, Array.isArray(args.rows) ? args.rows : []);
+        if (!r) throw new Error("I couldn't find any payments in that file.");
+        return { id: r.id, kept: r.kept, again: r.again } as unknown as Json;
       },
       /** Which folder a statement's account belongs to: its tied bills in no folder go there. */
       async setStatementBook(kit, args) {

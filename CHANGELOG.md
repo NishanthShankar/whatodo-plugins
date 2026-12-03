@@ -2,6 +2,11 @@
 
 Changes to the plugin SDK (`src/sdk.ts`) and the test kit (`src/testing.ts`). Each plugin has its own CHANGELOG in its folder. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions: [Semantic Versioning](https://semver.org/). The package version and `SDK_VERSION` are the same number.
 
+## [1.42.0] - 2026-11-30
+
+### Added
+- The "statements" permission and `MessageEvent.statement`: a statement's CSV sent in the app's group by the account's own person, read by Zelfred in memory and handed over as masked payments only (never the file), after the person's recorded yes; the message is then deleted from the chat (docs/billkeeper-statements-paths.md in whatodo).
+
 ## [1.41.0] - 2026-11-28
 
 ### Added

@@ -7,7 +7,7 @@
  *   await t.message(plugin, "add meditate");
  *   expect(t.reactions).toEqual(["👍"]);
  */
-import { checkAsk, type EntryEvent, type HookFile, type Json, type Kit, type Link, type MailAnswer, type MailEvent, type MailFile, type MailRead, type Parcel, type Photo, type Place, type PluginDef, type Sender, type SharedPage, type StoredItem } from "./sdk";
+import { checkAsk, type EntryEvent, type HookFile, type Json, type Kit, type Link, type MailAnswer, type MailEvent, type MailFile, type MailRead, type MessageEvent, type Parcel, type Photo, type Place, type PluginDef, type Sender, type SharedPage, type StoredItem } from "./sdk";
 
 export interface TestKitOptions {
   /** Today in the person's zone, "YYYY-MM-DD". Default "2026-11-15". */
@@ -434,16 +434,17 @@ export function createTestKit(opts: TestKitOptions = {}) {
      * (`mentions`, each a name or a part of a Sender, as `from` is; needs "members"). With any
      * of them, `text` may be empty.
      */
-    async message(plugin: PluginDef, text: string, quotedRef: Json | null = null, group: string | null = null, from?: string | Partial<Sender>, links?: Link[], more?: { photos?: Photo[]; files?: MailFile[]; place?: Place; mentions?: (string | Partial<Sender>)[] }) {
+    async message(plugin: PluginDef, text: string, quotedRef: Json | null = null, group: string | null = null, from?: string | Partial<Sender>, links?: Link[], more?: { photos?: Photo[]; files?: MailFile[]; place?: Place; mentions?: (string | Partial<Sender>)[]; statement?: NonNullable<MessageEvent["statement"]> }) {
       withDefaults(plugin);
       const sender = senderOf(plugin, from);
       if (!sender.owner) crowded.add(group);
       if (links && !plugin.permissions?.includes("links")) throw new Error(`${plugin.id}: link details need the "links" permission (Zelfred wouldn't read them)`);
       if (more?.photos && !plugin.permissions?.includes("photos")) throw new Error(`${plugin.id}: photos need the "photos" permission (Zelfred wouldn't pass them on)`);
       if (more?.files && !(plugin.permissions?.includes("mail") && plugin.onMail)) throw new Error(`${plugin.id}: a PDF in the group needs the "mail" permission and onMail (Zelfred wouldn't keep it)`);
+      if (more?.statement && !plugin.permissions?.includes("statements")) throw new Error(`${plugin.id}: a statement needs the "statements" permission (Zelfred wouldn't read it)`);
       if (more?.place && !plugin.permissions?.includes("location")) throw new Error(`${plugin.id}: a position needs the "location" permission (Zelfred wouldn't pass it on)`);
       if (more?.mentions?.length && !plugin.permissions?.includes("members")) throw new Error(`${plugin.id}: who was tagged needs the "members" permission (Zelfred wouldn't pass it on)`);
-      if (!text.trim() && !more?.photos?.length && !more?.files?.length && !more?.place && !more?.mentions?.length) throw new Error("t.message: an empty message never reaches a plugin");
+      if (!text.trim() && !more?.photos?.length && !more?.files?.length && !more?.place && !more?.statement && !more?.mentions?.length) throw new Error("t.message: an empty message never reaches a plugin");
       for (const p of more?.photos ?? []) files.set(p.id, { type: p.type, size: p.size });
       // Zelfred reads a PDF sent in the group at once: answer it with t.fileRead(plugin, id, read).
       for (const f of more?.files ?? []) {
@@ -455,7 +456,7 @@ export function createTestKit(opts: TestKitOptions = {}) {
         // A vault plugin never hears a message: in Zelfred it arrives locked, as an entry.
         if (plugin.permissions?.includes("vault")) throw new Error(`${plugin.id}: a "vault" plugin gets entries, not messages. Use t.entry().`);
         if (/^(help|\?|menu|commands)$/i.test(text.trim())) return kit.send(plugin.help);
-        await plugin.onMessage?.({ text, quotedRef, group, sender, ...(links ? { links: links.map((l) => ({ ...l })) } : {}), ...(more?.photos ? { photos: more.photos.map((p) => ({ ...p })) } : {}), ...(more?.files ? { files: more.files.map((f) => ({ ...f })) } : {}), ...(more?.place ? { place: { ...more.place } } : {}), ...(more?.mentions?.length ? { mentions: more.mentions.map((m) => senderOf(plugin, m)) } : {}) }, kit);
+        await plugin.onMessage?.({ text, quotedRef, group, sender, ...(links ? { links: links.map((l) => ({ ...l })) } : {}), ...(more?.photos ? { photos: more.photos.map((p) => ({ ...p })) } : {}), ...(more?.files ? { files: more.files.map((f) => ({ ...f })) } : {}), ...(more?.place ? { place: { ...more.place } } : {}), ...(more?.statement ? { statement: JSON.parse(JSON.stringify(more.statement)) } : {}), ...(more?.mentions?.length ? { mentions: more.mentions.map((m) => senderOf(plugin, m)) } : {}) }, kit);
       } finally {
         here = null;
       }

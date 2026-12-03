@@ -16,7 +16,7 @@
  * The SDK's own version. Plugins are written against a major version; Zelfred refuses a
  * plugin whose `sdk` major differs from the one it runs.
  */
-export const SDK_VERSION = "1.41.0";
+export const SDK_VERSION = "1.42.0";
 
 /**
  * How much a plugin costs the platform to run (not its price): 1 = no or low cost,
@@ -83,8 +83,8 @@ export type Tier = 1 | 2 | 3;
  *   health apps never get it. Since SDK 1.33.0.
  * Since SDK 1.6.0.
  */
-export type Permission = "hooks" | "groups" | "replies" | "lock-members" | "members" | "links" | "api" | "vault" | "share" | "photos" | "location" | "parcels" | "sort" | "mail";
-export const PERMISSIONS: Permission[] = ["hooks", "groups", "replies", "lock-members", "members", "links", "api", "vault", "share", "photos", "location", "parcels", "sort", "mail"];
+export type Permission = "hooks" | "groups" | "replies" | "lock-members" | "members" | "links" | "api" | "vault" | "share" | "photos" | "location" | "parcels" | "sort" | "mail" | "statements";
+export const PERMISSIONS: Permission[] = ["hooks", "groups", "replies", "lock-members", "members", "links", "api", "vault", "share", "photos", "location", "parcels", "sort", "mail", "statements"];
 
 /** Anything JSON can hold. */
 export type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
@@ -666,6 +666,15 @@ export interface MessageEvent {
    */
   files?: MailFile[];
   /** The position shared in the message. Only with the "location" permission. Since SDK 1.25.0. */
+  /**
+   * A bank or card statement's CSV the account's own person sent in the app's group, for an app with the "statements"
+   * permission (BillKeeper). Zelfred reads it in memory and hands over only masked payments: debits only, every long
+   * number and email name hidden, each with a key made from its raw row. Never the file. The message is then deleted
+   * from the chat; `deleted` says whether that worked. `ask` is true before the person's recorded yes (the app's own
+   * `state/statementsYesChat`): the app holds the rows until they answer and drops them on a no. After a recorded no
+   * (`state/statementsNoChat`) the file is neither read nor deleted: `ask` is true and `rows` empty. Since SDK 1.42.0.
+   */
+  statement?: { ask: boolean; name: string | null; rows: { date: string; text: string; amount: number; dir: "debit"; key: string }[]; deleted: boolean };
   place?: Place;
   /** The key of the extra group it was sent in; null or unset for the main group. Since SDK 1.6.0. */
   group?: string | null;

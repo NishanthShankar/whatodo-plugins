@@ -2,6 +2,15 @@
 
 All notable changes to this plugin. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.18.0] - 2026-11-30
+
+### Added
+- A statement's CSV sent in BillKeeper's WhatsApp group (SDK 1.42.0, the "statements" permission; the owner: "delete it from whatsapp after reading"). Zelfred reads it on its server in memory, only from the account's own person, and hands over masked payments only; then deletes the message from the chat, every time, and says so, or says it couldn't.
+- The first one is read and deleted from the chat like any other; its masked payments are held while one message and a poll ask whether to keep statements sent there (the owner, 2026-12-03: never sent again). Yes keeps every held one and is recorded with its date and the words shown; no deletes them and later files are neither read nor deleted; unanswered, they go after 7 days and the poll is closed. At most 5 statements wait on one answer.
+
+### Data
+- `state.statementsYesChat` (the yes for WhatsApp, with its words). Statements may have `source` "whatsapp".
+
 ## [1.17.0] - 2026-11-30
 
 ### Added

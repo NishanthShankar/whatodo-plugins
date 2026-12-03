@@ -28,6 +28,9 @@ export const NO_NOTE = ["no", "nope", "none", "nothing", "no note", "no notes", 
 
 /** On a bill that is kept and not yet filed. */
 export const KEPT = fixed("👍");
+/** The two answers to the yes for statements sent in WhatsApp, in this order (the vote is read by its place). */
+export const STATEMENTS_YES_OPTION = fixed("Yes, keep them");
+export const STATEMENTS_NO_OPTION = fixed("No");
 
 /**
  * Emoji that never stand for a book: they mean "done" everywhere in Zelfred, and ❌ will mean
@@ -87,6 +90,37 @@ export const copy = {
   // ── Answers ──
   /** A reply named two books, or none: which one. */
   whichBook: msg(["Which folder is this bill for?"]),
+  // Statements sent in WhatsApp (docs/billkeeper-statements-paths.md). The first file is read and held, and the yes
+  // asked once with its own words: the owner, 2026-12-03, "users share a statement with zelfred only for him to
+  // remember it", so no sending it again.
+  statementsAsk: msg<{ count: number; deleted: boolean }>([
+    ({ count, deleted }) =>
+      `I've read ${count} ${count === 1 ? "payment" : "payments"} from this statement${deleted ? " and deleted it from this chat" : ""}. Before I keep them, once: I keep only each payment's date, amount and what the bank wrote beside it, with long numbers hidden. That includes the names of people you paid. The file itself is never kept. If you don't answer within 7 days, I drop them.${deleted ? "" : " I couldn't delete your message; please delete it yourself."}`,
+  ]),
+  statementsAskPoll: msg(["Keep payments from statements sent here?"]),
+  statementsHeldToo: msg<{ deleted: boolean }>([
+    ({ deleted }) => `I've read this one too${deleted ? " and deleted it from this chat" : ""}. I'll keep both once you answer the question above.${deleted ? "" : " I couldn't delete your message; please delete it yourself."}`,
+  ]),
+  statementsAnswerFirst: msg<{ deleted: boolean }>([
+    ({ deleted }) => `I'm already holding 5 statements for your answer, so I didn't keep this one${deleted ? " and deleted it from this chat" : ""}. Please answer the question above, then send it again.${deleted ? "" : " I couldn't delete your message; please delete it yourself."}`,
+  ]),
+  statementsNo: msg(["Understood. I've dropped those payments and won't read statements sent here. Your page can still take one."]),
+  statementsGone: msg(["Thank you. The payments I was holding are gone, so send that statement again and I'll keep it."]),
+  statementAgainHeld: msg(["Thank you. I already had every payment in that statement."]),
+  statementKeptHeld: msg<{ count: number; open: number }>([
+    ({ count, open }) => `Thank you. Kept ${count} ${count === 1 ? "payment" : "payments"}${open ? `; ${open} ${open === 1 ? "has" : "have"} no bill yet` : ", each with its bill or needing none"}.`,
+  ]),
+  statementsStillNo: msg(["You asked me not to read statements sent here, so I haven't. Your page can still take one."]),
+  statementAgain: msg<{ deleted: boolean }>([
+    ({ deleted }) => `I had every payment in that file already. ${deleted ? "I deleted it from this chat." : "I couldn't delete your message; please delete it yourself."}`,
+  ]),
+  statementKept: msg<{ count: number; open: number; deleted: boolean }>([
+    ({ count, open, deleted }) =>
+      `Kept ${count} ${count === 1 ? "payment" : "payments"}${open ? `; ${open} ${open === 1 ? "has" : "have"} no bill yet` : ", each with its bill or needing none"}. ${deleted ? "I deleted the file from this chat." : "I couldn't delete your message; please delete it yourself."}`,
+  ]),
+  statementEmpty: msg<{ deleted: boolean }>([
+    ({ deleted }) => `Sorry, I couldn't find any payments in that file. ${deleted ? "I deleted it from this chat." : "I couldn't delete your message; please delete it yourself."}`,
+  ]),
   /** The person sent "books". */
   books: msg<{ books: BookLine[]; more: number }>([
     ({ books, more }) => `Your folders:\n\n${bookList(books)}${more ? `\n\n${more} more on your page, without an emoji.` : ""}`,
