@@ -118,12 +118,24 @@ const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…`
 const tidy = (s: string) => s.trim().replace(/\s+/g, " ");
 const strip = (s: string) => s.replace(/[_*]/g, "");
 
+/** Where the first guess from the person's clock is kept, so it doesn't move with their zone. */
+const GUESSED = "guessedCurrency";
+
 /**
  * The currency the person counts in: the one they set here, else the one Zelfred knows for them,
- * else a guess from their clock. A zone is not a currency, so the guess comes last.
+ * else the guess kept from the first time, else a guess from their clock, which is kept from then
+ * on. A zone is not a currency, so a guess comes last and is made once. `keep` false: a page load,
+ * which can't write, so a new guess is used but not kept.
  */
-const own = (kit: Kit) =>
-  typeof kit.settings.currency === "string" && kit.settings.currency ? kit.settings.currency : kit.person.currency || guessCurrency(kit.person.timezone);
+async function own(kit: Kit, keep = true): Promise<string> {
+  if (typeof kit.settings.currency === "string" && kit.settings.currency) return kit.settings.currency;
+  if (kit.person.currency) return kit.person.currency;
+  const kept = await kit.store.get<string>("state", GUESSED);
+  if (kept) return kept;
+  const guess = guessCurrency(kit.person.timezone);
+  if (keep) await kit.store.put("state", GUESSED, guess);
+  return guess;
+}
 
 /** Every list, oldest first. Before anything is stored there is still the first list. */
 async function allLists(kit: Kit): Promise<ListRow[]> {
@@ -141,8 +153,10 @@ const putList = (kit: Kit, row: ListRow) => kit.store.put("lists", row.id, row.l
  * Every write of a thing goes through here. A price always keeps its currency: one with none is
  * in the person's own as it is today, so a later change of zone never turns rupees into yen.
  */
-const putItem = (kit: Kit, id: string, item: Item) =>
-  kit.store.put("items", id, { ...item, currency: item.price === null ? null : (item.currency ?? own(kit)) } as unknown as Json, item.at);
+async function putItem(kit: Kit, id: string, item: Item) {
+  const currency = item.price === null ? null : (item.currency ?? (await own(kit)));
+  await kit.store.put("items", id, { ...item, currency } as unknown as Json, item.at);
+}
 
 async function allItems(kit: Kit, list?: string): Promise<ItemRow[]> {
   const rows = (await kit.store.list<Item>("items")).map((r) => ({ id: r.key, item: r.data }));
@@ -195,11 +209,11 @@ function named(lists: ListRow[], words: string, here: string | null, typed: bool
 
 /** What a thing is called: their name for it, else the page's title, else its address. */
 const label = (item: Item) => clip(tidy(item.name ?? item.title ?? item.url ?? "Something"), 80);
-const priceOf = (kit: Kit, item: Item) => (item.price === null ? null : money(item.price, item.currency ?? own(kit)));
+const priceOf = (item: Item, mine: string) => (item.price === null ? null : money(item.price, item.currency ?? mine));
 
-function row(kit: Kit, item: Item): Row {
+function row(item: Item, mine: string): Row {
   const detail = [item.site, ...item.tags.map((t) => `#${t}`)].filter(Boolean).join(" · ");
-  return { name: label(item), price: priceOf(kit, item), detail: detail || null, url: item.url, bought: item.bought, mark: item.mark ?? null };
+  return { name: label(item), price: priceOf(item, mine), detail: detail || null, url: item.url, bought: item.bought, mark: item.mark ?? null };
 }
 
 /** A group's key from a name: plain letters and digits, and never one that is taken. */
@@ -429,7 +443,8 @@ async function show(kit: Kit, target: ListRow, which: "left" | "bought") {
   }
   // Newest first, so the thing just added is the one seen.
   const shown = [...rows].reverse().slice(0, SHOW);
-  const data = { name: target.list.name, rows: shown.map((r) => row(kit, r.item)), more: rows.length - shown.length, count: rows.length, sum: total(rows.map((r) => r.item), own(kit)) };
+  const mine = await own(kit);
+  const data = { name: target.list.name, rows: shown.map((r) => row(r.item, mine)), more: rows.length - shown.length, count: rows.length, sum: total(rows.map((r) => r.item), mine) };
   const text = which === "bought" ? copy.boughtList(data) : copy.left(data);
   // One thing: reacting or replying to this message works like on the thing itself.
   kit.send(text.slice(0, 3900), shown.length === 1 ? { ref: { kind: "item", ids: [shown[0].id] } satisfies ItemRef as unknown as Json } : undefined);
@@ -438,6 +453,7 @@ async function show(kit: Kit, target: ListRow, which: "left" | "bought") {
 async function listsText(kit: Kit, here: string | null): Promise<string> {
   const lists = await allLists(kit);
   const items = await allItems(kit);
+  const mine = await own(kit);
   const out = [];
   for (const l of lists) {
     const left = items.filter((r) => r.item.list === l.id && !r.item.bought);
@@ -446,7 +462,7 @@ async function listsText(kit: Kit, here: string | null): Promise<string> {
     out.push({
       name: l.list.name,
       left: left.length,
-      sum: total(left.map((r) => r.item), own(kit)),
+      sum: total(left.map((r) => r.item), mine),
       where: !elsewhere ? null : !l.list.home ? "main" : home?.made && slug(home.name) === slug(l.list.name) ? "own" : (home?.name ?? l.list.home),
       shared: !!(await kit.share.find(l.id)),
     });
@@ -576,6 +592,8 @@ async function command(kit: Kit, text: string, lower: string, here: string | nul
     if (!currency) kit.send(copy.currencyUnknown());
     else {
       await kit.setSettings({ currency });
+      // Their own word, so Zelfred hears it too: other apps needn't ask.
+      if (!kit.person.currency) await kit.learn({ currency });
       kit.send(copy.currencySet({ currency, example: money(1500, currency) }));
     }
     return true;
@@ -683,13 +701,13 @@ async function again(kit: Kit, id: string, item: Item) {
 }
 
 /** A thing as the shared page shows it. Notes only when the person turned them on for this list. */
-function card(kit: Kit, item: Item, notes: boolean): SharedItem {
+function card(item: Item, notes: boolean, mine: string): SharedItem {
   return {
     title: label(item),
     url: item.url,
     image: item.image,
     detail: [item.site, ...item.tags.map((t) => `#${t}`)].filter(Boolean).join(" · ") || null,
-    value: priceOf(kit, item),
+    value: priceOf(item, mine),
     note: notes ? item.note : null,
     ...(item.bought ? { done: true, doneLabel: copy.pageBought() } : {}),
   };
@@ -884,7 +902,7 @@ export default definePlugin({
     async load(kit) {
       const lists = await allLists(kit);
       const items = await allItems(kit);
-      const mine = own(kit);
+      const mine = await own(kit, false);
       const groups = await kit.store.list<Home>("groups");
       const out = [];
       for (const l of lists) {
@@ -924,7 +942,7 @@ export default definePlugin({
           image: r.item.image,
           price: r.item.price,
           currency: r.item.currency ?? mine,
-          shown: priceOf(kit, r.item),
+          shown: priceOf(r.item, mine),
           bought: r.item.bought,
           mark: r.item.mark ?? null,
           note: r.item.note,
@@ -986,7 +1004,7 @@ export default definePlugin({
         }
         if (currency !== undefined && next.price !== null) {
           const c = String(currency ?? "").toUpperCase();
-          next.currency = /^[A-Z]{3}$/.test(c) ? c : own(kit);
+          next.currency = /^[A-Z]{3}$/.test(c) ? c : await own(kit);
         }
         if (note !== undefined) next.note = String(note ?? "").trim().slice(0, NOTE_CHARS) || null;
         if (Array.isArray(tags)) next.tags = readTags(tags.map((t) => `#${String(t).replace(/^#/, "")}`).join(" ")).tags;
@@ -1057,6 +1075,7 @@ export default definePlugin({
         const c = String(currency ?? "").toUpperCase();
         if (!/^[A-Z]{3}$/.test(c)) throw new Error("A currency is three letters, like INR.");
         await kit.setSettings({ currency: c });
+        if (!kit.person.currency) await kit.learn({ currency: c });
       },
     },
     async shared(kit, key): Promise<SharedPage | null> {
@@ -1065,13 +1084,14 @@ export default definePlugin({
       const items = (await allItems(kit, key)).reverse();
       const want = items.filter((r) => !r.item.bought);
       const got = items.filter((r) => r.item.bought);
+      const mine = await own(kit, false);
       return {
         title: list.name,
         intro: copy.pageIntro({ want: want.length, got: got.length }),
         image: want.find((r) => r.item.image)?.item.image ?? null,
         sections: [
-          ...(want.length ? [{ items: want.map((r) => card(kit, r.item, !!list.notes)) }] : []),
-          ...(got.length ? [{ heading: copy.pageBoughtHeading(), items: got.map((r) => card(kit, r.item, !!list.notes)) }] : []),
+          ...(want.length ? [{ items: want.map((r) => card(r.item, !!list.notes, mine)) }] : []),
+          ...(got.length ? [{ heading: copy.pageBoughtHeading(), items: got.map((r) => card(r.item, !!list.notes, mine)) }] : []),
         ],
       };
     },

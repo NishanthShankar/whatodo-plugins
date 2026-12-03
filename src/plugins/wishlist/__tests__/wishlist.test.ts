@@ -571,6 +571,36 @@ describe("the currency a price is in", () => {
     expect(last(t)).not.toMatch(/¥/);
   });
 
+  it("keeps the first guess from the zone, so a price typed after a move to Tokyo is still in rupees", async () => {
+    const t = createTestKit();
+    await t.message(plugin, "socks 300");
+    expect(t.dump()["state/guessedCurrency"]).toBe("INR");
+    // The test kit has no option to move a zone; kit.person is the one object it hands out, so
+    // changing it here is what the next event sees.
+    t.kit.person.timezone = "Asia/Tokyo";
+    await t.message(plugin, "umbrella 900");
+    expect(items(t).find((i) => i.name === "umbrella")).toMatchObject({ price: 900, currency: "INR" });
+    await t.message(plugin, "list");
+    expect(last(t)).not.toMatch(/¥/);
+  });
+
+  it("guesses nothing when the person's currency is known", async () => {
+    const t = createTestKit({ person: { name: "Asha", timezone: "Asia/Tokyo", currency: "INR" } });
+    await t.message(plugin, "socks 300");
+    expect(t.dump()["state/guessedCurrency"]).toBeUndefined();
+  });
+
+  it("hands a currency the person names to Zelfred, on WhatsApp and on the page, never a guess", async () => {
+    const t = createTestKit();
+    await t.message(plugin, "socks 300");
+    expect(t.kit.person.currency).toBeNull();
+    await t.message(plugin, "currency usd");
+    expect(t.kit.person.currency).toBe("USD");
+    const p = createTestKit();
+    await p.act(plugin, "setCurrency", { currency: "gbp" });
+    expect(p.kit.person.currency).toBe("GBP");
+  });
+
   it("stores a currency on every new or changed price: typed, from a link, on the page and edited", async () => {
     const t = createTestKit();
     await t.message(plugin, "kettle 1200");
@@ -603,6 +633,16 @@ describe("the currency a price is in", () => {
     t.kit.person.currency = "JPY";
     await t.upgrade(plugin, "1.3.1");
     expect(t.dump()).toEqual(once);
+  });
+
+  it("on upgrade, uses the guess kept before over one from the zone now", async () => {
+    const t = createTestKit({ person: { name: "Asha", timezone: "Asia/Tokyo" } });
+    // The zone moved after the guess was kept: the kit can't move a zone between events, so the
+    // kept guess is put in the store by hand and the person starts in Tokyo.
+    await t.kit.store.put("state", "guessedCurrency", "INR");
+    await t.kit.store.put("items", "a", old(300, null), 1);
+    await t.upgrade(plugin, "1.3.1");
+    expect(items(t)[0]).toMatchObject({ price: 300, currency: "INR" });
   });
 });
 
