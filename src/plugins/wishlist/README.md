@@ -61,7 +61,7 @@ Limits: 2000 things, 500 on one list, 50 lists, 5 labels a thing, 500 characters
 
 | Setting | Default | What it does |
 |---|---|---|
-| `currency` | `null` | The currency typed prices are in, three letters. `null`: guessed from the person's time zone. `currency usd` on WhatsApp, or on the page. |
+| `currency` | `null` | The currency typed prices are in, three letters. `null`: the currency Zelfred knows for the person, else a guess from their time zone, made the first time and kept. `currency usd` on WhatsApp, or on the page. |
 
 ## Data
 
