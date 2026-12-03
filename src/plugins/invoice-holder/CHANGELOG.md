@@ -2,6 +2,18 @@
 
 All notable changes to this plugin. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.19.0] - 2026-12-03
+
+### Added
+- Skips learnt, built and switched off (`LEARN_SKIPS`; the owner: "turn this memory off for now ... for now i'll use mark as payout"). When on, "No bill needed" remembers the payee; their open and later payments skip on their own, description kept, under "No bill needed" on the page. "Needs a bill" opens one for good; "Stop skipping" forgets the payee. A bulk pick by amount or search teaches nothing; picked as recipients like one payee, it does.
+- Salaries, wages and stipends paid skip on their own.
+- Mark as payout (the owner: "record their name and any info that will let you highlight these are employees or consultants"): the person's name and whether an employee or a consultant. Their payments, now and in later statements, and salary lines, show under Payouts.
+
+## [1.18.2] - 2026-12-03
+
+### Fixed
+- A statement's payments are in rupees unless the statement says otherwise, never the person's own currency (the owner: "currency is wrong"). Matching against rupee bills works for a person whose currency was learnt as dollars.
+
 ## [1.18.1] - 2026-12-03
 
 ### Added

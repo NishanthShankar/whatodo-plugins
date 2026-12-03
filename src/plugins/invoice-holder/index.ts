@@ -1,6 +1,6 @@
 import { definePlugin, type Json, type Kit, type MailEvent, type Photo, type Sender } from "../../sdk";
 import { BOOK_EMOJI, BOOKS, BOOKS_TOO, STATEMENTS_NO_OPTION, STATEMENTS_YES_OPTION, MAIL_SUMMARY_MANY, MAIL_SUMMARY_ONE, NO_NOTE, copy, KEPT, money, NEVER_A_BOOK, type BookLine } from "./copy";
-import { fit, lineOf, mask, notRound, sureOf, type BillForMatch, type Line, type Statement } from "./statements";
+import { fit, lineOf, mask, names, notRound, payeeWord, SALARY, sureOf, type BillForMatch, type Line, type Role, type Skip, type Statement } from "./statements";
 import { bare, cleanGst, cleanName, CURRENCIES, MAX_NAME, MAX_NOTE, oneEmoji, readWords, type Currency } from "./words";
 
 /**
@@ -571,8 +571,46 @@ async function keepStatement(kit: Kit, source: Statement["source"], rawName: unk
   await kit.store.put("statements", id, st as unknown as Json);
   for (const l of lines) await kit.store.put("lines", kit.id(), l as unknown as Json);
   await autoMatch(kit);
+  await applySkips(kit);
   const open = (await kit.store.list<Line>("lines")).filter((l) => l.data.statement === id && !l.data.bill && !l.data.quiet && !l.data.kind).length;
   return { id, kept: lines.length, again: all.length - lines.length, open };
+}
+
+/**
+ * What Zelfred skips without being asked (the owner, 2026-12-03: "when i click on no bill needed do you learn that
+ * pattern? ... salaries are a clear skip"): salaries paid, and payees the person said need no bill. Only open spends
+ * no bill was matched to, and never one the person said needs a bill. Their descriptions stay, so the page can show
+ * what was skipped and why, and each can be undone.
+ */
+async function applySkips(kit: Kit) {
+  const rules = (await kit.store.list<Skip>("skips")).map((r) => r.data);
+  for (const { key, data: l } of await kit.store.list<Line>("lines")) {
+    if (l.bill || l.kind || l.want) continue;
+    // A payee marked as a payout takes their lines from anywhere: open, skipped as salary or as needing no bill.
+    const rule = rules.find((r) => names(l.text, r.word));
+    if (rule?.as === "payout") {
+      if (l.skip?.why === "payout" && l.skip.word === rule.word && l.skip.name === rule.name && l.skip.role === rule.role) continue;
+      if (l.quiet && !l.skip) continue;
+      await kit.store.put("lines", key, { ...l, quiet: true, skip: { why: "payout", word: rule.word, name: rule.name ?? null, role: rule.role ?? null } } as unknown as Json);
+      continue;
+    }
+    if (l.quiet) continue;
+    if (SALARY.test(l.text)) await kit.store.put("lines", key, { ...l, quiet: true, skip: { why: "salary", word: null } } as unknown as Json);
+    else if (rule) await kit.store.put("lines", key, { ...l, quiet: true, skip: { why: "payee", word: rule.word } } as unknown as Json);
+  }
+}
+
+/**
+ * Off (the owner, 2026-12-03: "turn this memory off for now using a flag. I'll reenable it if i come across a use case
+ * for this. for now i'll use mark as payout"). Off, "No bill needed" quiets only what was picked and nothing is
+ * remembered. Payouts and salaries are not this flag's.
+ */
+export const LEARN_SKIPS = false;
+
+/** A payee the person said needs no bill, remembered by its word alone. */
+async function learnSkip(kit: Kit, word: string | null) {
+  if (!LEARN_SKIPS || !word || !/^[a-z]{4,40}$/.test(word)) return;
+  if (!(await kit.store.get("skips", word))) await kit.store.put("skips", word, { word, at: kit.now } satisfies Skip as unknown as Json);
 }
 
 /**
@@ -631,7 +669,7 @@ async function keepHeld(kit: Kit) {
 /** The statements and their lines for the page: each open debit line with up to 3 bills that could be the one. */
 async function statementsView(kit: Kit, bills: { key: string; data: Bill }[]) {
   const statements = await kit.store.list<Statement>("statements");
-  if (!statements.length) return { statements: [], lines: [] };
+  if (!statements.length) return { statements: [], lines: [], skips: [] };
   const own = (kit.person.currency ?? "INR") as string;
   const books = new Map((await allBooks(kit)).map((b) => [b.id, b.book]));
   const lines = await kit.store.list<Line>("lines");
@@ -655,6 +693,8 @@ async function statementsView(kit: Kit, bills: { key: string; data: Bill }[]) {
                 .slice(0, 3)
                 .map((x) => ({ id: x.id, diff: x.f!.exact ? 0 : x.f!.diff, converted: x.f!.converted })),
       })),
+    /** Payees skipped on their own, as the person taught (BillKeeper 1.19.0). */
+    skips: (await kit.store.list<Skip>("skips")).map((r) => ({ word: r.data.word, as: r.data.as ?? null, name: r.data.name ?? null, role: r.data.role ?? null })).sort((a, b) => (a.word < b.word ? -1 : 1)),
   };
 }
 
@@ -908,7 +948,7 @@ function wordsOf(text: string | null): { name: string | null; note: string | nul
 
 export default definePlugin({
   id: "invoice-holder",
-  version: "1.18.1",
+  version: "1.19.0",
   sdk: "1",
   name: "BillKeeper",
   icon: "📑",
@@ -1327,9 +1367,40 @@ export default definePlugin({
         const id = String(args.line ?? "");
         const l = await kit.store.get<Line>("lines", id);
         if (!l) throw new Error("That line isn't here any more.");
-        // "No bill needed" drops the description at once: only the date and amount stay (z-research-bot).
-        const quiet = args.quiet !== false;
-        await kit.store.put("lines", id, { ...l, quiet, text: quiet ? "" : l.text, bill: null, how: null } as unknown as Json);
+        // "No bill needed" drops the description at once: only the date and amount stay (z-research-bot). Its payee is
+        // remembered first, so their next payments skip on their own (BillKeeper 1.19.0).
+        if (args.quiet !== false) {
+          await learnSkip(kit, payeeWord(l.text));
+          await kit.store.put("lines", id, { ...l, quiet: true, skip: null, text: "", bill: null, how: null } as unknown as Json);
+          return applySkips(kit);
+        }
+        // "Needs a bill": back to open, and never skipped again by Zelfred.
+        await kit.store.put("lines", id, { ...l, quiet: false, skip: null, want: true } as unknown as Json);
+        await autoMatch(kit);
+      },
+      /**
+       * "Mark as payout" (the owner, 2026-12-03): the payee's name as the person gave it, and whether an employee or a
+       * consultant. Every spend to them, now and in later statements, shows under Payouts.
+       */
+      async markPayout(kit, args) {
+        const l = await kit.store.get<Line>("lines", String(args.line ?? ""));
+        if (!l) throw new Error("That line isn't here any more.");
+        const word = typeof args.word === "string" && /^[a-z]{4,40}$/.test(args.word) ? args.word : payeeWord(l.text);
+        if (!word) throw new Error("I can't tell who this was paid to.");
+        const name = typeof args.name === "string" ? args.name.replace(/\s+/g, " ").trim().slice(0, 60) || null : null;
+        const role: Role = args.role === "employee" || args.role === "consultant" ? args.role : null;
+        const skip: Skip = { word, at: kit.now, as: "payout", name, role };
+        await kit.store.put("skips", word, skip as unknown as Json);
+        await applySkips(kit);
+      },
+      /** Stop skipping a payee: forgotten, and its skipped spends open again. */
+      async forgetSkip(kit, args) {
+        const word = String(args.word ?? "");
+        await kit.store.delete("skips", word);
+        for (const { key, data } of await kit.store.list<Line>("lines"))
+          if ((data.skip?.why === "payee" || data.skip?.why === "payout") && data.skip.word === word) await kit.store.put("lines", key, { ...data, quiet: false, skip: null } as unknown as Json);
+        await applySkips(kit);
+        await autoMatch(kit);
       },
       /** "No bill needed" for every open spend whose description has this word (one payee: a person, a landlord). */
       async quietPayee(kit, args) {
@@ -1339,6 +1410,7 @@ export default definePlugin({
         const re = new RegExp(`(^|[^a-z])${word}([^a-z]|$)`);
         for (const { key, data } of await kit.store.list<Line>("lines"))
           if (!data.bill && !data.quiet && re.test(data.text.toLowerCase())) await kit.store.put("lines", key, { ...data, quiet: true, text: "" } as unknown as Json);
+        await learnSkip(kit, word);
       },
       /**
        * "No bill needed" for many at once, picked on the page by a filter or as similar recipients (the owner: "allow me
@@ -1350,9 +1422,12 @@ export default definePlugin({
         for (const id of ids) {
           const l = await kit.store.get<Line>("lines", id);
           if (!l || l.bill || l.quiet) continue;
-          await kit.store.put("lines", id, { ...l, quiet: true, text: "" } as unknown as Json);
+          await kit.store.put("lines", id, { ...l, quiet: true, skip: null, text: "" } as unknown as Json);
           n++;
         }
+        // Picked as recipients like one payee: that payee is remembered. A sweep by amount or search teaches nothing.
+        if (typeof args.word === "string") await learnSkip(kit, args.word.toLowerCase());
+        await applySkips(kit);
         return { n } as unknown as Json;
       },
       /** Take the bank's tag off a line ("this is a real payment"), so it shows and matches like any other. */
