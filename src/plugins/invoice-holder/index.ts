@@ -586,6 +586,7 @@ interface Held {
   rows: unknown[];
 }
 const HELD_DAYS = 7;
+const HELD_MAX = 5;
 
 async function hold(kit: Kit, name: string | null, rows: unknown[]) {
   const batch = kit.id();
@@ -944,7 +945,10 @@ export default definePlugin({
         // Nothing to ask about when the file had no payments.
         if (!st.rows.length) return kit.send(copy.statementEmpty({ deleted: st.deleted }));
         // Read and held until the one question is answered: never sent again (the owner, 2026-12-03).
-        const waiting = (await kit.store.list<Held>("held")).length > 0;
+        const held = new Set((await kit.store.list<Held>("held")).map((r) => r.data.batch));
+        // At most 5 statements wait on one answer (z-research-bot).
+        if (held.size >= HELD_MAX) return kit.send(copy.statementsAnswerFirst({ deleted: st.deleted }));
+        const waiting = held.size > 0;
         await hold(kit, st.name, st.rows);
         if (waiting) return kit.send(copy.statementsHeldToo({ deleted: st.deleted }));
         // The words exactly as shown, so the yes is recorded with them.
@@ -1076,7 +1080,11 @@ export default definePlugin({
       // Off until the day-before warning exists (the owner: "delete it one at a time after warning the user a day ahead";
       // nothing removed silently). The 18 months are the owner's; the warning's words go through z-copy-bot.
       // What is dropped here is only what was never kept: a statement's payments held for a yes that didn't come.
-      return dropHeld(kit, kit.now - HELD_DAYS * 86_400_000);
+      const before = (await kit.store.list<Held>("held")).length;
+      await dropHeld(kit, kit.now - HELD_DAYS * 86_400_000);
+      // Nothing left waiting: the question goes too, so a new statement asks afresh with one poll.
+      if (before && !(await kit.store.list<Held>("held")).length) kit.close({ kind: "statementsYes" } as unknown as Json);
+      return;
     }
     if (event.id === "catchup") {
       // Zelfred does this, not the person: bills forwarded before Zelfred could tell the company are read again for

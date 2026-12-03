@@ -101,6 +101,9 @@ export const copy = {
   statementsHeldToo: msg<{ deleted: boolean }>([
     ({ deleted }) => `I've read this one too${deleted ? " and deleted it from this chat" : ""}. I'll keep both once you answer the question above.${deleted ? "" : " I couldn't delete your message; please delete it yourself."}`,
   ]),
+  statementsAnswerFirst: msg<{ deleted: boolean }>([
+    ({ deleted }) => `I'm already holding 5 statements for your answer, so I didn't keep this one${deleted ? " and deleted it from this chat" : ""}. Please answer the question above, then send it again.${deleted ? "" : " I couldn't delete your message; please delete it yourself."}`,
+  ]),
   statementsNo: msg(["Understood. I've dropped those payments and won't read statements sent here. Your page can still take one."]),
   statementsGone: msg(["Thank you. The payments I was holding are gone, so send that statement again and I'll keep it."]),
   statementAgainHeld: msg(["Thank you. I already had every payment in that statement."]),

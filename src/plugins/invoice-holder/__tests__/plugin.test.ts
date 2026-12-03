@@ -1200,6 +1200,15 @@ describe("invoice-holder: 1.18.0, a statement sent in WhatsApp", () => {
     u.setToday("2026-12-08");
     await u.schedule(plugin, "statements");
     expect(Object.keys(u.dump()).some((k) => k.startsWith("held/"))).toBe(false);
+    expect(u.asked.at(-1)!.open).toBe(false);
+  });
+
+  it("holds at most 5 statements for one answer", async () => {
+    const t = kit();
+    for (let i = 0; i < 6; i++) await t.message(plugin, "", null, null, undefined, undefined, { statement: { ask: true, name: null, rows: [row(`2026-11-0${i + 1}`, "UPI SHOP", 120 + i)], deleted: true } });
+    expect(t.asked).toHaveLength(1);
+    expect(new Set(Object.values(t.dump()).filter((v) => (v as { batch?: string })?.batch).map((v) => (v as { batch: string }).batch)).size).toBe(5);
+    expect(t.sent.at(-1)!.text).toMatch(/already holding 5 statements/);
   });
 
   it("a file with no payments asks nothing", async () => {
