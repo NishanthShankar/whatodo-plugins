@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import plugin, { type Bill, type Book, weekday } from "..";
+import plugin, { type Bill, type Book, LEARN_SKIPS, weekday } from "..";
 import type { Json, MailRead } from "../../../sdk";
 import { createTestKit, mail, photo } from "../../../testing";
 import { readWords } from "../words";
@@ -1264,7 +1264,18 @@ describe("invoice-holder: 1.18.2, a statement's money", () => {
   });
 });
 
-describe("invoice-holder: 1.19.0, skips learnt", () => {
+describe("invoice-holder: 1.19.0, skips learnt switched off", () => {
+  it("No bill needed remembers nothing while LEARN_SKIPS is off", async () => {
+    const t = createTestKit({ today: "2026-11-30", hour: 10 });
+    await t.act(plugin, "addStatement", { consent: "I agree", rows: [{ date: "2026-11-01", text: "UPI-RAVIKUMAR", amount: 500, dir: "debit" }, { date: "2026-11-02", text: "UPI-RAVIKUMAR", amount: 700, dir: "debit" }] });
+    const id = Object.keys(t.dump()).find((k) => k.startsWith("lines/"))!.slice(6);
+    await t.act(plugin, "quietLine", { line: id });
+    await t.act(plugin, "quietPayee", { word: "ravikumar" });
+    expect(Object.keys(t.dump()).some((k) => k.startsWith("skips/"))).toBe(false);
+  });
+});
+
+describe.skipIf(!LEARN_SKIPS)("invoice-holder: 1.19.0, skips learnt", () => {
   const kit = () => createTestKit({ today: "2026-11-30", hour: 10 });
   const lines = (t: ReturnType<typeof kit>) =>
     Object.entries(t.dump())

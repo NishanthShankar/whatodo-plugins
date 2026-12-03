@@ -5,7 +5,7 @@ All notable changes to this plugin. The format follows [Keep a Changelog](https:
 ## [1.19.0] - 2026-12-03
 
 ### Added
-- Skips learnt (the owner: "when i click on no bill needed do you learn that pattern? ... salaries are a clear skip"). "No bill needed" remembers the payee; their open and later payments skip on their own, description kept, under "No bill needed" on the page. "Needs a bill" opens one for good; "Stop skipping" forgets the payee. A bulk pick by amount or search teaches nothing; picked as recipients like one payee, it does.
+- Skips learnt, built and switched off (`LEARN_SKIPS`; the owner: "turn this memory off for now ... for now i'll use mark as payout"). When on, "No bill needed" remembers the payee; their open and later payments skip on their own, description kept, under "No bill needed" on the page. "Needs a bill" opens one for good; "Stop skipping" forgets the payee. A bulk pick by amount or search teaches nothing; picked as recipients like one payee, it does.
 - Salaries, wages and stipends paid skip on their own.
 - Mark as payout (the owner: "record their name and any info that will let you highlight these are employees or consultants"): the person's name and whether an employee or a consultant. Their payments, now and in later statements, and salary lines, show under Payouts.
 

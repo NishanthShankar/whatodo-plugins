@@ -600,9 +600,16 @@ async function applySkips(kit: Kit) {
   }
 }
 
+/**
+ * Off (the owner, 2026-12-03: "turn this memory off for now using a flag. I'll reenable it if i come across a use case
+ * for this. for now i'll use mark as payout"). Off, "No bill needed" quiets only what was picked and nothing is
+ * remembered. Payouts and salaries are not this flag's.
+ */
+export const LEARN_SKIPS = false;
+
 /** A payee the person said needs no bill, remembered by its word alone. */
 async function learnSkip(kit: Kit, word: string | null) {
-  if (!word || !/^[a-z]{4,40}$/.test(word)) return;
+  if (!LEARN_SKIPS || !word || !/^[a-z]{4,40}$/.test(word)) return;
   if (!(await kit.store.get("skips", word))) await kit.store.put("skips", word, { word, at: kit.now } satisfies Skip as unknown as Json);
 }
 
