@@ -48,7 +48,7 @@ export interface Item {
   /** The picture's address, never the picture. */
   image: string | null;
   price: number | null;
-  /** Null: the person's own currency. */
+  /** Set whenever there is a price (see putItem). Null only with no price, or on things kept before that. */
   currency: string | null;
   /** The person gave the price themselves, so a price read from the page never replaces it. */
   typed?: boolean;
@@ -118,8 +118,12 @@ const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…`
 const tidy = (s: string) => s.trim().replace(/\s+/g, " ");
 const strip = (s: string) => s.replace(/[_*]/g, "");
 
-/** The currency the person counts in: the one they set, else a guess from their clock. */
-const own = (kit: Kit) => (typeof kit.settings.currency === "string" && kit.settings.currency ? kit.settings.currency : guessCurrency(kit.person.timezone));
+/**
+ * The currency the person counts in: the one they set here, else the one Zelfred knows for them,
+ * else a guess from their clock. A zone is not a currency, so the guess comes last.
+ */
+const own = (kit: Kit) =>
+  typeof kit.settings.currency === "string" && kit.settings.currency ? kit.settings.currency : kit.person.currency || guessCurrency(kit.person.timezone);
 
 /** Every list, oldest first. Before anything is stored there is still the first list. */
 async function allLists(kit: Kit): Promise<ListRow[]> {
@@ -133,7 +137,12 @@ async function ensure(kit: Kit) {
 }
 
 const putList = (kit: Kit, row: ListRow) => kit.store.put("lists", row.id, row.list as unknown as Json, row.list.created);
-const putItem = (kit: Kit, id: string, item: Item) => kit.store.put("items", id, item as unknown as Json, item.at);
+/**
+ * Every write of a thing goes through here. A price always keeps its currency: one with none is
+ * in the person's own as it is today, so a later change of zone never turns rupees into yen.
+ */
+const putItem = (kit: Kit, id: string, item: Item) =>
+  kit.store.put("items", id, { ...item, currency: item.price === null ? null : (item.currency ?? own(kit)) } as unknown as Json, item.at);
 
 async function allItems(kit: Kit, list?: string): Promise<ItemRow[]> {
   const rows = (await kit.store.list<Item>("items")).map((r) => ({ id: r.key, item: r.data }));
@@ -719,6 +728,12 @@ export default definePlugin({
     await ensure(kit);
   },
 
+  async onUpgrade(_from, kit) {
+    // Older things kept a price with no currency, meaning "the person's own", read again on every
+    // showing, so a change of zone changed it. Each such price is stamped with what it shows today.
+    for (const r of await allItems(kit)) if (r.item.price !== null && !r.item.currency) await putItem(kit, r.id, r.item);
+  },
+
   async onGroup(event, kit) {
     await ensure(kit);
     const lists = await allLists(kit);
@@ -971,7 +986,7 @@ export default definePlugin({
         }
         if (currency !== undefined && next.price !== null) {
           const c = String(currency ?? "").toUpperCase();
-          next.currency = /^[A-Z]{3}$/.test(c) && c !== own(kit) ? c : null;
+          next.currency = /^[A-Z]{3}$/.test(c) ? c : own(kit);
         }
         if (note !== undefined) next.note = String(note ?? "").trim().slice(0, NOTE_CHARS) || null;
         if (Array.isArray(tags)) next.tags = readTags(tags.map((t) => `#${String(t).replace(/^#/, "")}`).join(" ")).tags;
