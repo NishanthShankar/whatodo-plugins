@@ -575,6 +575,52 @@ async function keepStatement(kit: Kit, source: Statement["source"], rawName: unk
   return { id, kept: lines.length, again: all.length - lines.length, open };
 }
 
+/**
+ * A statement sent in WhatsApp before the person's yes: its masked payments held (never the file) until they answer,
+ * dropped on a no or after 7 days unanswered. In parts of 1,000 rows, each its own record.
+ */
+interface Held {
+  batch: string;
+  at: number;
+  name: string | null;
+  rows: unknown[];
+}
+const HELD_DAYS = 7;
+
+async function hold(kit: Kit, name: string | null, rows: unknown[]) {
+  const batch = kit.id();
+  for (let i = 0; i < rows.length; i += 1000) await kit.store.put("held", `${batch}-${i / 1000}`, { batch, at: kit.now, name, rows: rows.slice(i, i + 1000) } as unknown as Json);
+}
+
+async function dropHeld(kit: Kit, older?: number) {
+  for (const r of await kit.store.list<Held>("held")) if (older === undefined || r.data.at < older) await kit.store.delete("held", r.key);
+}
+
+/** The person said yes: every held statement kept, in the order sent. */
+async function keepHeld(kit: Kit) {
+  const parts = (await kit.store.list<Held>("held")).sort((a, b) => a.data.at - b.data.at || (a.key < b.key ? -1 : 1));
+  const batches = new Map<string, { name: string | null; rows: unknown[] }>();
+  for (const p of parts) {
+    const b = batches.get(p.data.batch) ?? { name: p.data.name, rows: [] };
+    b.rows.push(...p.data.rows);
+    batches.set(p.data.batch, b);
+  }
+  let kept = 0;
+  let found = false;
+  const ids = new Set<string>();
+  for (const b of batches.values()) {
+    const r = await keepStatement(kit, "whatsapp", b.name, b.rows);
+    if (!r) continue;
+    found = true;
+    kept += r.kept;
+    if (r.id) ids.add(r.id);
+  }
+  await dropHeld(kit);
+  if (!found) return null;
+  const open = (await kit.store.list<Line>("lines")).filter((l) => ids.has(l.data.statement) && !l.data.bill && !l.data.quiet && !l.data.kind).length;
+  return { kept, open };
+}
+
 /** The statements and their lines for the page: each open debit line with up to 3 bills that could be the one. */
 async function statementsView(kit: Kit, bills: { key: string; data: Bill }[]) {
   const statements = await kit.store.list<Statement>("statements");
@@ -891,11 +937,22 @@ export default definePlugin({
   async onMessage(event, kit) {
     // A statement sent in the group (SDK 1.42.0): read by Zelfred, masked payments only, the file never here.
     if (event.statement) {
-      if (event.statement.ask) {
-        // They said no before: one short line, not the whole question again.
+      const st = event.statement;
+      if (st.ask) {
+        // They said no before: the file was not read; one short line, not the whole question again.
         if (await kit.store.get("state", "statementsNoChat")) return kit.send(copy.statementsStillNo());
-        kit.send(copy.statementsAsk());
-        kit.ask(copy.statementsAskPoll(), [STATEMENTS_YES_OPTION, STATEMENTS_NO_OPTION], { ref: { kind: "statementsYes" } as unknown as Json, confirm: false });
+        // Nothing to ask about when the file had no payments.
+        if (!st.rows.length) return kit.send(copy.statementEmpty({ deleted: st.deleted }));
+        // Read and held until the one question is answered: never sent again (the owner, 2026-12-03).
+        const waiting = (await kit.store.list<Held>("held")).length > 0;
+        await hold(kit, st.name, st.rows);
+        if (waiting) return kit.send(copy.statementsHeldToo({ deleted: st.deleted }));
+        // The words exactly as shown, so the yes is recorded with them.
+        const said = copy.statementsAsk({ count: st.rows.length, deleted: st.deleted });
+        const poll = copy.statementsAskPoll();
+        await kit.store.put("state", "statementsAskWords", `${said} ${poll}`);
+        kit.send(said);
+        kit.ask(poll, [STATEMENTS_YES_OPTION, STATEMENTS_NO_OPTION], { ref: { kind: "statementsYes" } as unknown as Json, confirm: false });
         return;
       }
       const r = await keepStatement(kit, "whatsapp", event.statement.name, event.statement.rows);
@@ -1018,7 +1075,8 @@ export default definePlugin({
     if (event.id === "statements") {
       // Off until the day-before warning exists (the owner: "delete it one at a time after warning the user a day ahead";
       // nothing removed silently). The 18 months are the owner's; the warning's words go through z-copy-bot.
-      return;
+      // What is dropped here is only what was never kept: a statement's payments held for a yes that didn't come.
+      return dropHeld(kit, kit.now - HELD_DAYS * 86_400_000);
     }
     if (event.id === "catchup") {
       // Zelfred does this, not the person: bills forwarded before Zelfred could tell the company are read again for
@@ -1131,13 +1189,17 @@ export default definePlugin({
       kit.close(event.ref as unknown as Json);
       if (event.choice !== 0) {
         await kit.store.put("state", "statementsNoChat", { at: kit.now } as unknown as Json);
+        await dropHeld(kit);
         return kit.send(copy.statementsNo());
       }
       await kit.store.delete("state", "statementsNoChat");
-      // The yes for statements sent in WhatsApp, kept with its date and the question's words. The platform reads the
-      // next file only once this exists.
-      await kit.store.put("state", "statementsYesChat", { at: kit.now, words: `${copy.statementsAsk()} ${copy.statementsAskPoll()}`, by: senderOf(event.sender) } as unknown as Json);
-      return kit.send(copy.statementsAgain());
+      // The yes for statements sent in WhatsApp, kept with its date and the question's words. The platform reads every
+      // file either way; with this, the next ones are kept at once instead of held.
+      await kit.store.put("state", "statementsYesChat", { at: kit.now, words: (await kit.store.get<string>("state", "statementsAskWords")) ?? copy.statementsAskPoll(), by: senderOf(event.sender) } as unknown as Json);
+      const r = await keepHeld(kit);
+      if (!r) return kit.send(copy.statementsGone());
+      if (!r.kept) return kit.send(copy.statementAgainHeld());
+      return kit.send(copy.statementKeptHeld({ count: r.kept, open: r.open }));
     }
     if (!isWhichRef(event.ref)) return;
     kit.close(event.ref as unknown as Json);

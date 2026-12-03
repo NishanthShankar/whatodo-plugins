@@ -1167,14 +1167,46 @@ describe("invoice-holder: 1.18.0, a statement sent in WhatsApp", () => {
   const kit = () => createTestKit({ today: "2026-11-30", hour: 10 });
   const row = (date: string, text: string, amount: number) => ({ date, text, amount, dir: "debit" as const, key: (date + text).padEnd(64, "0").replace(/[^0-9a-f]/g, "0").slice(0, 64) });
 
-  it("asks first with a poll, keeps nothing before the yes, records the yes with its words", async () => {
+  it("the first statement is read and held, one question asked, kept on the yes with its words, never sent again", async () => {
     const t = kit();
-    await t.message(plugin, "", null, null, undefined, undefined, { statement: { ask: true, name: null, rows: [], deleted: false } });
+    await t.message(plugin, "", null, null, undefined, undefined, { statement: { ask: true, name: "HDFC ••••", rows: [row("2026-11-02", "UPI SHOP", 120), row("2026-11-03", "UPI CAFE", 80)], deleted: true } });
+    expect(t.sent.at(-1)!.text).toMatch(/read 2 payments from this statement and deleted it from this chat/);
     expect(t.asked.at(-1)!.options).toEqual(["Yes, keep them", "No"]);
     expect(Object.keys(t.dump()).some((k) => k.startsWith("lines/"))).toBe(false);
+    // A second one before the answer is held too, with no second question.
+    const asks = t.asked.length;
+    await t.message(plugin, "", null, null, undefined, undefined, { statement: { ask: true, name: null, rows: [row("2026-11-04", "UPI BOOKS", 300)], deleted: true } });
+    expect(t.asked.length).toBe(asks);
+    expect(t.sent.at(-1)!.text).toMatch(/keep both once you answer/);
     await t.answer(plugin, t.asked.at(-1)!.ref, 0);
-    expect((t.dump()["state/statementsYesChat"] as { words: string }).words).toMatch(/Makers' server/);
-    expect(t.sent.at(-1)!.text).toMatch(/Send the statement again/);
+    expect((t.dump()["state/statementsYesChat"] as { words: string }).words).toMatch(/Before I keep them, once.*Keep payments from statements sent here\?/);
+    expect(Object.keys(t.dump()).filter((k) => k.startsWith("lines/"))).toHaveLength(3);
+    expect(Object.keys(t.dump()).some((k) => k.startsWith("held/"))).toBe(false);
+    expect(t.sent.at(-1)!.text).toMatch(/Kept 3 payments; 3 have no bill yet\./);
+    expect(t.sent.at(-1)!.text).not.toMatch(/again/);
+  });
+
+  it("a no drops what was held; unanswered, it goes after 7 days", async () => {
+    const t = kit();
+    await t.message(plugin, "", null, null, undefined, undefined, { statement: { ask: true, name: null, rows: [row("2026-11-02", "UPI SHOP", 120)], deleted: true } });
+    await t.answer(plugin, t.asked.at(-1)!.ref, 1);
+    expect(Object.keys(t.dump()).some((k) => k.startsWith("held/") || k.startsWith("lines/"))).toBe(false);
+    expect(t.sent.at(-1)!.text).toMatch(/dropped those payments/);
+
+    const u = kit();
+    await u.message(plugin, "", null, null, undefined, undefined, { statement: { ask: true, name: null, rows: [row("2026-11-02", "UPI SHOP", 120)], deleted: true } });
+    await u.schedule(plugin, "statements");
+    expect(Object.keys(u.dump()).some((k) => k.startsWith("held/"))).toBe(true);
+    u.setToday("2026-12-08");
+    await u.schedule(plugin, "statements");
+    expect(Object.keys(u.dump()).some((k) => k.startsWith("held/"))).toBe(false);
+  });
+
+  it("a file with no payments asks nothing", async () => {
+    const t = kit();
+    await t.message(plugin, "", null, null, undefined, undefined, { statement: { ask: true, name: null, rows: [], deleted: true } });
+    expect(t.asked).toHaveLength(0);
+    expect(t.sent.at(-1)!.text).toMatch(/couldn't find any payments/);
   });
 
   it("keeps the payments, says how many and that the file was deleted, or that it couldn't be", async () => {
@@ -1190,7 +1222,7 @@ describe("invoice-holder: 1.18.0, a statement sent in WhatsApp", () => {
 describe("invoice-holder: 1.18.0, whose yes", () => {
   it("another member's vote changes nothing; a no is remembered", async () => {
     const t = createTestKit({ today: "2026-11-30", hour: 10 });
-    await t.message(plugin, "", null, null, undefined, undefined, { statement: { ask: true, name: null, rows: [], deleted: false } });
+    await t.message(plugin, "", null, null, undefined, undefined, { statement: { ask: true, name: null, rows: [{ date: "2026-11-02", text: "UPI SHOP", amount: 120, dir: "debit", key: "a".repeat(64) }], deleted: true } });
     const ref = t.asked.at(-1)!.ref;
     // Another member's vote never reaches an app without "members" (convex/asks.ts, ownerFor): the kit refuses it too.
     await expect(t.answer(plugin, ref, 0, { id: "friend", owner: false })).rejects.toThrow(/members/);

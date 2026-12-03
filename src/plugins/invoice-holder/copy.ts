@@ -90,14 +90,23 @@ export const copy = {
   // ── Answers ──
   /** A reply named two books, or none: which one. */
   whichBook: msg(["Which folder is this bill for?"]),
-  // Statements sent in WhatsApp (docs/billkeeper-statements-paths.md). The yes asked once, with its own words, since
-  // here the file reaches my Makers' server; the file sent before the yes was neither read nor deleted.
-  statementsAsk: msg([
-    "Before I read statements sent here: I'd read the file on my Makers' server, once, and keep only each payment's date, amount and what the bank wrote beside it, with long numbers hidden. The file isn't kept, and I delete your message from this chat. I can read the payments, the names of people you paid included. I haven't read this one, and it's still here.",
+  // Statements sent in WhatsApp (docs/billkeeper-statements-paths.md). The first file is read and held, and the yes
+  // asked once with its own words: the owner, 2026-12-03, "users share a statement with zelfred only for him to
+  // remember it", so no sending it again.
+  statementsAsk: msg<{ count: number; deleted: boolean }>([
+    ({ count, deleted }) =>
+      `I've read ${count} ${count === 1 ? "payment" : "payments"} from this statement${deleted ? " and deleted it from this chat" : ""}. Before I keep them, once: I keep only each payment's date, amount and what the bank wrote beside it, with long numbers hidden. That includes the names of people you paid. The file itself is never kept. If you don't answer within 7 days, I drop them.${deleted ? "" : " I couldn't delete your message; please delete it yourself."}`,
   ]),
   statementsAskPoll: msg(["Keep payments from statements sent here?"]),
-  statementsAgain: msg(["Thank you. Send the statement again and I'll read it."]),
-  statementsNo: msg(["Understood. I won't read statements sent here. Your page can still take one."]),
+  statementsHeldToo: msg<{ deleted: boolean }>([
+    ({ deleted }) => `I've read this one too${deleted ? " and deleted it from this chat" : ""}. I'll keep both once you answer the question above.${deleted ? "" : " I couldn't delete your message; please delete it yourself."}`,
+  ]),
+  statementsNo: msg(["Understood. I've dropped those payments and won't read statements sent here. Your page can still take one."]),
+  statementsGone: msg(["Thank you. The payments I was holding are gone, so send that statement again and I'll keep it."]),
+  statementAgainHeld: msg(["Thank you. I already had every payment in that statement."]),
+  statementKeptHeld: msg<{ count: number; open: number }>([
+    ({ count, open }) => `Thank you. Kept ${count} ${count === 1 ? "payment" : "payments"}${open ? `; ${open} ${open === 1 ? "has" : "have"} no bill yet` : ", each with its bill or needing none"}.`,
+  ]),
   statementsStillNo: msg(["You asked me not to read statements sent here, so I haven't. Your page can still take one."]),
   statementAgain: msg<{ deleted: boolean }>([
     ({ deleted }) => `I had every payment in that file already. ${deleted ? "I deleted it from this chat." : "I couldn't delete your message; please delete it yourself."}`,

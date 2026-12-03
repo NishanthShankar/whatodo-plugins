@@ -669,9 +669,10 @@ export interface MessageEvent {
   /**
    * A bank or card statement's CSV the account's own person sent in the app's group, for an app with the "statements"
    * permission (BillKeeper). Zelfred reads it in memory and hands over only masked payments: debits only, every long
-   * number and email name hidden, each with a key made from its raw row. Never the file. `ask` is true before the
-   * person's recorded yes (the app's own `state/statementsYesChat`): the file was then neither read nor deleted. After
-   * the yes the message is deleted from the chat; `deleted` says whether that worked. Since SDK 1.42.0.
+   * number and email name hidden, each with a key made from its raw row. Never the file. The message is then deleted
+   * from the chat; `deleted` says whether that worked. `ask` is true before the person's recorded yes (the app's own
+   * `state/statementsYesChat`): the app holds the rows until they answer and drops them on a no. After a recorded no
+   * (`state/statementsNoChat`) the file is neither read nor deleted: `ask` is true and `rows` empty. Since SDK 1.42.0.
    */
   statement?: { ask: boolean; name: string | null; rows: { date: string; text: string; amount: number; dir: "debit"; key: string }[]; deleted: boolean };
   place?: Place;
