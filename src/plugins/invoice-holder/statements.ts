@@ -155,7 +155,9 @@ export interface Fit {
 /** How well a spend fits a bill, or null when it can't be the one. Suggestions: 10 days before the bill to 45 after. */
 export function fit(line: Line, bill: BillForMatch, own: string | null): Fit | null {
   if (line.quiet || bill.aside || bill.amount === null) return null;
-  const lc = line.currency ?? own ?? "INR";
+  // A statement is in its bank's money, rupees unless it said otherwise: never the person's own currency, which may
+  // be learnt from dollar bills (the owner, 2026-12-03: "currency is wrong").
+  const lc = line.currency ?? "INR";
   const bc = bill.currency ?? own ?? "INR";
   let exact = false;
   let converted = false;

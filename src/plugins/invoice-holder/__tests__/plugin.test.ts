@@ -1253,3 +1253,13 @@ describe("invoice-holder: 1.18.0, whose yes", () => {
     expect(t.sent.at(-1)!.text).toMatch(/asked me not to read/);
   });
 });
+
+describe("invoice-holder: 1.18.2, a statement's money", () => {
+  it("is rupees unless it says otherwise, whatever the person's own currency", async () => {
+    const { fit } = await import("../statements");
+    const line = { v: 1, statement: "s", date: "2026-11-05", text: "UPI-AIRTEL", amount: 1180, dir: "debit", currency: null, fx: null, key: null, kind: null, bill: null, how: null, quiet: false } as const;
+    const bill = { id: "b", amount: 1180, currency: "INR", date: "2026-11-04", due: null, names: ["airtel.in"], aside: false };
+    expect(fit({ ...line }, bill, "USD")).toMatchObject({ exact: true, named: true });
+    expect(fit({ ...line }, { ...bill, currency: "USD", amount: 13 }, "USD")).toMatchObject({ converted: true });
+  });
+});
