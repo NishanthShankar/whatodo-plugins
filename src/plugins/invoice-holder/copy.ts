@@ -28,6 +28,9 @@ export const NO_NOTE = ["no", "nope", "none", "nothing", "no note", "no notes", 
 
 /** On a bill that is kept and not yet filed. */
 export const KEPT = fixed("👍");
+/** BillKeeper's page, opened on Statements (the owner, 2026-12-03: "add the link"). */
+export const STATEMENTS_PAGE = "app.zelfred.com/plugins/invoice-holder?view=statements";
+
 /** The two answers to the yes for statements sent in WhatsApp, in this order (the vote is read by its place). */
 export const STATEMENTS_YES_OPTION = fixed("Yes, keep them");
 export const STATEMENTS_NO_OPTION = fixed("No");
@@ -111,7 +114,7 @@ export const copy = {
   statementsGone: msg(["Thank you. The payments I was holding are gone, so send that statement again and I'll keep it."]),
   statementAgainHeld: msg(["Thank you. I already had every payment in that statement."]),
   statementKeptHeld: msg<{ count: number; open: number }>([
-    ({ count, open }) => `Thank you. Kept ${count} ${count === 1 ? "payment" : "payments"}${open ? `; ${open} ${open === 1 ? "has" : "have"} no bill yet` : ", each with its bill or needing none"}.`,
+    ({ count, open }) => `Thank you. Kept ${count} ${count === 1 ? "payment" : "payments"}${open ? `; ${open} ${open === 1 ? "has" : "have"} no bill yet` : ", each with its bill or needing none"}. See them: ${STATEMENTS_PAGE}`,
   ]),
   statementsStillNo: msg(["You asked me not to read statements sent here, so I haven't. Your page can still take one."]),
   statementAgain: msg<{ deleted: boolean }>([
@@ -119,7 +122,7 @@ export const copy = {
   ]),
   statementKept: msg<{ count: number; open: number; deleted: boolean }>([
     ({ count, open, deleted }) =>
-      `Kept ${count} ${count === 1 ? "payment" : "payments"}${open ? `; ${open} ${open === 1 ? "has" : "have"} no bill yet` : ", each with its bill or needing none"}. ${deleted ? "I deleted the file from this chat." : "I couldn't delete your message; please delete it yourself."}`,
+      `Kept ${count} ${count === 1 ? "payment" : "payments"}${open ? `; ${open} ${open === 1 ? "has" : "have"} no bill yet` : ", each with its bill or needing none"}. ${deleted ? "I deleted the file from this chat." : "I couldn't delete your message; please delete it yourself."} See them: ${STATEMENTS_PAGE}`,
   ]),
   statementEmpty: msg<{ deleted: boolean }>([
     ({ deleted }) => `Sorry, I couldn't find any payments in that file. ${deleted ? "I deleted it from this chat." : "I couldn't delete your message; please delete it yourself."}`,
