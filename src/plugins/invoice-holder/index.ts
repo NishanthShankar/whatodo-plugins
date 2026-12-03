@@ -948,7 +948,7 @@ function wordsOf(text: string | null): { name: string | null; note: string | nul
 
 export default definePlugin({
   id: "invoice-holder",
-  version: "1.19.0",
+  version: "1.19.1",
   sdk: "1",
   name: "BillKeeper",
   icon: "📑",
@@ -1383,14 +1383,27 @@ export default definePlugin({
        * consultant. Every spend to them, now and in later statements, shows under Payouts.
        */
       async markPayout(kit, args) {
-        const l = await kit.store.get<Line>("lines", String(args.line ?? ""));
-        if (!l) throw new Error("That line isn't here any more.");
-        const word = typeof args.word === "string" && /^[a-z]{4,40}$/.test(args.word) ? args.word : payeeWord(l.text);
-        if (!word) throw new Error("I can't tell who this was paid to.");
+        // One payment, or many picked on the page (the owner, 2026-12-03): one name and role for all of them, each
+        // payee's word remembered, so a person the bank spells two ways is one payee.
+        const ids = Array.isArray(args.lines) ? args.lines.filter((x): x is string => typeof x === "string").slice(0, 5000) : [String(args.line ?? "")];
+        const given = typeof args.word === "string" && /^[a-z]{4,40}$/.test(args.word) ? args.word : null;
         const name = typeof args.name === "string" ? args.name.replace(/\s+/g, " ").trim().slice(0, 60) || null : null;
         const role: Role = args.role === "employee" || args.role === "consultant" ? args.role : null;
-        const skip: Skip = { word, at: kit.now, as: "payout", name, role };
-        await kit.store.put("skips", word, skip as unknown as Json);
+        const words = new Set<string>();
+        let unnamed = 0;
+        for (const id of ids) {
+          const l = await kit.store.get<Line>("lines", id);
+          if (!l || l.bill) continue;
+          const word = (ids.length === 1 ? given : null) ?? l.skip?.word ?? payeeWord(l.text);
+          if (word) words.add(word);
+          else {
+            // No word to know them by: this payment alone is the payout.
+            await kit.store.put("lines", id, { ...l, quiet: true, skip: { why: "payout", word: null, name, role } } as unknown as Json);
+            unnamed++;
+          }
+        }
+        if (!words.size && !unnamed) throw new Error("I can't tell who this was paid to.");
+        for (const word of words) await kit.store.put("skips", word, { word, at: kit.now, as: "payout", name, role } satisfies Skip as unknown as Json);
         await applySkips(kit);
       },
       /** Stop skipping a payee: forgotten, and its skipped spends open again. */
