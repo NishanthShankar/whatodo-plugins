@@ -258,6 +258,18 @@ async function sendHour(kit: Kit, batch: Batch): Promise<number> {
   return usualHour(batch, hours);
 }
 
+/**
+ * A check-in goes at its hour or up to this many hours after it, the same local day, as the
+ * platform does for fixed hours (CATCH_UP_HOURS in convex/plugins.ts). A clock moved forward
+ * past the hour (flying east) still gets the day's check-in. The marker in "batches" (one per
+ * group, check-in and day, see openBatch) keeps it to once in the window.
+ */
+const CATCH_UP_HOURS = 3;
+
+function inWindow(now: number, hour: number): boolean {
+  return now >= hour && now <= hour + CATCH_UP_HOURS;
+}
+
 /** The owner answered a check-in of today for the first time: remember the hour. */
 async function noteAnswer(kit: Kit, batch: Batch | null, day: string) {
   if (!batch || day !== kit.today) return;
@@ -658,8 +670,8 @@ export default definePlugin({
     // The person's own group: at the hour they usually answer, once that is known. Groups kept
     // with other people keep to the set hours.
     for (const batch of ["morning", "evening"] as Batch[]) {
-      if ((event.id === "nightly" && batch === "evening") || now === (await sendHour(kit, batch))) await mainCheckin(kit, batch);
-      if ((event.id === "nightly" && batch === "evening") || now === BATCH_HOUR[batch]) await pactCheckins(kit, batch);
+      if ((event.id === "nightly" && batch === "evening") || inWindow(now, await sendHour(kit, batch))) await mainCheckin(kit, batch);
+      if ((event.id === "nightly" && batch === "evening") || inWindow(now, BATCH_HOUR[batch])) await pactCheckins(kit, batch);
     }
   },
 
