@@ -501,10 +501,10 @@ function folderFor(
 }
 
 /** What a bill offers a statement line: its amount and date, and the names it goes by. */
-function forMatch(id: string, b: Bill, books: Map<string, Book>): BillForMatch {
-  const day = b.billDate ?? new Date(b.mail?.sent ?? b.at).toISOString().slice(0, 10);
-  // The folder's name is not the seller's: "Home" or "NVerse" in a line says nothing about which bill it paid.
-  void books;
+function forMatch(kit: Kit, id: string, b: Bill): BillForMatch {
+  // The person's own day, not UTC's: a bill mailed in India before 5:30am belongs to that day (z-research-bot,
+  // docs/timezones-research.md section 14). The folder's name is not the seller's, so it is not one of the names.
+  const day = b.billDate ?? kit.time.day(b.mail?.sent ?? b.at);
   const names = [b.mail?.forwarded, b.mail?.kind !== "mailbox" ? b.mail?.domain : null, b.facts?.site, b.facts?.seller, b.name].filter((x): x is string => !!x);
   return { id, amount: b.amount, currency: b.currency ?? null, date: day, due: b.facts?.due ?? null, names, aside: !!b.aside };
 }
@@ -520,7 +520,7 @@ async function autoMatch(kit: Kit) {
   const own = (kit.person.currency ?? "INR") as string;
   const books = new Map((await allBooks(kit)).map((b) => [b.id, b.book]));
   const tied = new Set(lines.map((l) => l.data.bill).filter(Boolean));
-  const bills = (await kit.store.list<Bill>("bills")).filter((r) => !tied.has(r.key) && r.data.amount !== null && !r.data.aside).map((r) => ({ r, m: forMatch(r.key, r.data, books) }));
+  const bills = (await kit.store.list<Bill>("bills")).filter((r) => !tied.has(r.key) && r.data.amount !== null && !r.data.aside).map((r) => ({ r, m: forMatch(kit, r.key, r.data) }));
   // Worked in date order, one to one: a spend takes one bill, a bill one spend.
   const open = lines.filter((l) => !l.data.bill && !l.data.quiet).sort((a, b) => (a.data.date < b.data.date ? -1 : 1));
   const sure = new Map<string, string[]>();
@@ -630,7 +630,7 @@ async function statementsView(kit: Kit, bills: { key: string; data: Bill }[]) {
   const books = new Map((await allBooks(kit)).map((b) => [b.id, b.book]));
   const lines = await kit.store.list<Line>("lines");
   const tied = new Set(lines.map((l) => l.data.bill).filter(Boolean));
-  const free = bills.filter((r) => !tied.has(r.key) && r.data.amount !== null && !r.data.aside).map((r) => forMatch(r.key, r.data, books));
+  const free = bills.filter((r) => !tied.has(r.key) && r.data.amount !== null && !r.data.aside).map((r) => forMatch(kit, r.key, r.data));
   return {
     statements: statements.map((r) => ({ id: r.key, ...r.data })),
     lines: lines
