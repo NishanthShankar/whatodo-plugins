@@ -61,6 +61,8 @@ What number is it?",
   "recallMany": "*Weight*: 72.4 kg, kept today.
 *Waist*: 34, kept today.",
   "recallOne": "*Weight*: 72.4 kg, kept today.",
+  "remindLate": "Sorry, this one is late: *Riya birthday*, 12 March 2015.",
+  "remindLateSoon": "Sorry, this one is late: *Passport*, 3 March 2031.",
   "remindSoon": "A week from today: *Passport*, 3 March 2031.",
   "remindToday": "Today: *Riya birthday*, 12 March.",
   "removedLabel": "Weight is gone, with everything kept under it.",

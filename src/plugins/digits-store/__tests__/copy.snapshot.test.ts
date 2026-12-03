@@ -27,6 +27,8 @@ it("digits copy", () => {
     keptDatePast: copy.keptDate({ name: "joined office", date: "1 June 2019", remind: null }),
     remindToday: copy.reminder({ name: "Riya birthday", date: "12 March", due: "today", kind: "yearly" }),
     remindSoon: copy.reminder({ name: "passport", date: "3 March 2031", due: "soon", kind: "once" }),
+    remindLate: copy.reminder({ name: "Riya birthday", date: "12 March 2015", due: "late", kind: "yearly" }),
+    remindLateSoon: copy.reminder({ name: "passport", date: "3 March 2031", due: "lateSoon", kind: "once" }),
     keptWithPage: copy.keptWithPage({ name: "weight", count: 2 }),
     recallOne: copy.recall({ line: { ...line, first: null, count: 1 } }),
     recall: copy.recall({ line }),

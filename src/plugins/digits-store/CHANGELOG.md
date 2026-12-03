@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.5.1] - 2026-12-03
+
+### Fixed
+
+- A date's message is no longer lost when 9 in the morning of its day never comes for the person (a move far east, or Zelfred down past its 3 hour catch up). Missed by up to 2 days, it goes late and says so, naming its date, never "Today". The week-ahead notice the same. A date kept after its day had passed is owed nothing (docs/timezones-research.md, section 15).
+
+### Data
+
+- None. The same `told:` rows mark what was sent.
+
 ## [1.5.0] - 2026-11-27
 
 ### Changed

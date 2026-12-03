@@ -420,6 +420,50 @@ describe("dates", () => {
   });
 });
 
+describe("a date's morning that never came", () => {
+  it("sends a missed birthday late, once, naming its date", async () => {
+    const t = taught("2026-03-01");
+    await t.message(digits, "Riya birthday 12 March 2015");
+    const before = t.sent.length;
+    t.setToday("2026-03-14");
+    await t.schedule(digits, "dates");
+    await t.schedule(digits, "dates");
+    expect(t.sent.length).toBe(before + 1);
+    expect(last(t)).toBe(copy.reminder({ name: "Riya birthday", date: "12 March 2015", due: "late", kind: "yearly" }));
+    expect(last(t)).not.toMatch(/Today/);
+  });
+
+  it("lets a date go when it was missed by more than 2 days", async () => {
+    const t = taught("2026-03-01");
+    await t.message(digits, "Riya birthday 12 March 2015");
+    const before = t.sent.length;
+    t.setToday("2026-03-15");
+    await t.schedule(digits, "dates");
+    expect(t.sent.length).toBe(before);
+  });
+
+  it("sends a missed week-ahead notice late, then the day itself as usual", async () => {
+    const t = taught("2026-11-01");
+    await t.message(digits, "visa interview 20 November 2026");
+    const before = t.sent.length;
+    t.setToday("2026-11-14");
+    await t.schedule(digits, "dates");
+    expect(t.sent.slice(before).map((m) => m.text)).toEqual([copy.reminder({ name: "visa interview", date: "20 November 2026", due: "lateSoon", kind: "once" })]);
+    t.setToday("2026-11-20");
+    await t.schedule(digits, "dates");
+    expect(last(t)).toBe(copy.reminder({ name: "visa interview", date: "20 November 2026", due: "today", kind: "once" }));
+    expect(t.sent.length).toBe(before + 2);
+  });
+
+  it("owes nothing for a date kept after it had passed", async () => {
+    const t = taught("2026-03-13");
+    await t.message(digits, "Riya birthday 12 March 2015");
+    const before = t.sent.length;
+    await t.schedule(digits, "dates");
+    expect(t.sent.length).toBe(before);
+  });
+});
+
 describe("two names for one person", () => {
   it("asks once, after the sorting model put one name for another, and remembers the answer", async () => {
     const t = taught();

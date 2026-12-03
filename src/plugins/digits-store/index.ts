@@ -63,6 +63,8 @@ export const PHOTO_AFTER_MS = 15 * 60 * 1000;
 export const SERIES = 60;
 /** A date still to come is told this many days before, and on the day. */
 export const BEFORE_DAYS = 7;
+/** A date's message missed this many days back is still sent, late. */
+export const LATE_DAYS = 2;
 
 export interface Label {
   /** As first written, cleaned: "Amma ring size". */
@@ -520,7 +522,7 @@ async function countUp(kit: Kit, label: Row<Label>): Promise<void> {
 
 export default definePlugin({
   id: "digits-store",
-  version: "1.5.0",
+  version: "1.5.1",
   sdk: "1",
   name: "NumberKeeper",
   icon: "🔢",
@@ -547,19 +549,27 @@ export default definePlugin({
 
   async onSchedule(event, kit) {
     if (event.id !== "dates") return;
-    const soon = kit.time.shiftDay(kit.today, BEFORE_DAYS);
     for (const l of await labels(kit)) {
       if (!l.data.current) continue;
       const e = await kit.store.get<Entry>("entries", `${l.key}:${l.data.current.id}`);
       if (!e?.date) continue;
-      const r = remindOf(l.data.words, e.date, kit.today);
-      if (!r) continue;
-      const due = r.day === kit.today ? "today" : r.kind === "once" && r.day === soon ? "soon" : null;
-      if (!due) continue;
-      const told = `told:${l.key}:${r.day}:${due}`;
-      if (await kit.store.get("state", told)) continue;
-      await kit.store.put("state", told, 1);
-      kit.send(copy.reminder({ name: l.data.name, date: sayDate(e.date), due, kind: r.kind }), { ref: j({ k: "l", id: l.key } satisfies LabelRef) });
+      // Today, and up to LATE_DAYS back: a morning that never came for the person (a move far east, or
+      // Zelfred down past its catch up) still gets its message, late and saying so (docs/timezones-research.md, 15).
+      for (let back = LATE_DAYS; back >= 0; back--) {
+        const ref = kit.time.shiftDay(kit.today, -back);
+        const r = remindOf(l.data.words, e.date, ref);
+        if (!r) continue;
+        const due = r.day === ref ? "today" : r.kind === "once" && r.day === kit.time.shiftDay(ref, BEFORE_DAYS) ? "soon" : null;
+        if (!due) continue;
+        // Late only for what was kept before that morning: a birthday sent the day after is not owed a message.
+        if (back > 0 && e.day >= ref) continue;
+        const told = `told:${l.key}:${r.day}:${due}`;
+        if (await kit.store.get("state", told)) continue;
+        await kit.store.put("state", told, 1);
+        const said = back === 0 ? due : due === "today" ? "late" : "lateSoon";
+        kit.send(copy.reminder({ name: l.data.name, date: sayDate(e.date), due: said, kind: r.kind }), { ref: j({ k: "l", id: l.key } satisfies LabelRef) });
+        break;
+      }
     }
   },
 
