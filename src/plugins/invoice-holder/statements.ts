@@ -70,6 +70,12 @@ export interface Skip {
   role?: Role;
 }
 
+/**
+ * A reimbursement is never a payout, even to a payee marked as one: it is usually once, and the employee's bill may
+ * still be needed (the owner, 2026-12-03). Any spelling the bank writes ("REIMB", "REIMBURESMENT"), and expense claims.
+ */
+export const REIMBURSEMENT = /\b(reimb\w*|re-?imb\w*|exp(ense)?s? ?claims?)\b/i;
+
 /** Salaries, wages and stipends paid out: never a bill (the owner, 2026-12-03: "salaries are a clear skip"). */
 export const SALARY = /\b(salary|salaries|sal|payroll|wages?|stipend)\b/i;
 

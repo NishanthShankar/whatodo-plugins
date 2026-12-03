@@ -1379,3 +1379,21 @@ describe("invoice-holder: 1.19.1, payouts picked together", () => {
     expect(ls().find((l) => l.text.includes("AIRTEL"))!.skip ?? null).toBeNull();
   });
 });
+
+describe("invoice-holder: 1.19.3, reimbursements", () => {
+  it("a reimbursement to a payout's payee stays open for its bill, whatever the spelling", async () => {
+    const t = createTestKit({ today: "2026-11-30", hour: 10 });
+    await t.act(plugin, "addStatement", { consent: "I agree", rows: [
+      { date: "2026-11-01", text: "IMPS-PRIYA-NOV", amount: 40000, dir: "debit" },
+      { date: "2026-11-05", text: "IMPS-PRIYA-REIMBURESMENT", amount: 1800, dir: "debit" },
+      { date: "2026-11-06", text: "NEFT SALARY PRIYA REIMB TRAVEL", amount: 900, dir: "debit" },
+    ] });
+    const ls = () => Object.entries(t.dump()).filter(([k]) => k.startsWith("lines/")).map(([k, v]) => ({ id: k.slice(6), ...(v as { text: string; quiet: boolean; skip?: { why: string } | null }) }));
+    // Picked all together: the reimbursements stay out.
+    await t.act(plugin, "markPayout", { lines: ls().map((l) => l.id), name: "Priya", role: "employee" });
+    expect(ls().find((l) => l.text === "IMPS-PRIYA-NOV")!.skip?.why).toBe("payout");
+    for (const l of ls().filter((l) => /REIMB/.test(l.text))) expect(l).toMatchObject({ quiet: false });
+    await t.act(plugin, "addStatement", { consent: "I agree", rows: [{ date: "2026-12-02", text: "UPI-PRIYA-EXPENSE CLAIM", amount: 250, dir: "debit" }] });
+    expect(ls().find((l) => l.text.includes("CLAIM"))!.quiet).toBe(false);
+  });
+});
