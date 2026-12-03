@@ -2,6 +2,11 @@
 
 All notable changes to this plugin. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.19.3] - 2026-12-03
+
+### Changed
+- A reimbursement (any spelling: REIMB, REIMBURSEMENT, REIMBURESMENT, expense claim) is never a payout or a salary skip, even to a payee marked as one: it stays under "Without a bill", since the employee's bill may still be needed (the owner, 2026-12-03).
+
 ## [1.19.2] - 2026-12-03
 
 ### Added

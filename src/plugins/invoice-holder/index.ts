@@ -1,6 +1,6 @@
 import { definePlugin, type Json, type Kit, type MailEvent, type Photo, type Sender } from "../../sdk";
 import { BOOK_EMOJI, BOOKS, BOOKS_TOO, STATEMENTS_NO_OPTION, STATEMENTS_YES_OPTION, MAIL_SUMMARY_MANY, MAIL_SUMMARY_ONE, NO_NOTE, copy, KEPT, money, NEVER_A_BOOK, type BookLine } from "./copy";
-import { fit, lineOf, mask, names, notRound, payeeWord, SALARY, sureOf, type BillForMatch, type Line, type Role, type Skip, type Statement } from "./statements";
+import { fit, lineOf, mask, names, notRound, payeeWord, REIMBURSEMENT, SALARY, sureOf, type BillForMatch, type Line, type Role, type Skip, type Statement } from "./statements";
 import { bare, cleanGst, cleanName, CURRENCIES, MAX_NAME, MAX_NOTE, oneEmoji, readWords, type Currency } from "./words";
 
 /**
@@ -588,6 +588,11 @@ async function applySkips(kit: Kit) {
     if (l.bill || l.kind || l.want) continue;
     // A payee marked as a payout takes their lines from anywhere: open, skipped as salary or as needing no bill.
     const rule = rules.find((r) => names(l.text, r.word));
+    // A reimbursement stays open for its bill, and one marked as a payout before this rule goes back.
+    if (REIMBURSEMENT.test(l.text)) {
+      if (l.skip?.why === "payout" || l.skip?.why === "salary") await kit.store.put("lines", key, { ...l, quiet: false, skip: null } as unknown as Json);
+      continue;
+    }
     if (rule?.as === "payout") {
       if (l.skip?.why === "payout" && l.skip.word === rule.word && l.skip.name === rule.name && l.skip.role === rule.role) continue;
       if (l.quiet && !l.skip) continue;
@@ -948,7 +953,7 @@ function wordsOf(text: string | null): { name: string | null; note: string | nul
 
 export default definePlugin({
   id: "invoice-holder",
-  version: "1.19.2",
+  version: "1.19.3",
   sdk: "1",
   name: "BillKeeper",
   icon: "📑",
@@ -1396,6 +1401,8 @@ export default definePlugin({
           if (!l || l.bill) continue;
           const word = (ids.length === 1 ? given : null) ?? l.skip?.word ?? payeeWord(l.text);
           if (word) words.add(word);
+          // Picked with the rest, a reimbursement still isn't a payout: its payee is remembered, the line stays open.
+          else if (REIMBURSEMENT.test(l.text)) continue;
           else {
             // No word to know them by: this payment alone is the payout.
             await kit.store.put("lines", id, { ...l, quiet: true, skip: { why: "payout", word: null, name, role } } as unknown as Json);
