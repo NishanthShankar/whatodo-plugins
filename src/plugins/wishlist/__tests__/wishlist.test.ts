@@ -81,7 +81,7 @@ describe("adding", () => {
   it("takes the price and labels typed with a link over the page's, and the words as a note", async () => {
     const t = createTestKit();
     await send(t, `${phones.url} for the commute 21999 #audio`, [phones]);
-    expect(items(t)[0]).toMatchObject({ price: 21999, currency: null, typed: true, note: "for the commute", tags: ["audio"] });
+    expect(items(t)[0]).toMatchObject({ price: 21999, currency: "INR", typed: true, note: "for the commute", tags: ["audio"] });
   });
 
   it("names a link by their words when its page couldn't be read", async () => {
@@ -469,7 +469,7 @@ describe("the page", () => {
     const t = createTestKit();
     await t.act(plugin, "add", { list: "main", text: `${lamp.url} 3500` });
     await t.link(plugin, lamp);
-    expect(items(t)[0]).toMatchObject({ price: 3500, currency: null, typed: true });
+    expect(items(t)[0]).toMatchObject({ price: 3500, currency: "INR", typed: true });
   });
 
   it("edits, ticks, moves and removes", async () => {
@@ -538,6 +538,71 @@ describe("the page", () => {
     await t.message(plugin, "socks 300");
     await t.message(plugin, "list");
     expect(last(t)).toMatch(/1 thing to buy, \$300/);
+  });
+});
+
+describe("the currency a price is in", () => {
+  const old = (price: number | null, currency: string | null) => ({ list: "main", name: "kettle", url: null, canonical: null, site: null, title: null, image: null, price, currency, bought: false, note: null, tags: [], at: 1 });
+
+  it("reads the person's currency before guessing from their zone", async () => {
+    const t = createTestKit({ person: { name: "Asha", timezone: "Asia/Tokyo", currency: "INR" } });
+    await t.message(plugin, "socks 300");
+    expect(items(t)[0]).toMatchObject({ price: 300, currency: "INR" });
+    await t.message(plugin, "list");
+    expect(last(t)).toMatch(/₹300/);
+  });
+
+  it("still lets the app's own setting win over the person's currency", async () => {
+    const t = createTestKit({ person: { name: "Asha", timezone: "Asia/Kolkata", currency: "INR" } });
+    await t.message(plugin, "currency usd");
+    await t.message(plugin, "socks 300");
+    expect(items(t)[0]).toMatchObject({ currency: "USD" });
+  });
+
+  it("keeps a typed price in rupees after the zone moves to Tokyo", async () => {
+    const t = createTestKit();
+    await t.message(plugin, "socks 300");
+    expect(items(t)[0]).toMatchObject({ price: 300, currency: "INR" });
+    // The test kit has no option to move a zone, but kit.person is the one object it hands out,
+    // so changing it here is what the next event sees.
+    t.kit.person.timezone = "Asia/Tokyo";
+    await t.message(plugin, "list");
+    expect(last(t)).toMatch(/₹300/);
+    expect(last(t)).not.toMatch(/¥/);
+  });
+
+  it("stores a currency on every new or changed price: typed, from a link, on the page and edited", async () => {
+    const t = createTestKit();
+    await t.message(plugin, "kettle 1200");
+    await send(t, `${mug.url} 450`, [mug]);
+    await t.act(plugin, "add", { list: "main", text: "fan 2500" });
+    // A page that gives a price but no currency.
+    await t.act(plugin, "add", { list: "main", text: lamp.url });
+    await t.link(plugin, { ...lamp, currency: null });
+    expect(items(t).filter((i) => i.price !== null)).toHaveLength(4);
+    for (const i of items(t).filter((i) => i.price !== null)) expect(i.currency).toBe("INR");
+    const kettle = items(t).find((i) => i.name === "kettle")!;
+    await t.act(plugin, "edit", { id: kettle.id, price: 1499 });
+    expect(items(t).find((i) => i.id === kettle.id)).toMatchObject({ price: 1499, currency: "INR" });
+    await t.act(plugin, "edit", { id: kettle.id, currency: "INR" });
+    expect(items(t).find((i) => i.id === kettle.id)).toMatchObject({ currency: "INR" });
+    await t.act(plugin, "edit", { id: kettle.id, currency: "usd" });
+    expect(items(t).find((i) => i.id === kettle.id)).toMatchObject({ currency: "USD" });
+    await t.act(plugin, "edit", { id: kettle.id, price: null });
+    expect(items(t).find((i) => i.id === kettle.id)).toMatchObject({ price: null, currency: null });
+  });
+
+  it("on upgrade, stamps a price kept with no currency with the one it shows today, once", async () => {
+    const t = createTestKit({ person: { name: "Asha", timezone: "Asia/Tokyo", currency: "INR" } });
+    await t.kit.store.put("items", "a", old(300, null), 1);
+    await t.kit.store.put("items", "b", old(20, "USD"), 2);
+    await t.kit.store.put("items", "c", old(null, null), 3);
+    await t.upgrade(plugin, "1.3.1");
+    const once = t.dump();
+    expect(items(t).map((i) => [i.id, i.price, i.currency])).toEqual([["a", 300, "INR"], ["b", 20, "USD"], ["c", null, null]]);
+    t.kit.person.currency = "JPY";
+    await t.upgrade(plugin, "1.3.1");
+    expect(t.dump()).toEqual(once);
   });
 });
 
