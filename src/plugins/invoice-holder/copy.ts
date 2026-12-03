@@ -104,6 +104,9 @@ export const copy = {
   statementsAnswerFirst: msg<{ deleted: boolean }>([
     ({ deleted }) => `I'm already holding 5 statements for your answer, so I didn't keep this one${deleted ? " and deleted it from this chat" : ""}. Please answer the question above, then send it again.${deleted ? "" : " I couldn't delete your message; please delete it yourself."}`,
   ]),
+  statementsLastChance: msg<{ count: number }>([
+    ({ count }) => `Last chance: I'm still holding the payments from ${count === 1 ? "the statement" : `${count} statements`} you sent. Answer the question above by tomorrow, or I'll drop them.`,
+  ]),
   statementsNo: msg(["Understood. I've dropped those payments and won't read statements sent here. Your page can still take one."]),
   statementsGone: msg(["Thank you. The payments I was holding are gone, so send that statement again and I'll keep it."]),
   statementAgainHeld: msg(["Thank you. I already had every payment in that statement."]),

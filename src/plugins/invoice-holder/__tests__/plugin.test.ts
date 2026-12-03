@@ -1196,6 +1196,18 @@ describe("invoice-holder: 1.18.0, a statement sent in WhatsApp", () => {
     const u = kit();
     await u.message(plugin, "", null, null, undefined, undefined, { statement: { ask: true, name: null, rows: [row("2026-11-02", "UPI SHOP", 120)], deleted: true } });
     await u.schedule(plugin, "statements");
+    await u.schedule(plugin, "held");
+    expect(Object.keys(u.dump()).some((k) => k.startsWith("held/"))).toBe(true);
+    const sent = u.sent.length;
+    // The 6th day: one last-chance line, not repeated.
+    u.setToday("2026-12-06");
+    await u.schedule(plugin, "held");
+    await u.schedule(plugin, "held");
+    expect(u.sent.length).toBe(sent + 1);
+    expect(u.sent.at(-1)!.text).toMatch(/Last chance.*by tomorrow/);
+    // The 7th day is still theirs.
+    u.setToday("2026-12-07");
+    await u.schedule(plugin, "statements");
     expect(Object.keys(u.dump()).some((k) => k.startsWith("held/"))).toBe(true);
     u.setToday("2026-12-08");
     await u.schedule(plugin, "statements");
