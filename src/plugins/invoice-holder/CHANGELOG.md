@@ -2,6 +2,11 @@
 
 All notable changes to this plugin. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.18.1] - 2026-12-03
+
+### Added
+- Statements held for an answer: a last-chance line on the 6th day (the owner, 2026-12-03: "remind on 6th day that it is their last chance"); dropped the morning after the 7th, with the question.
+
 ## [1.18.0] - 2026-11-30
 
 ### Added

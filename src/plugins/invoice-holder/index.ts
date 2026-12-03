@@ -593,8 +593,14 @@ async function hold(kit: Kit, name: string | null, rows: unknown[]) {
   for (let i = 0; i < rows.length; i += 1000) await kit.store.put("held", `${batch}-${i / 1000}`, { batch, at: kit.now, name, rows: rows.slice(i, i + 1000) } as unknown as Json);
 }
 
-async function dropHeld(kit: Kit, older?: number) {
-  for (const r of await kit.store.list<Held>("held")) if (older === undefined || r.data.at < older) await kit.store.delete("held", r.key);
+async function dropHeld(kit: Kit) {
+  for (const r of await kit.store.list<Held>("held")) await kit.store.delete("held", r.key);
+}
+
+/** The person's day the first held statement came, when the question was asked; null with nothing held. */
+async function heldSince(kit: Kit) {
+  const held = await kit.store.list<Held>("held");
+  return held.length ? kit.time.day(Math.min(...held.map((r) => r.data.at))) : null;
 }
 
 /** The person said yes: every held statement kept, in the order sent. */
@@ -902,7 +908,7 @@ function wordsOf(text: string | null): { name: string | null; note: string | nul
 
 export default definePlugin({
   id: "invoice-holder",
-  version: "1.18.0",
+  version: "1.18.1",
   sdk: "1",
   name: "BillKeeper",
   icon: "📑",
@@ -929,6 +935,8 @@ export default definePlugin({
     { id: "catchup", hour: 3 },
     // A spend with no bill and nothing done goes 18 months after its date (z-research-bot; the owner may change it).
     { id: "statements", hour: 4 },
+    // Statements held for an answer: the last-chance line on the 6th day.
+    { id: "held", hour: REMIND_HOUR },
   ],
   // Zelfred's 8pm line when the day's mail lines were held back past the cap (og-copy-bot's words, SDK 1.34.0).
   mailSummary: { one: MAIL_SUMMARY_ONE, many: MAIL_SUMMARY_MANY },
@@ -1080,11 +1088,23 @@ export default definePlugin({
       // Off until the day-before warning exists (the owner: "delete it one at a time after warning the user a day ahead";
       // nothing removed silently). The 18 months are the owner's; the warning's words go through z-copy-bot.
       // What is dropped here is only what was never kept: a statement's payments held for a yes that didn't come.
-      const before = (await kit.store.list<Held>("held")).length;
-      await dropHeld(kit, kit.now - HELD_DAYS * 86_400_000);
-      // Nothing left waiting: the question goes too, so a new statement asks afresh with one poll.
-      if (before && !(await kit.store.list<Held>("held")).length) kit.close({ kind: "statementsYes" } as unknown as Json);
+      // The clock runs from the question (the first statement held): all of the 7th day to answer, dropped the
+      // morning after, with the question.
+      const first = await heldSince(kit);
+      if (first && kit.today > kit.time.shiftDay(first, HELD_DAYS)) {
+        await dropHeld(kit);
+        kit.close({ kind: "statementsYes" } as unknown as Json);
+      }
       return;
+    }
+    if (event.id === "held") {
+      // The owner, 2026-12-03: "remind on 6th day that it is their last chance". Once per question.
+      const first = await heldSince(kit);
+      if (!first || kit.today < kit.time.shiftDay(first, HELD_DAYS - 1)) return;
+      if ((await kit.store.get<string>("state", "heldReminded")) === first) return;
+      await kit.store.put("state", "heldReminded", first);
+      const count = new Set((await kit.store.list<Held>("held")).map((r) => r.data.batch)).size;
+      return kit.send(copy.statementsLastChance({ count }));
     }
     if (event.id === "catchup") {
       // Zelfred does this, not the person: bills forwarded before Zelfred could tell the company are read again for
