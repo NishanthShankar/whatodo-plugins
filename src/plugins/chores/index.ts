@@ -286,13 +286,17 @@ function turnOf(job: Job, folk: Folk, day: string): { slot: string | null; who: 
  */
 const listSent = (home: Home, today: string): boolean => !!home.sent && home.sent >= today;
 
-/** How many days, today included, a morning looks back for jobs due on a day no list went out. */
-export const LOOK_BACK = 7;
+/**
+ * How many days, today included, a morning looks back for jobs due on a day no list went out.
+ * A clock change skips at most one day, so today and the day before.
+ */
+export const LOOK_BACK = 2;
 
 /**
  * Was the job due on a day from the one after the last list up to today, and not ticked since?
  * A move far east can skip a day: a job due only on that date still opens. Without a list
- * before, or after a long quiet, only the last LOOK_BACK days count.
+ * before, or after a long quiet, only the last LOOK_BACK days count. A home back in its group
+ * after leaving opens only today's (see onGroup).
  */
 function dueSince(job: Job, home: Home, today: string): boolean {
   const floor = shift(today, 1 - LOOK_BACK);
@@ -1053,6 +1057,8 @@ export default definePlugin({
       return;
     }
     const home: Home = { ...(known ?? freshHome()), name: event.name.replace(/\s+/g, " ").trim().slice(0, 100), shared: 1 };
+    // Back after leaving: only today's jobs open, not those of the days it was away.
+    if (known?.left && (!home.sent || home.sent < shift(kit.today, -1))) home.sent = shift(kit.today, -1);
     delete home.left;
     await saveHome(kit, here, home);
     kit.send(copy.joinedGroup());

@@ -445,16 +445,16 @@ describe("the morning list", () => {
     expect(job(t, "Bathroom").open).toBeNull();
   });
 
-  it("looks back no more than a week after a long quiet", async () => {
+  it("looks back only to the day before after a long quiet", async () => {
     const t = home();
-    // Due on the 20th of October, long before; and on Wednesday 11 Nov, five days before Monday.
-    await t.message(chores, "society bill monthly on the 20th");
-    await t.message(chores, "mopping every wednesday");
+    // Due Sunday, the day before Monday; and Saturday, two days before.
+    await t.message(chores, "mopping every sunday");
+    await t.message(chores, "sheets every saturday");
     const h = (await t.kit.store.get<{ [k: string]: Json }>("homes", "main"))!.data as { [k: string]: Json };
     await t.kit.store.put("homes", "main", { ...h, sent: "2026-10-01" }, 1);
     await morning(t, MON);
     expect(job(t, "Mopping").open).toBe(MON);
-    expect(job(t, "Society bill").open).toBeNull();
+    expect(job(t, "Sheets").open).toBeNull();
   });
 
   it("names the day the jobs were left on when it wasn't yesterday", async () => {
@@ -814,6 +814,21 @@ describe("a group the home already had", () => {
     const asked = t.asked.length;
     await morning(t, TUE);
     expect(t.asked).toHaveLength(asked);
+  });
+
+  it("opens only today's jobs when the home comes back after leaving", async () => {
+    const t = home({ hour: 7 });
+    await t.group(chores, "joined", "x-flat", "Flat 4B");
+    await t.message(chores, "bins every day, Ravi Asha", null, "x-flat", "Asha");
+    await t.message(chores, "bathroom every thursday, Asha Ravi", null, "x-flat");
+    await t.group(chores, "left", "x-flat", "Flat 4B");
+    // Away Monday to Thursday, back on Friday: Thursday's bathroom is not opened.
+    t.setToday("2026-11-20");
+    t.setHour(7);
+    await t.group(chores, "joined", "x-flat", "Flat 4B");
+    await morning(t, "2026-11-20");
+    expect(job(t, "Bins").open).toBe("2026-11-20");
+    expect(job(t, "Bathroom").open).toBeNull();
   });
 
   it("answers what it can't read when the person is alone with it", async () => {
