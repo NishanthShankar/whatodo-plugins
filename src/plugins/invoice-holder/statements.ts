@@ -49,7 +49,40 @@ export interface Line {
   how: "auto" | "person" | null;
   /** The person said this spend needs no bill. */
   quiet: boolean;
+  /**
+   * Skipped by Zelfred, not by the person (BillKeeper 1.19.0): a salary paid, or a payee they said needs no bill
+   * before. Quiet, but its description is kept so they can check, and "Needs a bill" undoes it.
+   */
+  skip?: { why: "salary" | "payee" | "payout"; word: string | null; name?: string | null; role?: Role } | null;
+  /** The person said this spend needs a bill: Zelfred never skips it. */
+  want?: boolean;
 }
+
+/** Who a payout went to, when the person said (the owner, 2026-12-03: "employees or consultants"). */
+export type Role = "employee" | "consultant" | null;
+
+/** A payee remembered: needing no bill, or paid as a payout to a named person. */
+export interface Skip {
+  word: string;
+  at: number;
+  as?: "payout";
+  name?: string | null;
+  role?: Role;
+}
+
+/** Salaries, wages and stipends paid out: never a bill (the owner, 2026-12-03: "salaries are a clear skip"). */
+export const SALARY = /\b(salary|salaries|sal|payroll|wages?|stipend)\b/i;
+
+/** Words in a line that never name a payee: how the money moved, and banks' own codes. */
+const NOT_PAYEE = new Set(["upi", "neft", "imps", "rtgs", "transfer", "payment", "paytm", "phonepe", "gpay", "nach", "ecom", "debit", "credit", "card", "hdfc", "icic", "icici", "sbin", "utib", "kkbk", "yesb", "idfb", "punb", "barb", "cnrb", "ubin", "indb", "fdrl", "bank", "mmt", "billpay", "india", "private", "limited", "online", "payments"]);
+
+/** The payee's word in a line: the first of 4 letters or more that isn't how the money moved. Null when none. */
+export function payeeWord(text: string): string | null {
+  return text.toLowerCase().replace(GATEWAY, " ").split(/[^a-z]+/).find((w) => w.length >= 4 && !NOT_PAYEE.has(w)) ?? null;
+}
+
+/** A line names this payee: the word whole, so "ravi" never takes "ravindra". */
+export const names = (text: string, word: string) => new RegExp(`(^|[^a-z])${word}([^a-z]|$)`).test(text.toLowerCase());
 
 /**
  * Long numbers hidden: any run of digits, alone or joined by spaces, hyphens, dots or slashes, that adds up to 6 or

@@ -1263,3 +1263,83 @@ describe("invoice-holder: 1.18.2, a statement's money", () => {
     expect(fit({ ...line }, { ...bill, currency: "USD", amount: 13 }, "USD")).toMatchObject({ converted: true });
   });
 });
+
+describe("invoice-holder: 1.19.0, skips learnt", () => {
+  const kit = () => createTestKit({ today: "2026-11-30", hour: 10 });
+  const lines = (t: ReturnType<typeof kit>) =>
+    Object.entries(t.dump())
+      .filter(([k]) => k.startsWith("lines/"))
+      .map(([k, v]) => ({ id: k.slice(6), ...(v as { text: string; quiet: boolean; skip?: { why: string; word: string | null } | null; date: string }) }));
+  const add = (t: ReturnType<typeof kit>, rows: { date: string; text: string; amount: number }[]) =>
+    t.act(plugin, "addStatement", { consent: "I agree", rows: rows.map((r) => ({ ...r, dir: "debit" })) });
+
+  it("salaries paid skip on their own, kept to read, and can be opened again for good", async () => {
+    const t = kit();
+    await add(t, [
+      { date: "2026-11-01", text: "NEFT DR-SALARY NOV-ASHA", amount: 25000 },
+      { date: "2026-11-02", text: "UPI-AIRTEL", amount: 499 },
+    ]);
+    const sal = lines(t).find((l) => l.text.includes("SALARY"))!;
+    expect(sal).toMatchObject({ quiet: true, skip: { why: "salary", word: null } });
+    expect(lines(t).find((l) => l.text.includes("AIRTEL"))!.quiet).toBe(false);
+    await t.act(plugin, "quietLine", { line: sal.id, quiet: false });
+    await add(t, [{ date: "2026-11-03", text: "UPI-SWIGGY", amount: 300 }]);
+    expect(lines(t).find((l) => l.id === sal.id)).toMatchObject({ quiet: false, skip: null });
+  });
+
+  it("No bill needed teaches the payee: their next payments skip, and Stop skipping undoes it", async () => {
+    const t = kit();
+    await add(t, [
+      { date: "2026-11-01", text: "UPI-RAVIKUMAR-OKAXIS", amount: 500 },
+      { date: "2026-11-02", text: "UPI-RAVIKUMAR-OKAXIS", amount: 700 },
+      { date: "2026-11-02", text: "UPI-RAVINDRA-OKAXIS", amount: 900 },
+    ]);
+    const first = lines(t).find((l) => l.date === "2026-11-01")!;
+    await t.act(plugin, "quietLine", { line: first.id });
+    expect(t.dump()["skips/ravikumar"]).toBeTruthy();
+    // The other open one from the same payee skips too, its description kept; a different payee doesn't.
+    expect(lines(t).find((l) => l.text.includes("RAVIKUMAR") && l.date === "2026-11-02")).toMatchObject({ quiet: true, skip: { why: "payee", word: "ravikumar" } });
+    expect(lines(t).find((l) => l.text.includes("RAVINDRA"))!.quiet).toBe(false);
+    await add(t, [{ date: "2026-11-20", text: "UPI-RAVIKUMAR-OKAXIS", amount: 300 }]);
+    expect(lines(t).find((l) => l.date === "2026-11-20")!.skip?.why).toBe("payee");
+    expect(((await t.load(plugin)) as { skips: { word: string }[] }).skips.map((x) => x.word)).toEqual(["ravikumar"]);
+    await t.act(plugin, "forgetSkip", { word: "ravikumar" });
+    expect(t.dump()["skips/ravikumar"]).toBeUndefined();
+    expect(lines(t).filter((l) => l.skip?.why === "payee")).toHaveLength(0);
+  });
+
+  it("a bulk pick by amount teaches nothing; picked as recipients like one payee, it does", async () => {
+    const t = kit();
+    await add(t, [
+      { date: "2026-11-01", text: "UPI-CHAIWALA", amount: 20 },
+      { date: "2026-11-02", text: "UPI-MEERA", amount: 50 },
+    ]);
+    const ids = lines(t).map((l) => l.id);
+    await t.act(plugin, "quietLines", { ids: [ids[0]] });
+    expect(Object.keys(t.dump()).some((k) => k.startsWith("skips/"))).toBe(false);
+    await t.act(plugin, "quietLines", { ids: [ids[1]], word: "meera" });
+    expect(t.dump()["skips/meera"]).toBeTruthy();
+  });
+});
+
+describe("invoice-holder: 1.19.0, payouts", () => {
+  it("Mark as payout names the person and their role; their payments, now and later, are payouts", async () => {
+    const t = createTestKit({ today: "2026-11-30", hour: 10 });
+    const add = (rows: { date: string; text: string; amount: number }[]) => t.act(plugin, "addStatement", { consent: "I agree", rows: rows.map((r) => ({ ...r, dir: "debit" })) });
+    await add([
+      { date: "2026-11-01", text: "NEFT DR-HDFC0001-PRIYA SALARY", amount: 40000 },
+      { date: "2026-11-05", text: "IMPS-PRIYA-DESIGN", amount: 5000 },
+      { date: "2026-11-06", text: "UPI-AIRTEL", amount: 499 },
+    ]);
+    const ls = () => Object.entries(t.dump()).filter(([k]) => k.startsWith("lines/")).map(([k, v]) => ({ id: k.slice(6), ...(v as { text: string; quiet: boolean; skip?: { why: string; name?: string; role?: string } | null }) }));
+    const imps = ls().find((l) => l.text.startsWith("IMPS"))!;
+    await t.act(plugin, "markPayout", { line: imps.id, name: "Priya Nair", role: "consultant" });
+    const priya = ls().filter((l) => l.text.includes("PRIYA"));
+    expect(priya).toHaveLength(2);
+    expect(priya.every((l) => l.skip?.why === "payout" && l.skip.name === "Priya Nair" && l.skip.role === "consultant" && l.text)).toBe(true);
+    expect(ls().find((l) => l.text.includes("AIRTEL"))!.quiet).toBe(false);
+    await add([{ date: "2026-12-01", text: "IMPS-PRIYA-DEC", amount: 5000 }]);
+    expect(ls().find((l) => l.text === "IMPS-PRIYA-DEC")!.skip).toMatchObject({ why: "payout", name: "Priya Nair" });
+    expect(((await t.load(plugin)) as { skips: { word: string; as: string; name: string; role: string }[] }).skips).toEqual([{ word: "priya", as: "payout", name: "Priya Nair", role: "consultant" }]);
+  });
+});
