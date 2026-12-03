@@ -123,7 +123,7 @@ export const copy = {
 
   /** The morning a date is due, or a week before one that comes once. */
   /** "late" and "lateSoon": the morning it was due never came for the person; it names its date and never says "today".
-   * lateSoon goes at most 2 days late, so the date is always 5 to 7 days ahead. z-copy-bot's lines (voice 10, 12). */
+   * lateSoon goes 1 or 2 days late (never the same day: that is "soon"), so the date is 5 or 6 days ahead. z-copy-bot's lines (voice 10, 12). */
   reminder: msg<{ name: string; date: string; due: "today" | "soon" | "late" | "lateSoon"; kind: "yearly" | "once" }>([
     ({ name, date, due }) =>
       due === "today"
