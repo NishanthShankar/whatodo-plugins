@@ -1361,3 +1361,21 @@ describe("invoice-holder: 1.19.0, payouts", () => {
     ]);
   });
 });
+
+describe("invoice-holder: 1.19.1, payouts picked together", () => {
+  it("one name and role for many picked, every spelling remembered", async () => {
+    const t = createTestKit({ today: "2026-11-30", hour: 10 });
+    await t.act(plugin, "addStatement", { consent: "I agree", rows: [
+      { date: "2026-11-01", text: "UPI-RAVIKUMAR-OKAXIS", amount: 500, dir: "debit" },
+      { date: "2026-11-02", text: "IMPS-RAVI KUMAR S", amount: 700, dir: "debit" },
+      { date: "2026-11-03", text: "UPI-AIRTEL", amount: 499, dir: "debit" },
+    ] });
+    const ls = () => Object.entries(t.dump()).filter(([k]) => k.startsWith("lines/")).map(([k, v]) => ({ id: k.slice(6), ...(v as { text: string; skip?: { why: string; name?: string } | null }) }));
+    const picked = ls().filter((l) => !l.text.includes("AIRTEL")).map((l) => l.id);
+    await t.act(plugin, "markPayout", { lines: picked, name: "Ravi Kumar", role: "employee" });
+    expect(ls().filter((l) => l.skip?.why === "payout" && l.skip.name === "Ravi Kumar")).toHaveLength(2);
+    expect(t.dump()["skips/ravikumar"]).toBeTruthy();
+    expect(t.dump()["skips/ravi"]).toBeTruthy();
+    expect(ls().find((l) => l.text.includes("AIRTEL"))!.skip ?? null).toBeNull();
+  });
+});

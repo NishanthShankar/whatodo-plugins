@@ -2,6 +2,11 @@
 
 All notable changes to this plugin. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.19.1] - 2026-12-03
+
+### Added
+- Mark as payout for many payments picked together: one name and role for all, each way the bank spells the payee remembered.
+
 ## [1.19.0] - 2026-12-03
 
 ### Added
