@@ -908,7 +908,7 @@ function wordsOf(text: string | null): { name: string | null; note: string | nul
 
 export default definePlugin({
   id: "invoice-holder",
-  version: "1.18.0",
+  version: "1.18.1",
   sdk: "1",
   name: "BillKeeper",
   icon: "📑",
