@@ -74,7 +74,7 @@ export interface Skip {
 export const SALARY = /\b(salary|salaries|sal|payroll|wages?|stipend)\b/i;
 
 /** Words in a line that never name a payee: how the money moved, and banks' own codes. */
-const NOT_PAYEE = new Set(["upi", "neft", "imps", "rtgs", "transfer", "payment", "paytm", "phonepe", "gpay", "nach", "ecom", "debit", "credit", "card", "hdfc", "icic", "icici", "sbin", "utib", "kkbk", "yesb", "idfb", "punb", "barb", "cnrb", "ubin", "indb", "fdrl", "bank", "mmt", "billpay", "india", "private", "limited", "online", "payments"]);
+const NOT_PAYEE = new Set(["upi", "neft", "imps", "rtgs", "transfer", "payment", "paytm", "phonepe", "gpay", "nach", "ecom", "debit", "credit", "card", "hdfc", "icic", "icici", "sbin", "utib", "kkbk", "yesb", "idfb", "punb", "barb", "cnrb", "ubin", "indb", "fdrl", "bank", "mmt", "billpay", "india", "private", "limited", "online", "payments", "salary", "salaries", "payroll", "wages", "wage", "stipend", "january", "february", "march", "april", "june", "july", "august", "sept", "september", "october", "november", "december"]);
 
 /** The payee's word in a line: the first of 4 letters or more that isn't how the money moved. Null when none. */
 export function payeeWord(text: string): string | null {
