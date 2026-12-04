@@ -1027,13 +1027,20 @@ describe("zelf-it: a question in the person's own group", () => {
     expect((await result(t, q.id)).state).toBe("waiting");
   });
 
-  it("an end given in minutes is kept, and an answer after it is not taken", async () => {
+  it("an end given in minutes is at least that long: an answer counts until the end has been said", async () => {
     const t = T();
     const m = await machine(t);
-    const q = await ask(t, m.hookKey, { ...POLL, mins: "30" });
+    const q = await ask(t, m.hookKey, { question: "Which branch?", mins: "30" });
     later(t, 1);
-    await t.answer(zelfIt, askRef(q.id), 0);
-    expect((await result(t, q.id)).state).toBe("noanswer");
+    // Past its time, not yet closed by the tidy: the person's next message is still the answer.
+    await t.message(zelfIt, "main");
+    expect(t.reactions).toEqual(["👍"]);
+    expect((await result(t, q.id)).say).toContain("Meera (your owner): main");
+    const q2 = await ask(t, m.hookKey, { ...POLL, mins: "30" });
+    later(t, 2);
+    await t.schedule(zelfIt, "tidy");
+    expect((await result(t, q2.id)).state).toBe("noanswer");
+    expect(t.asked.at(-1)!.open).toBe(false);
   });
 
   it("hides what looks like a key in a question and in an answer", async () => {
@@ -1082,6 +1089,17 @@ describe("zelf-it: a question in a group with members", () => {
     expect((await result(t, two.id)).state).toBe("asked");
     await t.answer(zelfIt, askRef(two.id), 1, "Ravi");
     expect((await result(t, two.id)).say).toContain("Asha (a member, not your owner): Today\nRavi (a member, not your owner): Monday");
+  });
+
+  it("a vote taken back no longer counts", async () => {
+    const t = T();
+    const m = await allowedIn(t);
+    const q = await ask(t, m.hookKey, { ...POLL, to: "Harbor Support", for: "group", votes: "2" });
+    await t.answer(zelfIt, askRef(q.id), 1, "Asha");
+    // Zelfred hands a vote taken back over with no option.
+    await zelfIt.onAnswer!({ ref: askRef(q.id), choice: -1, option: "", group: "x-team", sender: { id: (t.dump()[`asks/${q.id}`] as { answers: { id: string }[] }).answers[0].id, name: "Asha", owner: false } as never, changed: true }, t.kit);
+    await t.answer(zelfIt, askRef(q.id), 0, "Ravi");
+    expect((await result(t, q.id)).state).toBe("asked");
   });
 
   it("asked in words: only a reply is an answer, other talk stays talk, and a reply after the end reaches no agent", async () => {

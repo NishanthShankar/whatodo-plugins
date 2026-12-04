@@ -413,11 +413,18 @@ async function closeAsk(kit: Kit, id: string, ask: Ask, why: "answered" | "time"
   await saveCall(kit, id, { at: kit.now, machine: ask.machine, state: ask.answers.length ? "answered" : "noanswer", say });
 }
 
-/** One person's answer to an open question. A later answer from the same person replaces their earlier one. */
+/**
+ * One person's answer to an open question. A later answer from the same person replaces their
+ * earlier one, and a vote taken back (no text) removes it.
+ *
+ * An answer counts until the end has been said. A question's time is checked each hour, so one
+ * past its time and not yet closed still takes an answer: nobody was told it ended, and in the
+ * person's own group their next message must not be thrown away as a late answer.
+ */
 async function takeAnswer(kit: Kit, id: string, ask: Ask, who: { id: string; name: string | null; owner: boolean }, text: string): Promise<void> {
-  // Past its end: closed first, and this answer is not taken.
-  if (ask.endAt <= kit.now) return closeAsk(kit, id, ask, "time");
-  const answers = [...ask.answers.filter((a) => a.id !== who.id), { ...who, text: masked(text).text.slice(0, LIMITS.saidChars), at: kit.now }];
+  const rest = ask.answers.filter((a) => a.id !== who.id);
+  if (!text) return void (await kit.store.put("asks", id, { ...ask, answers: rest } as unknown as Json, ask.endAt));
+  const answers = [...rest, { ...who, text: masked(text).text.slice(0, LIMITS.saidChars), at: kit.now }];
   const next = { ...ask, answers };
   // For the owner, only the owner's answer ends it; the others are kept as information.
   const done = ask.whose === "owner" || ask.group === null ? who.owner : answers.length >= ask.votes;
@@ -651,7 +658,7 @@ export default definePlugin({
       const s = event.sender;
       // In the person's own group there is nobody else.
       const who = s ? { id: s.id, name: s.name ?? null, owner: s.owner === true } : ask.group === null ? { id: "owner", name: kit.person.name, owner: true } : null;
-      if (who && event.option) await takeAnswer(kit, event.ref.ask, ask, who, event.option);
+      if (who) await takeAnswer(kit, event.ref.ask, ask, who, event.option);
       return;
     }
     if (!isTapRef(event.ref)) return;
@@ -703,7 +710,8 @@ export default definePlugin({
       // Its outcome is kept another day, so the agent can still be told.
       await saveCall(kit, t.key, { at: kit.now, machine: t.data.machine, state: "tapnone", say: copy.say.tapNone({ group: group?.name ?? "that group" }) });
     }
-    // A question nobody ended closes at its time. Checked each hour, so up to an hour late.
+    // A question nobody ended closes at its time. Checked each hour, so its time is "at least":
+    // until this says it ended, an answer still counts.
     for (const a of await kit.store.list<Ask>("asks", { to: kit.now })) await closeAsk(kit, a.key, a.data, "time");
     // What people said is kept two days at most.
     for (const s of await kit.store.list("said", { to: kit.now - LIMITS.contextMs })) await kit.store.delete("said", s.key);
