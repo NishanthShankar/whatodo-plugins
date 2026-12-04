@@ -629,21 +629,21 @@ describe("zelf-it: the one tap", () => {
 });
 
 describe("zelf-it: in a group with other people", () => {
-  it("10 lines a day into the group: the 11th is refused and the group told once", async () => {
+  it("20 lines a day into the group: the 21st is refused and the owner told once", async () => {
     const t = T();
     const m = await allowedIn(t);
-    for (let h = 2; h < 11; h++) {
-      later(t, h);
-      expect((await send(t, m.hookKey, { to: "Harbor Support" })).state).toBe("sent");
-    }
-    later(t, 11);
+    // The day's count so far, as if the lines before had gone out (the test kit's clock moves by the hour).
+    await t.kit.store.put("days", `${t.kit.today}:g:x-team`, LIMITS.groupLinesPerDay - 1, t.kit.today);
+    later(t, 2);
+    expect((await send(t, m.hookKey, { to: "Harbor Support" })).state).toBe("sent");
+    later(t, 3);
     const before = t.sent.length;
     const out = await send(t, m.hookKey, { to: "Harbor Support" });
-    expect(out).toMatchObject({ state: "groupover", say: "Not sent. Today's limit of 10 lines into Harbor Support is used up. Tell your owner. Do not retry today." });
-    later(t, 12);
+    expect(out).toMatchObject({ state: "groupover", say: "Not sent. Today's limit of 20 lines into Harbor Support is used up. Tell your owner. Do not retry today." });
+    later(t, 4);
     await send(t, m.hookKey, { to: "Harbor Support" });
     // Said to the agent's owner in their own group, once; the members hear nothing of it.
-    expect(said(t, before)).toEqual([{ text: "That was 10 lines into Harbor Support today. I am not passing on more there until tomorrow.", group: null }]);
+    expect(said(t, before)).toEqual([{ text: "That was 20 lines into Harbor Support today. I am not passing on more there until tomorrow.", group: null }]);
     // The person's own group still takes lines.
     later(t, 13);
     expect((await send(t, m.hookKey)).state).toBe("sent");
@@ -1015,7 +1015,6 @@ describe("zelf-it: a question in the person's own group", () => {
     const t = T();
     const m = await machine(t);
     const q = await ask(t, m.hookKey, POLL);
-    later(t, 5);
     await t.schedule(zelfIt, "tidy");
     expect((await result(t, q.id)).state).toBe("asked");
     t.setToday("2026-12-04");
@@ -1150,9 +1149,10 @@ describe("zelf-it: a question in a group with members", () => {
     expect(open(t2)).toEqual([]);
   });
 
-  it("counts against the group's 10 a day, and a paused group is not asked", async () => {
+  it("counts against the group's day, and a paused group is not asked", async () => {
     const t = T();
     const m = await allowedIn(t);
+    await t.kit.store.put("days", `${t.kit.today}:g:x-team`, LIMITS.groupLinesPerDay - 9, t.kit.today);
     for (let i = 1; i < 10; i++) {
       const q = await ask(t, m.hookKey, { ...POLL, to: "Harbor Support" });
       expect(q.state).toBe("asked");
@@ -1305,5 +1305,20 @@ describe("zelf-it: a made group that is not on WhatsApp yet", () => {
     // Once it is made, the first line waits for the tap as in any group.
     t.groupsWaiting.delete("z-design");
     expect((await send(t, m.hookKey, { to: "design" })).state).toBe("tap");
+  });
+});
+
+describe("zelf-it: a made group's info is locked, and renamed from the page", () => {
+  it("is made locked, and the page renames it in WhatsApp and here", async () => {
+    const t = T();
+    await t.act(zelfIt, "createGroup", { name: "Project", identifier: "design" });
+    expect(t.groups.get("z-design")).toMatchObject({ name: "Project", lockInfo: true });
+    await t.act(zelfIt, "renameGroup", { key: "z-design", name: "Launch" });
+    expect(t.groups.get("z-design")!.name).toBe("Launch");
+    const page = (await t.load(zelfIt)) as { groups: { name: string; short: string }[] };
+    expect(page.groups[0]).toMatchObject({ name: "Launch", short: "design" });
+    await t.group(zelfIt, "joined", "x-team", "Harbor Support");
+    await expect(t.act(zelfIt, "renameGroup", { key: "x-team", name: "Other" })).rejects.toThrow("no longer here");
+    await expect(t.act(zelfIt, "renameGroup", { key: "z-design", name: " " })).rejects.toThrow("name");
   });
 });

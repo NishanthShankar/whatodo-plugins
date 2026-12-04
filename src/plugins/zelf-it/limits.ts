@@ -8,8 +8,13 @@
 export const LIMITS = {
   /** Lines a day, per sender. One send is one line however many parts it has. */
   linesPerDay: 30,
-  /** Lines a day into a group that has members: every group but the person's own. */
-  groupLinesPerDay: 10,
+  /**
+   * Lines a day from one person into a group that has members (every group but their own). The
+   * Maker, 2026-12-04: "increase group limit to 20 per contact member". Questions count too.
+   */
+  groupLinesPerDay: 20,
+  /** Lines a day into one group from everyone connected to it, once others can be. */
+  groupLinesPerDayAll: 60,
   /** Questions a day, per sender. */
   asksPerDay: 20,
   /** Open questions at once, per machine. */
@@ -89,7 +94,7 @@ export const LIMIT_LIST: { what: string; limit: string }[] = [
   { what: "Open questions at once, per machine", limit: "3" },
   { what: "Lines a minute", limit: "1 per machine. A line that meets it is held on the laptop and sent when the minute is up. One that never arrives is counted in one line (\"4 more from laptop\")" },
   { what: "Urgent lines a day, per sender", limit: "3" },
-  { what: "Lines a day into a group that has members", limit: "10" },
+  { what: "Lines a day into a group that has members", limit: "20 from each person connected to it, 60 in all" },
   { what: "Parts in a split result", limit: "5, numbered, the last saying the rest was left out" },
   { what: "Length of one part", limit: "1 WhatsApp message, about 4,000 characters" },
   { what: "Choices in a poll", limit: "12" },

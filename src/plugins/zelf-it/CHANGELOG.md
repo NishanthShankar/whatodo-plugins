@@ -2,6 +2,15 @@
 
 All notable changes to this plugin. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow the rules in `docs/releasing.md`.
 
+## [0.3.0] - 2026-12-04
+
+### Changed
+- A group made from the page is locked: only its admins (the person and Zelfred) can change its name and description, since its description holds a line people paste into their agents.
+- 20 lines a day into a group with members, up from 10 (the Maker: 20 for each person connected to it, 60 in all once others can be).
+
+### Added
+- A group made from the page can be renamed on the page.
+
 ## [0.2.5] - 2026-12-04
 
 ### Fixed
