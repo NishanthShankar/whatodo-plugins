@@ -5,8 +5,8 @@ All notable changes to this plugin. Format: [Keep a Changelog](https://keepachan
 ## [0.6.0] - 2026-12-04
 
 ### Changed
-- A guest finds a group of someone else's by the same rules as their own groups: its identifier, its name, or a person its owner listed in "Who is in it". Who made a group plays no part (the Maker: "who created has nothing to do with becoming a candidate"), so the owner-name match of 0.5.1 is gone. Candidates are counted over the person's own groups and the ones they are a guest in together: exactly one sends, none or several send nothing.
-- Each group tells guests' side its identifier and people whenever they change, and once on upgrade for older groups (SDK 1.47.0).
+- A guest finds a group of someone else's by its identifier, its name, or a person its owner listed in "Who is in it". Who made a group plays no part (the Maker: "who created has nothing to do with becoming a candidate"), so the owner-name match of 0.5.1 is gone. What another owner typed never outranks the person's own: if their own groups and others' both fit, nothing is sent; only others' fit, exactly one by any of the three sends, with no ranking between owners.
+- Each group tells guests' side its identifier and people when they are saved on the page (SDK 1.47.0). Older lists are not shared until saved again: nothing is published without the owner seeing it.
 
 ## [0.5.1] - 2026-12-04
 

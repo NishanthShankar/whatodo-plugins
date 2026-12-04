@@ -294,20 +294,25 @@ async function guestFits(kit: Kit, to: string): Promise<{ byId: GuestGroup[]; fi
 
 /**
  * Where `to` goes, across the person's own groups and the ones they are a guest in: the one
- * group that fits, never a guess. An identifier means one group anywhere; otherwise a name or a
- * person in exactly one group, counted over both kinds.
+ * group that fits, never a guess. What someone else typed (another owner's identifier, name or
+ * people) never outranks what is the person's own:
+ * - own and others' groups both fit: nothing is sent;
+ * - only own groups fit: an identifier first, then a name or a person, as always;
+ * - only others' groups fit: exactly one, by any of the three, or nothing (no tiers between owners).
  */
 async function resolve(kit: Kit, to: string): Promise<{ own: Target } | { guest: GuestGroup } | null> {
   const want = plain(to);
   if (!want || copy.OWN_GROUP_WORDS.includes(want)) return { own: { own: true, name: copy.OWN_GROUP } };
   const all = await groups(kit);
   const target = (g: { key: string; data: Group }): Target => ({ own: false, key: g.key, name: g.data.name, group: g.data });
-  const guest = await guestFits(kit, to);
   const ownById = all.filter((g) => g.data.short !== null && plain(g.data.short) === want);
-  if (ownById.length + guest.byId.length) return ownById.length + guest.byId.length !== 1 ? null : ownById.length ? { own: target(ownById[0]) } : { guest: guest.byId[0] };
   const ownFits = all.filter((g) => plain(g.data.name) === want || (g.data.members ?? []).some((m) => answersTo(m, want)));
-  if (ownFits.length + guest.fits.length !== 1) return null;
-  return ownFits.length ? { own: target(ownFits[0]) } : { guest: guest.fits[0] };
+  const guest = await guestFits(kit, to);
+  const guestAny = [...new Map([...guest.byId, ...guest.fits].map((g) => [g.ref, g])).values()];
+  if (ownById.length + ownFits.length && guestAny.length) return null;
+  if (guestAny.length) return guestAny.length === 1 ? { guest: guestAny[0] } : null;
+  if (ownById.length) return ownById.length === 1 ? { own: target(ownById[0]) } : null;
+  return ownFits.length === 1 ? { own: target(ownFits[0]) } : null;
 }
 
 /** Tell guests' side what else finds a group: its identifier and its people, as the person typed them. */
@@ -713,11 +718,6 @@ export default definePlugin({
   /** A message someone deleted for everyone is not handed to any agent afterwards. */
   async onDeleted(event, kit) {
     if (isSaidRef(event.ref)) await kit.store.delete("said", event.ref.said);
-  },
-
-  /** Groups from before 0.6.0 tell guests' side once what else finds them. */
-  async onUpgrade(_from, kit) {
-    for (const g of await groups(kit)) await describe(kit, g.key, g.data);
   },
 
   async onGroup(event, kit) {

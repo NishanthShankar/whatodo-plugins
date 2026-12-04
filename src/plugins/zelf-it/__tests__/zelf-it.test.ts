@@ -1464,6 +1464,26 @@ describe("zelf-it: as a guest", () => {
     expect(t.guestSent.at(-1)).toMatchObject({ ref: "g1" });
   });
 
+  it("another owner's identifier never takes a send meant for the person's own group", async () => {
+    const t = T();
+    const m = await machine(t);
+    await t.act(zelfIt, "createGroup", { name: "Home", identifier: "home", members: "Gayathri" });
+    t.guestGroups.push({ ref: "g1", name: "Ops", owner: "Meera", state: "allowed", short: "gayathri" });
+    await cleared(t, "g1", m.id);
+    expect((await send(t, m.hookKey, { to: "gayathri" })).state).toBe("nogroup");
+    expect(t.guestSent).toEqual([]);
+  });
+
+  it("between two owners' groups there is no ranking: an identifier against a name sends nothing", async () => {
+    const t = T();
+    const m = await machine(t);
+    t.guestGroups.push({ ref: "g1", name: "Ops", owner: "Meera", state: "allowed", short: "support" }, { ref: "g2", name: "Support", owner: "Ravi", state: "allowed" });
+    await cleared(t, "g1", m.id);
+    await cleared(t, "g2", m.id);
+    expect((await send(t, m.hookKey, { to: "support" })).state).toBe("nogroup");
+    expect(t.guestSent).toEqual([]);
+  });
+
   it("as an owner, tells guests' side what finds each group whenever its identifier or people change", async () => {
     const t = T();
     const { key } = (await t.act(zelfIt, "createGroup", { name: "Thrinish", identifier: "thrinish", members: "Gayathri" })) as { key: string };
