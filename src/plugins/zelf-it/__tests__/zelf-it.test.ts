@@ -1205,3 +1205,82 @@ describe("zelf-it: a question in a group with members", () => {
     expect(JSON.stringify(page.asking)).not.toContain("Ship it");
   });
 });
+
+// ── Groups made from the page, identifiers and members ──
+
+describe("zelf-it: a group made from the page", () => {
+  it("is made by Zelfred with the person in it, says that I add nobody, and starts not told", async () => {
+    const t = T();
+    const out = (await t.act(zelfIt, "createGroup", { name: "Project", identifier: "Design Review", members: "Asha, Ravi Kumar, asha" })) as { key: string };
+    expect(out.key).toBe("z-design-review");
+    const made = t.groups.get("z-design-review")!;
+    expect(made.name).toBe("Project");
+    expect(made.hello).toContain("Add Asha and Ravi Kumar here yourself");
+    expect(made.hello).toContain("I never add anyone");
+    const page = (await t.load(zelfIt)) as { groups: { key: string; short: string; members: string[]; made: boolean; told: boolean }[] };
+    expect(page.groups[0]).toMatchObject({ key: "z-design-review", short: "Design Review", members: ["Asha", "Ravi Kumar"], made: true, told: false });
+  });
+
+  it("is found by its identifier, its name, or a person in it; never by a guess", async () => {
+    const t = T();
+    const m = await machine(t);
+    await t.act(zelfIt, "createGroup", { name: "Project", identifier: "design-review", members: ["Asha", "Ravi Kumar"] });
+    await t.group(zelfIt, "joined", "x-team", "Harbor Support");
+    await t.act(zelfIt, "setMembers", { key: "x-team", members: "Ravi Kumar, Lakshmi" });
+    // Each finds the same one group: the first line waits for the tap, the others are told it is waiting.
+    const states = [];
+    for (const to of ["design-review", "Project", "asha", "Asha"]) states.push((await send(t, m.hookKey, { to })).state);
+    expect(states).toEqual(["tap", "tapwaiting", "tapwaiting", "tapwaiting"]);
+    expect(t.asked).toHaveLength(1);
+    // Lakshmi is only in Harbor Support.
+    expect((await send(t, m.hookKey, { to: "lakshmi" })).state).toBe("tap");
+    // Ravi is in both: refused, with every group named with its people.
+    const ravi = await send(t, m.hookKey, { to: "ravi" });
+    expect(ravi.state).toBe("nogroup");
+    expect(ravi.say).toContain("design-review (Project), with Asha, Ravi Kumar");
+    expect(ravi.say).toContain("Harbor Support, with Ravi Kumar, Lakshmi");
+  });
+
+  it("an identifier means one group: taken by another's name, identifier or the own group's words, it is refused", async () => {
+    const t = T();
+    await t.group(zelfIt, "joined", "x-team", "Harbor Support");
+    await t.act(zelfIt, "createGroup", { name: "Project", identifier: "design" });
+    await expect(t.act(zelfIt, "createGroup", { name: "Other", identifier: "harbor support" })).rejects.toThrow("already means");
+    await expect(t.act(zelfIt, "createGroup", { name: "Other", identifier: "DESIGN" })).rejects.toThrow("already means");
+    await expect(t.act(zelfIt, "createGroup", { name: "Other", identifier: "me" })).rejects.toThrow("already means");
+    await expect(t.act(zelfIt, "createGroup", { name: "Other", identifier: " " })).rejects.toThrow("identifier");
+    await expect(t.act(zelfIt, "createGroup", { name: "", identifier: "x" })).rejects.toThrow("name");
+    // A generic name may be shared; the identifier tells them apart.
+    await t.act(zelfIt, "createGroup", { name: "Project", identifier: "second" });
+    expect([...t.groups.keys()].filter((k) => k.startsWith("z-"))).toHaveLength(2);
+  });
+
+  it("caps the groups made and the names kept", async () => {
+    const t = T();
+    await expect(t.act(zelfIt, "createGroup", { name: "P", identifier: "p", members: Array.from({ length: 21 }, (_, i) => `Person ${i}`) })).rejects.toThrow("more than 20 names");
+    for (let i = 0; i < LIMITS.madeGroups; i++) await t.act(zelfIt, "createGroup", { name: "P", identifier: `p${i}` });
+    await expect(t.act(zelfIt, "createGroup", { name: "P", identifier: "one-more" })).rejects.toThrow("20 groups");
+  });
+
+  it("a line to a made group goes through the tap and the notice like any other", async () => {
+    const t = T();
+    const m = await machine(t);
+    await t.act(zelfIt, "createGroup", { name: "Project", identifier: "design" });
+    const id = callId();
+    await send(t, m.hookKey, { id, to: "design", text1: "Ready for review." });
+    await t.answer(zelfIt, tapRef(id), 0);
+    const there = said(t).filter((s) => s.group === "z-design");
+    expect(there[0].text).toContain("has an AI agent");
+    expect(there[1].text).toContain("Ready for review.");
+  });
+
+  it("stopping a made group closes it and forgets it; a handed-over group can't be stopped this way", async () => {
+    const t = T();
+    await t.act(zelfIt, "createGroup", { name: "Project", identifier: "design" });
+    await t.act(zelfIt, "closeGroup", { key: "z-design" });
+    expect([...t.groups.keys()].filter((k) => k.startsWith("z-"))).toEqual([]);
+    expect((await t.load(zelfIt)) as { groups: unknown[] }).toMatchObject({ groups: [] });
+    await t.group(zelfIt, "joined", "x-team", "Harbor Support");
+    await expect(t.act(zelfIt, "closeGroup", { key: "x-team" })).rejects.toThrow("no longer here");
+  });
+});

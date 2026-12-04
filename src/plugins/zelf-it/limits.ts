@@ -18,6 +18,10 @@ export const LIMITS = {
   askMs: 24 * 3600_000,
   /** The most answers a group question can be told to wait for. */
   askVotes: 50,
+  /** Groups made from the page. Zelfred makes only a few new groups a day, for everyone. */
+  madeGroups: 20,
+  /** Names kept as a group's members. */
+  membersPerGroup: 20,
   /** Characters of a question shown in the line that says it ended. */
   askEndedChars: 60,
   /** Choices in a poll. */
@@ -105,4 +109,6 @@ export const LIMIT_LIST: { what: string; limit: string }[] = [
   { what: "In metrics", limit: "Counts only. Never text, a label or a group's name" },
   { what: "Over a limit", limit: "The command is refused with words, and you get one line that day in your own group" },
   { what: "Machines", limit: "5" },
+  { what: "Groups made from the page", limit: "20. A new group can take until the next day: Zelfred makes only a few a day" },
+  { what: "Members named for a group", limit: "20" },
 ];

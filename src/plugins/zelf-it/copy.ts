@@ -79,6 +79,12 @@ export const tapTooLate = msg<{ why: string }>([({ why }) => `Allowed. The line 
 
 // ── A group with other people in it ──
 
+/** Posted once in a group made from the page, when only the person and I are in it. I add nobody: they do. */
+export const madeHello = msg<{ members: string[] }>([
+  ({ members }) =>
+    `📟 This group is for what your coding agent sends. ${members.length ? `Add ${members.length === 1 ? members[0] : `${members.slice(0, -1).join(", ")} and ${members.at(-1)}`} here yourself` : "Add the people it is for here yourself"}, from the group's info: I never add anyone. They are told what this is before the first line arrives.`,
+]);
+
 /** Said once in a group, before the first line there. */
 export const groupTold = msg<{ person: string | null }>([
   ({ person }) =>
@@ -206,4 +212,8 @@ export const errors = {
   noSuchGroup: msg(["That group is no longer here."]),
   shortTaken: msg<{ short: string }>([({ short }) => `"${short}" already means another group. Pick a name that means one group only.`]),
   keyNeeded: msg(["The machine's read key was not made. Remove the machine and add it again."]),
+  groupNameNeeded: msg(["Give the group a name."]),
+  identifierNeeded: msg(["Give the group an identifier: a word that means this group and no other."]),
+  tooManyGroups: msg<{ max: number }>([({ max }) => `That is ${max} groups made here, the most I keep. Stop using one first.`]),
+  tooManyMembers: msg<{ max: number }>([({ max }) => `That is more than ${max} names. Keep the ones your agent will be told about.`]),
 };

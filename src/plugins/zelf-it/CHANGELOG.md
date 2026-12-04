@@ -2,6 +2,13 @@
 
 All notable changes to this plugin. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow the rules in `docs/releasing.md`.
 
+## [0.2.0] - 2026-12-04
+
+### Added
+- A group can be made from the page: a name, an identifier that means this group and no other, and who it is for. Zelfred makes the group with the person in it; the person adds the others in WhatsApp.
+- A group answers to its identifier, its name, and the people in it ("tell asha"), when exactly one group fits. The people can be named for any group on the page.
+- A group made from the page can be stopped there.
+
 ## [0.1.0] - 2026-12-03
 
 A preview: it can change between minors.
