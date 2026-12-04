@@ -104,6 +104,14 @@ exports[`zelf-it copy > errors on the page, and the limits under Info 1`] = `
       "limit": "5",
       "what": "Machines",
     },
+    {
+      "limit": "20. A new group can take until the next day: Zelfred makes only a few a day",
+      "what": "Groups made from the page",
+    },
+    {
+      "limit": "20",
+      "what": "Members named for a group",
+    },
   ],
   "nameNeeded": "Give the machine a name.",
   "nameTaken": "There is already a machine called laptop.",
