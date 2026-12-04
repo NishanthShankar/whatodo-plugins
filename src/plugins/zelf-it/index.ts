@@ -475,7 +475,7 @@ async function closeAsksIn(kit: Kit, key: string, why: "paused" | "gone"): Promi
 
 export default definePlugin({
   id: "zelf-it",
-  version: "0.2.5",
+  version: "0.3.0",
   sdk: "1",
   name: "zelf-it",
   icon: "📟",
@@ -904,9 +904,23 @@ export default definePlugin({
         if (all.filter((g) => g.data.made === 1).length >= LIMITS.madeGroups) throw new Error(copy.errors.tooManyGroups({ max: LIMITS.madeGroups }));
         const base = `z-${plain(id).replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 28) || "group"}`;
         const key = all.some((g) => g.key === base) ? `${base}-${kit.id().toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 6)}` : base;
-        await kit.groups.open(key, { name: clean, hello: copy.madeHello({ members: people }) });
+        // Locked: its description carries a line people paste into their agents, so only the person and I may change it (the Maker, 2026-12-04).
+        await kit.groups.open(key, { name: clean, hello: copy.madeHello({ members: people }), lockInfo: true });
         await saveGroup(kit, key, { name: clean, short: id, members: people, paused: false, pausedBy: null, told: 0, allowed: [], made: 1 });
         return { key };
+      },
+      /**
+       * A new name for a group zelf-it made, as WhatsApp shows it. Members can't rename it there
+       * (its info is locked), so this is where it is done. A group the person handed over is
+       * theirs to name in WhatsApp.
+       */
+      async renameGroup(kit, { key, name }) {
+        const g = await kit.store.get<Group>("groups", String(key));
+        if (!g || g.made !== 1) throw new Error(copy.errors.noSuchGroup());
+        const clean = cleanName(name, 25);
+        if (!clean) throw new Error(copy.errors.groupNameNeeded());
+        await kit.groups.rename(String(key), clean);
+        await saveGroup(kit, String(key), { ...g, name: clean });
       },
       /** Stop using a group zelf-it made. The chat stays on the person's phone; nothing more goes there. */
       async closeGroup(kit, { key }) {

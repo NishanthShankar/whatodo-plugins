@@ -16,7 +16,7 @@
  * The SDK's own version. Plugins are written against a major version; Zelfred refuses a
  * plugin whose `sdk` major differs from the one it runs.
  */
-export const SDK_VERSION = "1.43.0";
+export const SDK_VERSION = "1.44.0";
 
 /**
  * How much a plugin costs the platform to run (not its price): 1 = no or low cost,
@@ -294,8 +294,13 @@ export interface Kit {
    * (a form, a project). Making a group takes a little while. Since SDK 1.6.0.
    */
   groups: {
-    /** Ask for a group for `key` (lowercase letters, digits and dashes). Does nothing if it exists. `hello` is posted in it once it's made. */
-    open(key: string, opts: { name: string; hello?: string }): Promise<void>;
+    /**
+     * Ask for a group for `key` (lowercase letters, digits and dashes). Does nothing if it exists.
+     * `hello` is posted in it once it's made. `lockInfo`: only the group's admins (the person and
+     * Zelfred) may change its name and description, for a group whose description people may act
+     * on; members can then not rename it. Set when the group is made. Since SDK 1.44.0.
+     */
+    open(key: string, opts: { name: string; hello?: string; lockInfo?: boolean }): Promise<void>;
     /** Stop using the group for `key`. Zelfred stops listening and posting there; the chat itself stays on the person's phone. */
     close(key: string): Promise<void>;
     /**

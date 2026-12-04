@@ -132,7 +132,7 @@ export function createTestKit(opts: TestKitOptions = {}) {
   /** What the plugin told the person's other systems with kit.emit(), in order. */
   const emitted: { event: string; data: Json; group?: string | null | (string | null)[] }[] = [];
   /** Extra groups that are open, by key. */
-  const groups = new Map<string, { name: string; hello: string | null }>();
+  const groups = new Map<string, { name: string; hello: string | null; lockInfo?: boolean }>();
   /** Keys of open groups Zelfred has not made yet (the day's new groups are used up). Add a key to hold one back. */
   const groupsWaiting = new Set<string>();
   /** The extra group the event being handled came from: kit.send defaults to it. */
@@ -333,7 +333,7 @@ export function createTestKit(opts: TestKitOptions = {}) {
         need("groups", "kit.groups.open");
         if (!/^[a-z0-9][a-z0-9-]{0,39}$/.test(key)) throw new Error(`kit.groups.open: "${key}" must be lowercase letters, digits and dashes`);
         if (!o?.name?.trim() || o.name.length > 25) throw new Error("kit.groups.open: give the group a name of 1-25 characters");
-        if (!groups.has(key)) groups.set(key, { name: o.name, hello: o.hello ?? null });
+        if (!groups.has(key)) groups.set(key, { name: o.name, hello: o.hello ?? null, ...(o.lockInfo ? { lockInfo: true } : {}) });
       },
       async close(key) {
         groups.delete(key);
