@@ -1284,6 +1284,20 @@ describe("zelf-it: a group made from the page", () => {
     expect([...t.groups.keys()].filter((k) => k.startsWith("z-"))).toHaveLength(2);
   });
 
+  it("an identifier's whole words make an identifier match, which wins over names and notes when it is the only one", async () => {
+    const t = T();
+    const m = await machine(t);
+    await t.act(zelfIt, "createGroup", { name: "Thrinish", identifier: "nishanth-gayathri" });
+    await t.group(zelfIt, "joined", "x-team", "Harbor Support");
+    await t.act(zelfIt, "setAbout", { key: "x-team", about: "Nishanth, Ravi" });
+    // "nishanth" is in Thrinish's identifier and in Harbor Support's note: the identifier decides.
+    expect((await send(t, m.hookKey, { to: "nishanth", text1: "To Thrinish." })).state).toBe("tap");
+    expect(t.asked.at(-1)!.question).toContain("Thrinish");
+    // Two identifiers with the word: nothing.
+    await t.act(zelfIt, "createGroup", { name: "Ops", identifier: "nishanth-ops" });
+    expect((await send(t, m.hookKey, { to: "nishanth" })).state).toBe("nogroup");
+  });
+
   it("keeps a note to one line of 200 characters", async () => {
     const t = T();
     await t.act(zelfIt, "createGroup", { name: "Long", identifier: "long", about: "word ".repeat(80) });

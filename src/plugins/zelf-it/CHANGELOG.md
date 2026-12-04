@@ -6,6 +6,7 @@ All notable changes to this plugin. Format: [Keep a Changelog](https://keepachan
 
 ### Changed
 - A group's people list is now a short note, in the person's own words: often who is in it, often what it is for (the Maker: "it will be a description more than who is in... a mini internal description most of the time"). One line, 200 characters at most, WhatsApp's marks taken out. Any whole word of it, or whole words in a row, finds the group; part of a word never does. Exactly one group across one's own and others' groups still decides, as in 0.6.0. A list saved before is read as the note, word for word (the Maker). It is zelf-it's own note, not the WhatsApp group's description.
+- An identifier fits by its whole words too: "nishanth-gayathri" answers to "nishanth" (the Maker). Among the person's own groups, exactly one identifier match wins before names and notes; two send nothing. Between one's own and others' groups nothing changes: both fitting send nothing.
 - Page action `setAbout` replaces `setMembers`; `createGroup` takes `about`.
 
 ## [0.6.0] - 2026-12-04

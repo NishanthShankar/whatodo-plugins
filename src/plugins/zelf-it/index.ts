@@ -308,7 +308,7 @@ async function guestFits(kit: Kit, to: string): Promise<{ byId: GuestGroup[]; fi
   if (!want) return { byId: [], fits: [] };
   const all = await kit.guests.list();
   return {
-    byId: all.filter((g) => !!g.short && plain(g.short) === want),
+    byId: all.filter((g) => !!g.short && inNote(g.short, want)),
     fits: all.filter((g) => plain(g.name) === want || (g.members ?? []).some((m) => inNote(m, want))),
   };
 }
@@ -318,7 +318,8 @@ async function guestFits(kit: Kit, to: string): Promise<{ byId: GuestGroup[]; fi
  * group that fits, never a guess. What someone else typed (another owner's identifier, name or
  * people) never outranks what is the person's own:
  * - own and others' groups both fit: nothing is sent;
- * - only own groups fit: an identifier first, then a name or a person, as always;
+ * - only own groups fit: an identifier first (whole or by its whole words, "nishanth-gayathri"
+ *   answers to "nishanth"), and exactly one there wins; then a name or a word of the note;
  * - only others' groups fit: exactly one, by any of the three, or nothing (no tiers between owners).
  */
 async function resolve(kit: Kit, to: string): Promise<{ own: Target } | { guest: GuestGroup } | null> {
@@ -326,7 +327,8 @@ async function resolve(kit: Kit, to: string): Promise<{ own: Target } | { guest:
   if (!want || copy.OWN_GROUP_WORDS.includes(want)) return { own: { own: true, name: copy.OWN_GROUP } };
   const all = await groups(kit);
   const target = (g: { key: string; data: Group }): Target => ({ own: false, key: g.key, name: g.data.name, group: g.data });
-  const ownById = all.filter((g) => g.data.short !== null && plain(g.data.short) === want);
+  // An identifier fits by its whole words too: "nishanth-gayathri" answers to "nishanth" (the Maker).
+  const ownById = all.filter((g) => g.data.short !== null && inNote(g.data.short, want));
   const ownFits = all.filter((g) => plain(g.data.name) === want || inNote(aboutOf(g.data), want));
   const guest = await guestFits(kit, to);
   const guestAny = [...new Map([...guest.byId, ...guest.fits].map((g) => [g.ref, g])).values()];
