@@ -475,7 +475,7 @@ async function closeAsksIn(kit: Kit, key: string, why: "paused" | "gone"): Promi
 
 export default definePlugin({
   id: "zelf-it",
-  version: "0.2.1",
+  version: "0.2.2",
   sdk: "1",
   name: "zelf-it",
   icon: "📟",
