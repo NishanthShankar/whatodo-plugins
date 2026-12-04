@@ -446,6 +446,10 @@ async function closeAsk(kit: Kit, id: string, ask: Ask, why: "answered" | "time"
   await kit.store.delete("asks", id);
   // A group sees that it ended. In the person's own group their answer on the poll shows it, so only a question nobody answered is said.
   if (why !== "paused" && why !== "gone" && (ask.group !== null || !ask.answers.length)) kit.send(copy.askEnded({ poll: ask.options !== null, answered: ask.answers.length > 0, start: ask.question.length > LIMITS.askEndedChars ? `${ask.question.slice(0, LIMITS.askEndedChars).trimEnd()}...` : ask.question }), ask.group === null ? {} : { group: ask.group });
+  // The owner hears of it in their own group, where they are (SDK 1.45.0: `group: null` is the main group).
+  // Not when their own answer ended it: they were there.
+  const byOwner = why === "answered" && ask.answers.at(-1)?.owner === true;
+  if ((why === "answered" || why === "time") && ask.group !== null && !byOwner) kit.send(copy.voteIn({ group: ask.groupName, answered: ask.answers.length > 0, start: ask.question.length > LIMITS.askEndedChars ? `${ask.question.slice(0, LIMITS.askEndedChars).trimEnd()}...` : ask.question }), { group: null });
   const start = ask.question.slice(0, LIMITS.tapPreview);
   const say = ask.answers.length
     ? copy.say.answers({ group: ask.groupName, start, whose: ask.whose, answers: ask.answers.map((a) => ({ name: a.name ?? "Someone", owner: a.owner, text: a.text })) })
@@ -483,7 +487,7 @@ async function closeAsksIn(kit: Kit, key: string, why: "paused" | "gone"): Promi
 
 export default definePlugin({
   id: "zelf-it",
-  version: "0.3.1",
+  version: "0.4.0",
   sdk: "1",
   name: "zelf-it",
   icon: "📟",

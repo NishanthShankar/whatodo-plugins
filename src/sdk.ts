@@ -16,7 +16,7 @@
  * The SDK's own version. Plugins are written against a major version; Zelfred refuses a
  * plugin whose `sdk` major differs from the one it runs.
  */
-export const SDK_VERSION = "1.44.0";
+export const SDK_VERSION = "1.45.0";
 
 /**
  * How much a plugin costs the platform to run (not its price): 1 = no or low cost,
@@ -164,11 +164,11 @@ export interface Kit {
    * message later (they come back with the same ref). With `group`, post in one of the
    * install's extra groups (`kit.groups.open`); until that group exists the message goes to
    * the main group. While handling a message or reaction from an extra group, the default is
-   * that group. With `photo` (the id of one of this install's photos; needs the "photos"
+   * that group; `group: null` names the main group from anywhere (since SDK 1.45.0). With `photo` (the id of one of this install's photos; needs the "photos"
    * permission), the picture is sent and `text` is its caption, up to 1000 characters; an
    * empty text sends the picture alone. Since SDK 1.25.0.
    */
-  send(text: string, opts?: { ref?: Json; group?: string; photo?: string }): void;
+  send(text: string, opts?: { ref?: Json; group?: string | null; photo?: string }): void;
   /**
    * Ask for a choice between options. Use it whenever the plugin needs a structured answer,
    * a plain yes or no included. Zelfred sends a WhatsApp poll (the question with a numbered
@@ -208,7 +208,7 @@ export interface Kit {
    * and `removed`. Taking every tick away arrives too, with `choices` empty. Since SDK 1.23.0.
    * Since SDK 1.9.0.
    */
-  ask(question: string, options: string[], opts?: { ref?: Json; group?: string; confirm?: string | false; keep?: boolean; multiple?: boolean; intro?: string; mention?: string }): void;
+  ask(question: string, options: string[], opts?: { ref?: Json; group?: string | null; confirm?: string | false; keep?: boolean; multiple?: boolean; intro?: string; mention?: string }): void;
   /**
    * The question asked with `ref` is settled: its polls are deleted (left in place for a
    * question asked with `keep`) and no more answers are taken. Call it when a message that wasn't one of the options answered the question ("3

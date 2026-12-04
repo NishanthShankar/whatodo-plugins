@@ -40,6 +40,8 @@ describe("zelf-it copy", () => {
       askEndedPoll: copy.askEnded({ poll: true, answered: true, start: "Ship it today or Monday?" }),
       askEndedPlain: copy.askEnded({ poll: false, answered: true, start: "Which branch?" }),
       askEndedNoAnswer: copy.askEnded({ poll: true, answered: false, start: "Ship it today or Monday?" }),
+      voteIn: copy.voteIn({ group: "Harbor Support", answered: true, start: "Ship it today or Monday?" }),
+      voteInNoAnswer: copy.voteIn({ group: "Harbor Support", answered: false, start: "Ship it today or Monday?" }),
       askLate: copy.askLate(),
       askWhich: copy.askWhich({ n: 2 }),
       asksOverToday: copy.asksOverToday({ limit: 20 }),

@@ -2,6 +2,11 @@
 
 Changes to the plugin SDK (`src/sdk.ts`) and the test kit (`src/testing.ts`). Each plugin has its own CHANGELOG in its folder. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions: [Semantic Versioning](https://semver.org/). The package version and `SDK_VERSION` are the same number.
 
+## [1.45.0] - 2026-12-04
+
+### Added
+- `kit.send(text, { group: null })` and `kit.ask(..., { group: null })` post in the main group, also while handling something from an extra group. Leaving `group` out still means the group being handled.
+
 ## [1.44.0] - 2026-12-04
 
 ### Added

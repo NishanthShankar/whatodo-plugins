@@ -1192,7 +1192,18 @@ describe("zelf-it: a question in a group with members", () => {
     const m = await allowedIn(t);
     const q = await ask(t, m.hookKey, { question: `Which of these do we ship first, ${"and why ".repeat(12)}?`, to: "Harbor Support", for: "group" });
     await t.message(zelfIt, "the first", askRef(q.id), "x-team", "Asha");
-    expect(t.sent.at(-1)!.text).toBe('The question "Which of these do we ship first, and why and why and why and..." is closed. Answers from now on are not passed on.');
+    expect(t.sent.at(-2)).toMatchObject({ text: 'The question "Which of these do we ship first, and why and why and why and..." is closed. Answers from now on are not passed on.', group: "x-team" });
+    // The owner hears it in their own group, where they are.
+    expect(t.sent.at(-1)).toMatchObject({ text: 'The vote is in on "Which of these do we ship first, and why and why and why and..." in Harbor Support. Your agent gets the answers when it next checks.', group: null });
+  });
+
+  it("a question in another group that ends with no answer is said in the owner's own group too", async () => {
+    const t = T();
+    const m = await allowedIn(t);
+    await ask(t, m.hookKey, { question: "Which day suits?", to: "Harbor Support", for: "group" });
+    later(t, 25 * 60);
+    await t.schedule(zelfIt, "tidy");
+    expect(t.sent.filter((x) => x.group === null).map((x) => x.text)).toContain('"Which day suits?" in Harbor Support ended with no answer. Your agent hears so when it next checks.');
   });
 
   it("the page sees open questions without their words", async () => {

@@ -2,6 +2,11 @@
 
 All notable changes to this plugin. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow the rules in `docs/releasing.md`.
 
+## [0.4.0] - 2026-12-04
+
+### Added
+- When a question in another group ends, the owner is told in their own group ("The vote is in"), unless their own answer ended it. Their agent may have stopped waiting long ago. Needs SDK 1.45.0.
+
 ## [0.3.1] - 2026-12-04
 
 ### Changed

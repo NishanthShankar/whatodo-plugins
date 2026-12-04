@@ -211,7 +211,7 @@ export function createTestKit(opts: TestKitOptions = {}) {
         if (typeof text !== "string" || text.length > 1000) throw new Error("kit.send: a photo's caption is up to 1000 characters");
       } else if (typeof text !== "string" || !text.trim()) throw new Error("kit.send: empty message");
       if (text.length > MAX_TEXT) throw new Error(`kit.send: message longer than ${MAX_TEXT} characters`);
-      sent.push({ text, ref: o?.ref === undefined ? null : clone(o.ref), group: o?.group ?? here, ...(o?.photo !== undefined ? { photo: o.photo } : {}) });
+      sent.push({ text, ref: o?.ref === undefined ? null : clone(o.ref), group: o?.group === null ? null : (o?.group ?? here), ...(o?.photo !== undefined ? { photo: o.photo } : {}) });
     },
     ask(question, options, o) {
       checkAsk(question, options, o);
@@ -219,7 +219,7 @@ export function createTestKit(opts: TestKitOptions = {}) {
       const ref = o?.ref === undefined ? null : clone(o.ref);
       // Asking again with the same ref replaces the earlier question.
       if (ref !== null) for (const a of asked) if (a.open && JSON.stringify(a.ref) === JSON.stringify(ref)) a.open = false;
-      asked.push({ question, options: [...options], ref, group: o?.group ?? here, confirm: o?.confirm ?? "{{question}}: {{option}}", keep: o?.keep === true || o?.multiple === true, multiple: o?.multiple === true, intro: o?.intro ?? null, mention: o?.mention ?? null, open: true });
+      asked.push({ question, options: [...options], ref, group: o?.group === null ? null : (o?.group ?? here), confirm: o?.confirm ?? "{{question}}: {{option}}", keep: o?.keep === true || o?.multiple === true, multiple: o?.multiple === true, intro: o?.intro ?? null, mention: o?.mention ?? null, open: true });
     },
     close(ref) {
       for (const a of asked) if (a.open && JSON.stringify(a.ref) === JSON.stringify(ref)) a.open = false;

@@ -115,6 +115,13 @@ export const askEnded = msg<{ poll: boolean; answered: boolean; start: string }>
   ({ poll, answered, start }) =>
     `The ${poll ? "poll" : "question"} "${start}" ${poll ? "has ended" : "is closed"}${answered ? "" : " with no answer"}. ${answered ? `${poll ? "Votes" : "Answers"} from now on are not passed on.` : `${poll ? "A vote" : "An answer"} now is not passed on.`}`,
 ]);
+/**
+ * In the person's own group, when a question in another group ends: their agent may have
+ * stopped waiting long ago, and this is how they learn to go back to it. The builder's words.
+ */
+export const voteIn = msg<{ group: string; start: string; answered: boolean }>([
+  ({ group, start, answered }) => (answered ? `The vote is in on "${start}" in ${group}. Your agent gets the answers when it next checks.` : `"${start}" in ${group} ended with no answer. Your agent hears so when it next checks.`),
+]);
 /** The person answered a question that had already ended. */
 export const askLate = msg(["That question had already ended. Your answer was not passed on."]);
 /** Several questions in words are open in the person's own group and the message replies to none. */
