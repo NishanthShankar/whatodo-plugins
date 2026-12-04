@@ -1,4 +1,4 @@
-import { definePlugin, type Json, type Kit } from "../../sdk";
+import { definePlugin, type GuestGroup, type Json, type Kit } from "../../sdk";
 import * as copy from "./copy";
 import { LIMITS, LIMIT_LIST, NOTICE, TAP } from "./limits";
 import { masked } from "./mask";
@@ -100,9 +100,24 @@ interface Group {
   refused?: Record<string, number>;
   /** The machines its owner allowed to send here, by one tap each. */
   allowed: string[];
+  /** Guests the group was told of, by their ids: each is said once. */
+  guestsTold?: string[];
 }
 
-type State = "notmade" | "asked" | "answered" | "noanswer" | "askover" | "asktoomany" | "badask" | "readover" | "context" | "got" | "own" | "notallowed" | "none" | "sent" | "folded" | "over" | "paused" | "notready" | "stale" | "empty" | "nogroup" | "unknown" | "tap" | "tapwaiting" | "taprefused" | "tapnone" | "grouppaused" | "groupover" | "groupgone";
+/** A line handed to Zelfred for someone else's group, until its outcome comes back. Key: the call's id. */
+interface GuestCall {
+  at: number;
+  machine: string;
+  group: string;
+}
+
+/** The ref of the tick list that asks which groups of others this person's agents may send to. */
+interface OfferRef {
+  offer: string;
+}
+const isOfferRef = (ref: Json | null): ref is Json & OfferRef => typeof ref === "object" && ref !== null && !Array.isArray(ref) && typeof (ref as { offer?: unknown }).offer === "string";
+
+type State = "guestask" | "guestnoread" | "guestgone" | "guestover" | "guestsover" | "groupfull" | "notmade" | "asked" | "answered" | "noanswer" | "askover" | "asktoomany" | "badask" | "readover" | "context" | "got" | "own" | "notallowed" | "none" | "sent" | "folded" | "over" | "paused" | "notready" | "stale" | "empty" | "nogroup" | "unknown" | "tap" | "tapwaiting" | "taprefused" | "tapnone" | "grouppaused" | "groupover" | "groupgone";
 
 interface Call {
   at: number;
@@ -244,15 +259,17 @@ function partsOf(fields: Record<string, string>): { parts: string[]; hidden: num
 }
 
 /** Every name a line can be sent to, for the list a refusal returns. */
-async function destinations(kit: Kit, scope: (string | null)[] | null = null): Promise<{ name: string; own: boolean; short?: string; members?: string[] }[]> {
-  const out: { name: string; own: boolean; short?: string; members?: string[] }[] = [];
+async function destinations(kit: Kit, scope: (string | null)[] | null = null): Promise<{ name: string; own: boolean; short?: string; members?: string[]; owner?: string }[]> {
+  const out: { name: string; own: boolean; short?: string; members?: string[]; owner?: string }[] = [];
   if (!scope || scope.includes(null)) out.push({ name: copy.OWN_GROUP, own: true });
   for (const g of await groups(kit)) if (!scope || scope.includes(g.key)) out.push({ name: g.data.name, own: false, ...(g.data.short ? { short: g.data.short } : {}), ...(g.data.members?.length ? { members: g.data.members } : {}) });
+  // Groups of others this person sends to as a guest. A key scoped to some groups sees none of them.
+  if (!scope) for (const g of await kit.guests.list()) out.push({ name: g.name, own: false, owner: g.owner ?? "someone else" });
   return out;
 }
 /** How a group is named in a refusal's list: its identifier first, then its name and who is in it. */
-const listed = (d: { name: string; short?: string; members?: string[] }) =>
-  `${d.short ? (plain(d.short) === plain(d.name) ? d.short : `${d.short} (${d.name})`) : d.name}${d.members?.length ? `, with ${d.members.join(", ")}` : ""}`;
+const listed = (d: { name: string; short?: string; members?: string[]; owner?: string }) =>
+  `${d.short ? (plain(d.short) === plain(d.name) ? d.short : `${d.short} (${d.name})`) : d.name}${d.members?.length ? `, with ${d.members.join(", ")}` : ""}${d.owner ? `, ${d.owner}'s group` : ""}`;
 /** A member answers to their whole name and to their first name. */
 const answersTo = (member: string, want: string) => plain(member) === want || plain(member).split(" ")[0] === want;
 
@@ -270,6 +287,14 @@ async function find(kit: Kit, to: string): Promise<Target | null> {
   if (byId.length) return byId.length === 1 ? target(byId[0]) : null;
   const fits = all.filter((g) => plain(g.data.name) === want || (g.data.members ?? []).some((m) => answersTo(m, want)));
   return fits.length === 1 ? target(fits[0]) : null;
+}
+
+/** The one group of someone else's that `to` names, among those this person may send to as a guest. Never a guess. */
+async function findGuest(kit: Kit, to: string): Promise<GuestGroup | null> {
+  const want = plain(to);
+  if (!want) return null;
+  const fits = (await kit.guests.list()).filter((g) => plain(g.name) === want);
+  return fits.length === 1 ? fits[0] : null;
 }
 
 /** Whether a line can reach `target` now. The own group and a handed-over group are there; one made from the page may still be waiting. */
@@ -318,11 +343,16 @@ async function deliver(kit: Kit, machineId: string, machine: Machine, target: Ta
   if (target.own && !(await kit.store.get("state", "taught"))) {
     await kit.store.put("state", "taught", 1);
     kit.send(copy.firstLine());
+    // Straight after their first line: the groups of others they are in, once.
+    await offerGuests(kit);
   }
   await kit.store.put("machines", machineId, { ...machine, used: kit.now, recent: [...lastMinute(kit, machine), kit.now].slice(-LIMITS.linesPerMinute) } as unknown as Json, machine.made);
   await bump(kit, "lines");
   await bump(kit, `m:${machineId}`);
-  if (!target.own) await bump(kit, `g:${target.key}`);
+  if (!target.own) {
+    await bump(kit, `g:${target.key}`);
+    await bump(kit, `ga:${target.key}`);
+  }
   let say = copy.say.sent({ to: target.name, parts: line.parts.length, leftOut: line.leftOut });
   if (line.hidden) say += copy.say.hidden({ n: line.hidden });
   if (line.urgent) {
@@ -363,7 +393,59 @@ async function overLimit(kit: Kit, target: Target, kind: "line" | "ask" = "line"
     }
     return { state: "groupover", say: copy.say.groupOver({ group: target.name, limit: LIMITS.groupLinesPerDay }) };
   }
+  if (!target.own && (await count(kit, `ga:${target.key}`)) >= LIMITS.groupLinesPerDayAll) return { state: "groupfull", say: copy.say.groupFull({ group: target.name, limit: LIMITS.groupLinesPerDayAll }) };
   return null;
+}
+
+// ── Guests: sending into someone else's group, and taking others' lines into one's own ──
+
+/**
+ * A line from this person's machine for a group of someone else's. Their own limits come first
+ * (a few a minute, the day's lines); then Zelfred checks the group, the yes and that they are
+ * still in it, and the owner's side checks its own. The outcome comes back in `onGuestDone`.
+ * Questions and reading are not open to guests yet.
+ */
+async function sendAsGuest(kit: Kit, id: string, machineId: string, machine: Machine, guest: GuestGroup, f: Record<string, string>, done: (state: State, say: string, wait?: number) => Promise<void>): Promise<void> {
+  if (f.op === "ask") return done("guestask", copy.say.guestNoAsk({ group: guest.name, owner: guest.owner }));
+  const { parts, hidden } = partsOf(f);
+  if (!parts.length) return done("empty", copy.say.empty());
+  const minute = lastMinute(kit, machine);
+  if (minute.length >= LIMITS.linesPerMinute) {
+    const seconds = Math.ceil((LIMITS.minuteMs - (kit.now - minute[minute.length - LIMITS.linesPerMinute])) / 1000);
+    const first = CALL_ID.test(f.was ?? "") ? await kit.store.get<Call>("calls", f.was) : null;
+    const again = first !== null && first.state === "folded" && first.machine === machineId;
+    return saveCall(kit, id, { at: kit.now, machine: machineId, state: "folded", say: copy.say.folded({ seconds, perMinute: LIMITS.linesPerMinute }), wait: seconds, ...(again ? { settled: 1 as const } : {}) });
+  }
+  const over = await overLimit(kit, { own: true, name: copy.OWN_GROUP });
+  if (over) return done(over.state, over.say);
+  const was = CALL_ID.test(f.was ?? "") ? await kit.store.get<Call>("calls", f.was) : null;
+  if (was && was.state === "folded" && was.machine === machineId && !was.settled) await saveCall(kit, f.was, { ...was, settled: 1 });
+  // Its place in the minute is taken now, whatever the outcome, so a looping agent can't flood the door.
+  await kit.store.put("machines", machineId, { ...machine, used: kit.now, recent: [...lastMinute(kit, machine), kit.now].slice(-LIMITS.linesPerMinute) } as unknown as Json, machine.made);
+  await kit.store.put("guestcalls", id, { at: kit.now, machine: machineId, group: guest.name } satisfies GuestCall as unknown as Json, kit.now);
+  await kit.guests.send(guest.ref, { parts, leftOut: f.more === "1", hidden, urgent: f.urgent === "1", machine: machine.name }, id);
+}
+
+/** Offer this person the groups of others they are in, once each, as one tick list in their own group. */
+async function offerGuests(kit: Kit): Promise<number> {
+  const offers = (await kit.guests.offers()).slice(0, LIMITS.askOptions);
+  if (!offers.length) return 0;
+  const id = kit.id();
+  await kit.store.put("offers", id, offers.map((o) => o.ref) as unknown as Json, kit.now);
+  // Asked once: what is not ticked stays off, and is not asked again.
+  for (const o of offers) await kit.guests.answer(o.ref, false);
+  // One group is a yes or no (a poll needs two options); more are one tick list.
+  if (offers.length === 1) kit.ask(copy.guestOfferOne({ group: offers[0].name, owner: offers[0].owner }), [copy.YES, copy.NO], { ref: { offer: id } satisfies OfferRef, keep: true, confirm: false, group: null });
+  else kit.ask(copy.guestOffer(), offers.map((o) => copy.guestOption({ group: o.name, owner: o.owner })), { ref: { offer: id } satisfies OfferRef, multiple: true, keep: true, confirm: false, group: null });
+  return offers.length;
+}
+
+/** How a guest is labelled: their name, and the last digits of their number where their name is already someone's here. */
+async function guestLabel(kit: Kit, key: string, guest: { id: string; name: string | null; tail: string }, machine: string): Promise<string> {
+  const name = guest.name?.trim() || copy.SOMEONE;
+  const others = [kit.person.name ?? "", ...(await kit.guests.of(key)).filter((g) => g.id !== guest.id).map((g) => g.name ?? "")];
+  const clash = others.some((o) => plain(o) === plain(name));
+  return copy.label({ person: clash ? `${name} (…${guest.tail})` : name, machine });
 }
 
 /**
@@ -374,7 +456,11 @@ async function overLimit(kit: Kit, target: Target, kind: "line" | "ask" = "line"
  */
 async function readGroup(kit: Kit, machineId: string, to: string): Promise<{ state: State; say: string; read?: string }> {
   const target = await find(kit, to);
-  if (!target) return { state: "nogroup", say: copy.say.noGroup({ to, groups: (await destinations(kit)).map(listed) }) };
+  if (!target) {
+    const guest = await findGuest(kit, to);
+    if (guest) return { state: "guestnoread", say: copy.say.guestNoRead({ group: guest.name, owner: guest.owner }) };
+    return { state: "nogroup", say: copy.say.noGroup({ to, groups: (await destinations(kit)).map(listed) }) };
+  }
   if (target.own) return { state: "own", say: copy.say.contextOwn() };
   if (!(await isMade(kit, target))) return { state: "notmade", say: copy.say.notMade({ group: target.name }) };
   // Before the group was told nothing is kept, and before the tap this machine has no leave: one answer for both.
@@ -488,7 +574,7 @@ async function closeAsksIn(kit: Kit, key: string, why: "paused" | "gone"): Promi
 
 export default definePlugin({
   id: "zelf-it",
-  version: "0.4.0",
+  version: "0.5.0",
   sdk: "1",
   name: "zelf-it",
   icon: "📟",
@@ -502,7 +588,7 @@ export default definePlugin({
   price: 0,
   tier: 2,
   unlisted: true,
-  permissions: ["hooks", "api", "groups", "members"],
+  permissions: ["hooks", "api", "groups", "members", "guests"],
   listing: {
     title: "zelf-it: Agent Results on WhatsApp | Zelfred",
     description: "Not listed. A private app: a coding agent sends its result to WhatsApp when its owner says so.",
@@ -633,6 +719,9 @@ export default definePlugin({
 
     const to = (f.to ?? "").trim();
     const target = await find(kit, to);
+    const guest = target && !target.own ? null : await findGuest(kit, to);
+    // A group of someone else's this person may send to as a guest.
+    if (!target && guest) return sendAsGuest(kit, id, machineId, machine, guest, f, done);
     if (!target) return done("nogroup", copy.say.noGroup({ to, groups: (await destinations(kit)).map(listed) }));
     // A group made from the page may not be there yet. Until it is, a line for it would land in
     // the person's own group: refused, with nothing held, counted or marked.
@@ -708,7 +797,83 @@ export default definePlugin({
     return done("sent", await deliver(kit, machineId, machine, target, line));
   },
 
+  async onGuestLine(event, kit) {
+    const g = await kit.store.get<Group>("groups", event.key);
+    if (!g) return { state: "guestgone", say: copy.say.guestGone() };
+    if (g.made === 1 && !(await kit.groups.made(event.key))) return { state: "notmade", say: copy.say.notMade({ group: g.name }) };
+    if (g.paused) return { state: "grouppaused", say: copy.say.groupPaused({ group: g.name, by: g.pausedBy }) };
+    const mine = `gg:${event.key}:${event.guest.id}`;
+    if ((await count(kit, mine)) >= LIMITS.groupLinesPerDay) return { state: "guestover", say: copy.say.groupOver({ group: g.name, limit: LIMITS.groupLinesPerDay }) };
+    if ((await count(kit, `ga:${event.key}`)) >= LIMITS.groupLinesPerDayAll) return { state: "groupfull", say: copy.say.groupFull({ group: g.name, limit: LIMITS.groupLinesPerDayAll }) };
+    // The owner's share is kept: guests together take no more than the rest.
+    const guestsMax = LIMITS.groupLinesPerDayAll - LIMITS.ownerReserve;
+    if ((await count(kit, `gq:${event.key}`)) >= guestsMax) return { state: "guestsover", say: copy.say.guestsOver({ group: g.name, limit: guestsMax }) };
+    const where = { group: event.key };
+    // The group is told what this is, and of this guest, before their first line.
+    if (!(g.told >= NOTICE)) kit.send(copy.groupTold({ person: kit.person.name }), where);
+    const told = g.guestsTold ?? [];
+    if (!told.includes(event.guest.id)) kit.send(copy.guestJoined({ guest: event.guest.name?.trim() || copy.SOMEONE }), where);
+    // A guest's line does not move the reading mark: that is the owner's last line.
+    await saveGroup(kit, event.key, { ...g, told: NOTICE, guestsTold: told.includes(event.guest.id) ? told : [...told, event.guest.id] });
+    const label = await guestLabel(kit, event.key, event.guest, event.line.machine);
+    const parts = event.line.parts.slice(0, LIMITS.parts);
+    parts.forEach((text, i) => {
+      const last = i === parts.length - 1;
+      kit.send(copy.line({ label, text: last && event.line.leftOut ? `${text}\n\n${copy.restLeftOut()}` : text, part: i + 1, parts: parts.length }), where);
+    });
+    await bump(kit, mine);
+    await bump(kit, `ga:${event.key}`);
+    await bump(kit, `gq:${event.key}`);
+    let say = copy.say.sent({ to: g.name, parts: parts.length, leftOut: event.line.leftOut });
+    if (event.line.hidden) say += copy.say.hidden({ n: event.line.hidden });
+    return { state: "sent", say };
+  },
+
+  async onGuestDone(event, kit) {
+    const gc = CALL_ID.test(event.callId) ? await kit.store.get<GuestCall>("guestcalls", event.callId) : null;
+    if (!gc) return;
+    await kit.store.delete("guestcalls", event.callId);
+    await saveCall(kit, event.callId, { at: kit.now, machine: gc.machine, state: event.state as State, say: event.say });
+    if (event.state === "sent") {
+      await bump(kit, "lines");
+      await bump(kit, `m:${gc.machine}`);
+    }
+  },
+
+  async onGuest(event, kit) {
+    if (event.side === "owner") {
+      const g = await kit.store.get<Group>("groups", event.key);
+      if (!g) return;
+      const name = event.guest.name?.trim() || copy.SOMEONE;
+      if (event.change === "added") {
+        // The owner is told, not asked; the group hears of them once.
+        kit.send(copy.guestAddedOwner({ guest: name, group: g.name }), { group: null });
+        const where = { group: event.key };
+        if (await isMade(kit, { own: false, key: event.key, name: g.name, group: g })) {
+          if (!(g.told >= NOTICE)) kit.send(copy.groupTold({ person: kit.person.name }), where);
+          const told = g.guestsTold ?? [];
+          if (!told.includes(event.guest.id)) kit.send(copy.guestJoined({ guest: name }), where);
+          await saveGroup(kit, event.key, { ...g, told: NOTICE, guestsTold: told.includes(event.guest.id) ? told : [...told, event.guest.id] });
+        }
+      } else {
+        // Gone: if they come back, the group hears of them again.
+        await saveGroup(kit, event.key, { ...g, guestsTold: (g.guestsTold ?? []).filter((x) => x !== event.guest.id) });
+      }
+      return;
+    }
+    if (event.change === "removed") kit.send(copy.guestRemoved({ group: event.name, owner: event.owner }), { group: null });
+  },
+
   async onAnswer(event, kit) {
+    if (isOfferRef(event.ref)) {
+      if (event.sender && !event.sender.owner) return;
+      const refs = await kit.store.get<string[]>("offers", event.ref.offer);
+      if (!refs) return;
+      // A yes or no for one group: Yes (0) is its tick.
+      const ticked = event.choices ?? [event.choice];
+      for (const [i, ref] of refs.entries()) await kit.guests.answer(ref, ticked.includes(i));
+      return;
+    }
     if (isAskRef(event.ref)) {
       const ask = await kit.store.get<Ask>("asks", event.ref.ask);
       // An answer after the question ended is ignored.
@@ -819,13 +984,33 @@ export default definePlugin({
       const list = [];
       for (const m of await machines(kit)) list.push({ id: m.key, name: m.data.name, made: m.data.made, used: m.data.used, paused: m.data.paused, ready: m.data.ready === true, keyId: m.data.keyId ?? null, linesToday: await count(kit, `m:${m.key}`) });
       const groupList = [];
-      for (const g of await groups(kit)) groupList.push({ key: g.key, name: g.data.name, short: g.data.short, members: g.data.members ?? [], made: g.data.made === 1, paused: g.data.paused, pausedBy: g.data.pausedBy, told: g.data.told >= NOTICE, allowed: g.data.allowed, linesToday: await count(kit, `g:${g.key}`), readsToday: await count(kit, `r:${g.key}`) });
+      for (const g of await groups(kit)) groupList.push({ key: g.key, name: g.data.name, short: g.data.short, members: g.data.members ?? [], made: g.data.made === 1, paused: g.data.paused, pausedBy: g.data.pausedBy, told: g.data.told >= NOTICE, allowed: g.data.allowed, linesToday: await count(kit, `g:${g.key}`), readsToday: await count(kit, `r:${g.key}`), guests: (await kit.guests.of(g.key)).map((x) => ({ id: x.id, name: x.name ?? copy.SOMEONE, at: x.at })), guestLinesToday: await count(kit, `gq:${g.key}`) });
       const waiting = (await kit.store.list<Tap>("taps")).map((t) => ({ id: t.key, machine: t.data.machine, group: t.data.group, at: t.data.at, ask: t.data.ask !== undefined }));
       // Open questions, without their words.
       const asking = (await openAsks(kit)).map((a) => ({ id: a.key, machine: a.data.machine, group: a.data.group, at: a.data.at, endAt: a.data.endAt, answers: a.data.answers.length }));
-      return { machines: list, groups: groupList, waiting, asking, asksToday: await count(kit, "asks"), maxMachines: LIMITS.machines, linesToday: await count(kit, "lines"), limits: LIMIT_LIST };
+      const asGuest = (await kit.guests.list()).map((g) => ({ ref: g.ref, name: g.name, owner: g.owner }));
+      return { asGuest, looksLeft: Math.max(0, LIMITS.guestLooksPerDay - (await count(kit, "looks"))), machines: list, groups: groupList, waiting, asking, asksToday: await count(kit, "asks"), maxMachines: LIMITS.machines, linesToday: await count(kit, "lines"), limits: LIMIT_LIST };
     },
     actions: {
+      /** Takes a guest off one of this person's groups. They are not offered it again. The page asks first. */
+      async removeGuest(kit, { key, guest }) {
+        const g = await kit.store.get<Group>("groups", String(key));
+        if (!g) throw new Error(copy.errors.noSuchGroup());
+        await kit.guests.remove(String(key), String(guest));
+        await saveGroup(kit, String(key), { ...g, guestsTold: (g.guestsTold ?? []).filter((x) => x !== String(guest)) });
+        return { ok: true };
+      },
+      /** Stops this person's agents sending to a group of someone else's. */
+      async stopGuest(kit, { ref }) {
+        await kit.guests.answer(String(ref), false);
+        return { ok: true };
+      },
+      /** Looks again for groups of others this person is in, a few times a day, and asks about any new ones. */
+      async lookAgain(kit) {
+        if ((await count(kit, "looks")) >= LIMITS.guestLooksPerDay) throw new Error(copy.errors.looksUsedUp({ max: LIMITS.guestLooksPerDay }));
+        await bump(kit, "looks");
+        return { offered: await offerGuests(kit) };
+      },
       /**
        * A new machine and its hook, not ready yet. The page then sets the hook's secret, makes
        * the machine's read key, and only then calls `readyMachine`.

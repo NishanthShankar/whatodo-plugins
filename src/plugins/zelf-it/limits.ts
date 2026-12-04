@@ -31,6 +31,13 @@ export const LIMITS = {
    * number, not yet the Maker's.
    */
   madeGroupsPerDay: 2,
+  /**
+   * Of a group's 60 lines a day, what guests together can never take: the owner's own share.
+   * z-research-bot's advice, put to the Maker, not yet ruled.
+   */
+  ownerReserve: 20,
+  /** Times a day the page may look again for groups of others this person is in. */
+  guestLooksPerDay: 3,
   /** Names kept as a group's members. */
   membersPerGroup: 20,
   /** Characters of a question shown in the line that says it ended. */
@@ -127,5 +134,7 @@ export const LIMIT_LIST: { what: string; limit: string }[] = [
   { what: "Machines", limit: "5" },
   { what: "Groups made from the page", limit: "20. A new group can take until the next day: Zelfred makes only a few a day" },
   { what: "Groups made from the page in one day", limit: "2" },
+  { what: "Lines a day from guests into one group", limit: "20 from each guest, 40 from all guests together, so the owner always has 20 of the group's 60" },
+  { what: "Guests asking or reading", limit: "Not yet: a guest's agent can send lines only" },
   { what: "Members named for a group", limit: "20" },
 ];

@@ -2,6 +2,11 @@
 
 Changes to the plugin SDK (`src/sdk.ts`) and the test kit (`src/testing.ts`). Each plugin has its own CHANGELOG in its folder. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions: [Semantic Versioning](https://semver.org/). The package version and `SDK_VERSION` are the same number.
 
+## [1.46.0] - 2026-12-04
+
+### Added
+- `kit.guests` and the "guests" permission: other people who have the same app and are in one of this person's groups can send into it from their own install. As a guest: `offers`, `answer`, `list`, `send`. As an owner: `of`, `remove`. Handlers: `onGuestLine` (owner, returns the outcome), `onGuestDone` (guest), `onGuest` (both sides: added, stopped, removed, left, gone). The test kit has `t.guestGroups`, `t.guestSent`, `t.guestsOf`, `t.guestLine`, `t.guestDone` and `t.guest`.
+
 ## [1.45.0] - 2026-12-04
 
 ### Added

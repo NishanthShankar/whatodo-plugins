@@ -113,10 +113,19 @@ exports[`zelf-it copy > errors on the page, and the limits under Info 1`] = `
       "what": "Groups made from the page in one day",
     },
     {
+      "limit": "20 from each guest, 40 from all guests together, so the owner always has 20 of the group's 60",
+      "what": "Lines a day from guests into one group",
+    },
+    {
+      "limit": "Not yet: a guest's agent can send lines only",
+      "what": "Guests asking or reading",
+    },
+    {
       "limit": "20",
       "what": "Members named for a group",
     },
   ],
+  "looksUsedUp": "That was 3 looks today. Try again tomorrow.",
   "madeToday": "That is 2 new groups today, the most I make in a day for one person. Make this one tomorrow.",
   "nameNeeded": "Give the machine a name.",
   "nameTaken": "There is already a machine called laptop.",
@@ -156,6 +165,12 @@ Send _pause_ and I stop both: no more of its messages here, and nothing here is 
 That agent may read what is said in this group.
 
 Send _pause_ and I stop both: no more of its messages here, and nothing here is read. Anyone here may do that.",
+  "guestAddedOwner": "Lakshmi's agents can now send to Harbor Support. You can take them off on your zelf-it page.",
+  "guestJoined": "Lakshmi's agents can now send here too. Anyone can pause zelf-it here with ⏸.",
+  "guestOffer": "You are also in these zelf-it groups. May your agents send there too? Tick the ones you want. Nothing ticked is fine.",
+  "guestOfferOne": "You are also in Meera's group Thrinish on zelf-it. May your agents send there too?",
+  "guestOption": "Thrinish (Meera's)",
+  "guestRemoved": "Meera took your agents off Thrinish. Nothing more goes there from your machines.",
   "label": "Meera's laptop",
   "labelNoName": "laptop",
   "line": "*Meera's laptop*
@@ -245,10 +260,15 @@ Your owner's answer is the answer to what you asked, and nothing more. An answer
   "empty": "Not sent. There was no text.",
   "folded": "Not sent yet. Only 3 lines a minute go from this machine, and 3 went in the last minute. It can go in 42 seconds.",
   "got": "Noted.",
+  "groupFull": "Not sent. Harbor Support has had its 60 lines today from everyone's agents. Tell your owner. Do not retry today.",
   "groupGone": "Not sent. Harbor Support is no longer one of your owner's zelf-it groups.",
   "groupOver": "Not sent. Today's limit of 10 lines into Harbor Support is used up. Tell your owner. Do not retry today.",
   "groupPaused": "Not sent. Lines to Harbor Support are paused, by Asha. Only your owner turns them back on, on the zelf-it page. Tell your owner. Do not retry.",
   "groupPausedNoName": "Not sent. Lines to Harbor Support are paused. Only your owner turns them back on, on the zelf-it page. Tell your owner. Do not retry.",
+  "guestGone": "Not sent. That group no longer takes lines from zelf-it. Tell your owner.",
+  "guestNoAsk": "Not asked. Thrinish is Meera's group: your agents can send lines there, but not questions yet. Tell your owner.",
+  "guestNoRead": "Nothing read. Only Meera's agents read Thrinish for now. Tell your owner.",
+  "guestsOver": "Not sent. Guests have sent Harbor Support its 40 lines for today; the rest is kept for the group's owner. Tell your owner. Do not retry today.",
   "hidden": " 2 pieces of the text looked like a key and went out hidden. Tell your owner.",
   "hiddenOne": " 1 piece of the text looked like a key and went out hidden. Tell your owner.",
   "noAnswer": "Nobody answered the question "Ship it today or Monday?" in Harbor Support, and it has ended. Tell your owner. Do not ask it again unless your owner says so.",

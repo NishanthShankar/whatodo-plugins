@@ -122,6 +122,25 @@ export const askEnded = msg<{ poll: boolean; answered: boolean; start: string }>
 export const voteIn = msg<{ group: string; start: string; answered: boolean }>([
   ({ group, start, answered }) => (answered ? `The vote is in on "${start}" in ${group}. Your agent gets the answers when it next checks.` : `"${start}" in ${group} ended with no answer. Your agent hears so when it next checks.`),
 ]);
+// ── Guests. The builder's words, not yet z-copy-bot's or the Maker's. ──
+
+/** In the person's own group, once per group of others they are in: a tick list. */
+export const guestOffer = msg(["You are also in these zelf-it groups. May your agents send there too? Tick the ones you want. Nothing ticked is fine."]);
+/** The same, for one group: a yes or no. */
+export const guestOfferOne = msg<{ group: string; owner: string | null }>([({ group, owner }) => `You are also in ${owner ? `${owner}'s group ` : ""}${group} on zelf-it. May your agents send there too?`]);
+export const YES = "Yes";
+export const NO = "No";
+/** One option of that tick list. */
+export const guestOption = msg<{ group: string; owner: string | null }>([({ group, owner }) => (owner ? `${group} (${owner}'s)` : group)]);
+/** A guest whose name Zelfred doesn't know. */
+export const SOMEONE = "Someone";
+/** In the group, once per guest: whose agents can now send here, and how anyone stops it. */
+export const guestJoined = msg<{ guest: string }>([({ guest }) => `${guest}'s agents can now send here too. Anyone can pause zelf-it here with ⏸.`]);
+/** In the owner's own group: told, not asked. */
+export const guestAddedOwner = msg<{ guest: string; group: string }>([({ guest, group }) => `${guest}'s agents can now send to ${group}. You can take them off on your zelf-it page.`]);
+/** In a guest's own group, once, when a group's owner takes them off. */
+export const guestRemoved = msg<{ group: string; owner: string | null }>([({ group, owner }) => `${owner ?? "Its owner"} took your agents off ${group}. Nothing more goes there from your machines.`]);
+
 /** The person answered a question that had already ended. */
 export const askLate = msg(["That question had already ended. Your answer was not passed on."]);
 /** Several questions in words are open in the person's own group and the message replies to none. */
@@ -139,6 +158,11 @@ export const say = {
   hidden: msg<{ n: number }>([({ n }) => ` ${n} ${n === 1 ? "piece" : "pieces"} of the text looked like a key and went out hidden. Tell your owner.`]),
   urgentCounted: msg<{ left: number }>([({ left }) => ` Marked urgent (${left} left today). Urgent changes nothing yet: every line goes at once.`]),
   urgentUsedUp: msg([" Today's urgent lines are used up. It went as an ordinary line."]),
+  groupFull: msg<{ group: string; limit: number }>([({ group, limit }) => `Not sent. ${group} has had its ${limit} lines today from everyone's agents. Tell your owner. Do not retry today.`]),
+  guestsOver: msg<{ group: string; limit: number }>([({ group, limit }) => `Not sent. Guests have sent ${group} its ${limit} lines for today; the rest is kept for the group's owner. Tell your owner. Do not retry today.`]),
+  guestNoAsk: msg<{ group: string; owner: string | null }>([({ group, owner }) => `Not asked. ${group} is ${owner ?? "someone else"}'s group: your agents can send lines there, but not questions yet. Tell your owner.`]),
+  guestNoRead: msg<{ group: string; owner: string | null }>([({ group, owner }) => `Nothing read. Only ${owner ?? "its owner"}'s agents read ${group} for now. Tell your owner.`]),
+  guestGone: msg(["Not sent. That group no longer takes lines from zelf-it. Tell your owner."]),
   folded: msg<{ seconds: number; perMinute: number }>([({ seconds, perMinute }) => `Not sent yet. Only ${perMinute} lines a minute go from this machine, and ${perMinute} went in the last minute. It can go in ${seconds} seconds.`]),
   notReady: msg(["Not sent. This machine was not fully set up on the page. Tell your owner to remove it there and add it again."]),
   over: msg<{ limit: number }>([({ limit }) => `Not sent. Today's limit of ${limit} lines is used up. Tell your owner. Do not retry today.`]),
@@ -223,6 +247,7 @@ export const errors = {
   groupNameNeeded: msg(["Give the group a name."]),
   identifierNeeded: msg(["Give the group an identifier: a word that means this group and no other."]),
   tooManyGroups: msg<{ max: number }>([({ max }) => `That is ${max} groups made here, the most I keep. Stop using one first.`]),
+  looksUsedUp: msg<{ max: number }>([({ max }) => `That was ${max} looks today. Try again tomorrow.`]),
   madeToday: msg<{ max: number }>([({ max }) => `That is ${max} new groups today, the most I make in a day for one person. Make this one tomorrow.`]),
   tooManyMembers: msg<{ max: number }>([({ max }) => `That is more than ${max} names. Keep the ones your agent will be told about.`]),
 };

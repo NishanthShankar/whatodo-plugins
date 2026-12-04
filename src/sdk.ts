@@ -16,7 +16,7 @@
  * The SDK's own version. Plugins are written against a major version; Zelfred refuses a
  * plugin whose `sdk` major differs from the one it runs.
  */
-export const SDK_VERSION = "1.45.0";
+export const SDK_VERSION = "1.46.0";
 
 /**
  * How much a plugin costs the platform to run (not its price): 1 = no or low cost,
@@ -83,8 +83,8 @@ export type Tier = 1 | 2 | 3;
  *   health apps never get it. Since SDK 1.33.0.
  * Since SDK 1.6.0.
  */
-export type Permission = "hooks" | "groups" | "replies" | "lock-members" | "members" | "links" | "api" | "vault" | "share" | "photos" | "location" | "parcels" | "sort" | "mail" | "statements";
-export const PERMISSIONS: Permission[] = ["hooks", "groups", "replies", "lock-members", "members", "links", "api", "vault", "share", "photos", "location", "parcels", "sort", "mail", "statements"];
+export type Permission = "hooks" | "groups" | "replies" | "lock-members" | "members" | "links" | "api" | "vault" | "share" | "photos" | "location" | "parcels" | "sort" | "mail" | "statements" | "guests";
+export const PERMISSIONS: Permission[] = ["hooks", "groups", "replies", "lock-members", "members", "links", "api", "vault", "share", "photos", "location", "parcels", "sort", "mail", "statements", "guests"];
 
 /** Anything JSON can hold. */
 export type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
@@ -318,6 +318,37 @@ export interface Kit {
      * Not on page loads. Since SDK 1.43.0.
      */
     made(key: string): Promise<boolean>;
+  };
+  /**
+   * Guests: other people who have this same app of their own and are in one of this person's
+   * groups, sending into it from their side. Needs the "guests" permission. Since SDK 1.46.0.
+   *
+   * Two sides. As a guest, this install finds the groups of others it is in (`offers`), takes
+   * the person's yes for each (`answer`), lists where it may send (`list`) and hands a line to
+   * Zelfred (`send`). Zelfred checks the group is still that app's, the yes still stands and
+   * the person is still in the WhatsApp group, then hands the line to the owner's install in
+   * `onGuestLine`. What became of it comes back in `onGuestDone`. As an owner, this install
+   * hears of guests in `onGuest`, lists them (`of`) and takes one off (`remove`).
+   *
+   * A guest's `ref` is Zelfred's name for one group of someone else's; it means nothing to
+   * another install. A guest's `id` is the one their messages carry as a sender.
+   */
+  guests: {
+    /** As a guest: the groups of others this person is in that have not been offered before (or that they left and came back to). */
+    offers(): Promise<GuestGroup[]>;
+    /** As a guest: the person's tick (`on`), or its absence, for one group from `offers` or `list`. A group its owner took them off is not changed. */
+    answer(ref: string, on: boolean): Promise<void>;
+    /** As a guest: the groups this person may send to now. */
+    list(): Promise<GuestGroup[]>;
+    /**
+     * As a guest: hand a line to Zelfred for one group from `list`. `callId` comes back in
+     * `onGuestDone` with what became of it, usually within seconds. Not on page loads.
+     */
+    send(ref: string, line: GuestLine, callId: string): Promise<void>;
+    /** As an owner: the guests of the group for `key`. */
+    of(key: string): Promise<{ id: string; name: string | null; at: number }[]>;
+    /** As an owner: take a guest off the group for `key`. They are not offered it again. */
+    remove(key: string, guestId: string): Promise<void>;
   };
   /**
    * Shared pages: addresses of this install that anyone can open in a browser without signing
@@ -721,6 +752,46 @@ export interface ReactionEvent {
  * A question asked with `keep` takes every change while it is open, each with `changed: true`.
  * Since SDK 1.9.0.
  */
+/** A group of someone else's, as a guest sees it. Since SDK 1.46.0. */
+export interface GuestGroup {
+  ref: string;
+  /** The group's name on WhatsApp, without Zelfred's ending. */
+  name: string;
+  /** Its owner's name, when Zelfred knows it. */
+  owner: string | null;
+}
+
+/** A line a guest's install hands over. The text is already in parts. Since SDK 1.46.0. */
+export interface GuestLine {
+  parts: string[];
+  /** The rest was left out, after the last part. */
+  leftOut: boolean;
+  /** Secrets hidden in it by the guest's install. */
+  hidden: number;
+  urgent: boolean;
+  /** The name of the guest's machine, as they gave it. */
+  machine: string;
+}
+
+/** A guest's line arrives at the owner's install, for one of its groups. Since SDK 1.46.0. */
+export interface GuestLineEvent {
+  key: string;
+  guest: { id: string; name: string | null; /** The last four digits of their number, for telling two people with one name apart. */ tail: string };
+  line: GuestLine;
+}
+
+/** What became of a line handed over with `kit.guests.send`. Since SDK 1.46.0. */
+export interface GuestDoneEvent {
+  callId: string;
+  state: string;
+  say: string;
+}
+
+/** A guest came, was taken off or left: told to both sides. Since SDK 1.46.0. */
+export type GuestEvent =
+  | { side: "owner"; key: string; guest: { id: string; name: string | null; tail: string }; change: "added" | "stopped" | "removed" | "left" }
+  | { side: "guest"; ref: string; name: string; owner: string | null; change: "removed" | "left" | "gone" };
+
 export interface AnswerEvent {
   /** The ref given to `kit.ask`; null when there was none. */
   ref: Json | null;
@@ -1054,6 +1125,17 @@ export interface PluginDef {
    * store and `kit.send`); Zelfred has already answered the sender. Since SDK 1.5.0.
    */
   onHook?(event: HookEvent, kit: Kit): Promise<void>;
+  /**
+   * As an owner: a guest's line for one of this install's groups, already checked by Zelfred
+   * (the group is still this app's, the guest's yes stands, they are in the WhatsApp group).
+   * Post it with `kit.send` (sends go to that group by default) and return `{ state: "sent" }`,
+   * or return why not; `say` is passed to the guest's agent. Needs "guests". Since SDK 1.46.0.
+   */
+  onGuestLine?(event: GuestLineEvent, kit: Kit): Promise<{ state: string; say: string }>;
+  /** As a guest: what became of a line handed over with `kit.guests.send`. Needs "guests". Since SDK 1.46.0. */
+  onGuestDone?(event: GuestDoneEvent, kit: Kit): Promise<void>;
+  /** A guest came, stopped, was taken off or left, on either side. Needs "guests". Since SDK 1.46.0. */
+  onGuest?(event: GuestEvent, kit: Kit): Promise<void>;
   /** Read endpoints and events for the person's other systems. Needs the "api" permission. Since SDK 1.19.0. */
   api?: ApiDef;
   /**
@@ -1164,6 +1246,9 @@ export function definePlugin(def: PluginDef): PluginDef {
   if (def.onSorted && !def.permissions?.includes("sort")) throw new Error(`${def.id}: onSorted needs the "sort" permission`);
   if (def.permissions?.includes("sort") && !def.onSorted) throw new Error(`${def.id}: the "sort" permission needs onSorted (where the answer arrives)`);
   if (def.permissions?.includes("sort") && def.permissions.includes("vault")) throw new Error(`${def.id}: "sort" can't be combined with "vault" (nothing written there is read)`);
+  if ((def.onGuestLine || def.onGuestDone || def.onGuest) && !def.permissions?.includes("guests")) throw new Error(`${def.id}: onGuestLine, onGuestDone and onGuest need the "guests" permission`);
+  if (def.permissions?.includes("guests") && (!def.onGuestLine || !def.onGuestDone)) throw new Error(`${def.id}: the "guests" permission needs onGuestLine and onGuestDone (where lines and their outcomes arrive)`);
+  if (def.permissions?.includes("guests") && def.permissions.includes("vault")) throw new Error(`${def.id}: "guests" and "vault" can't be used together`);
   if (def.onMail && !def.permissions?.includes("mail")) throw new Error(`${def.id}: onMail needs the "mail" permission`);
   if (def.permissions?.includes("mail") && !def.onMail) throw new Error(`${def.id}: the "mail" permission needs onMail (where mail arrives)`);
   if (def.permissions?.includes("mail") && def.permissions.includes("vault")) throw new Error(`${def.id}: "mail" can't be combined with "vault"`);

@@ -2,6 +2,13 @@
 
 All notable changes to this plugin. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow the rules in `docs/releasing.md`.
 
+## [0.5.0] - 2026-12-04
+
+### Added
+- Guests (SDK 1.46.0, the "guests" permission). Someone with zelf-it of their own who is in another person's zelf-it group is asked once, in their own group, whether their agents may send there. A tick list for several groups, a yes or no for one. Ticked, their agent's line to that group goes through Zelfred's checks to the owner's side, which posts it under their name and machine. Guests send lines only: no questions, no reading yet.
+- The owner is told, not asked, in their own group, and the group hears of each guest once. The page lists each group's guests and can take one off. A guest's page lists the groups it sends to, with a way to stop, and "Look again" (3 a day).
+- Limits: 20 lines a day from each guest into a group, and 40 from all guests together, so the owner always has 20 of the group's 60. A guest named like the owner or another guest is labelled with the last 4 digits of their number. A guest's line doesn't move the owner's reading mark.
+
 ## [0.4.0] - 2026-12-04
 
 ### Added

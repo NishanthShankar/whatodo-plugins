@@ -1348,3 +1348,133 @@ describe("zelf-it: a made group's info is locked, and renamed from the page", ()
     await expect(t.act(zelfIt, "renameGroup", { key: "z-design", name: " " })).rejects.toThrow("name");
   });
 });
+
+// ── Guests ──
+
+const LAKSHMI = { id: "u-lakshmi", name: "Lakshmi", tail: "4321" };
+const lineOf = (text = "Build done.", machine = "mini") => ({ parts: [text], leftOut: false, hidden: 0, urgent: false, machine });
+
+describe("zelf-it: as a guest", () => {
+  it("is offered the groups of others it is in once, after its first line, as one tick list in its own group", async () => {
+    const t = T();
+    t.guestGroups.push({ ref: "g1", name: "Thrinish", owner: "Meera" }, { ref: "g2", name: "Support", owner: "Ravi" });
+    const m = await machine(t);
+    await send(t, m.hookKey);
+    expect(t.asked.at(-1)).toMatchObject({ question: "You are also in these zelf-it groups. May your agents send there too? Tick the ones you want. Nothing ticked is fine.", options: ["Thrinish (Meera's)", "Support (Ravi's)"], multiple: true, group: null });
+    // Asked once: both are off until ticked, and neither is offered again.
+    expect(t.guestGroups.map((g) => g.state)).toEqual(["unticked", "unticked"]);
+    await t.answer(zelfIt, t.asked.at(-1)!.ref, [0]);
+    expect(t.guestGroups.map((g) => g.state)).toEqual(["allowed", "unticked"]);
+    await send(t, m.hookKey);
+    expect(t.asked.filter((a) => a.multiple)).toHaveLength(1);
+  });
+
+  it("sends to a group it was allowed into by its name, hands the line to Zelfred, and reads the outcome back", async () => {
+    const t = T();
+    t.guestGroups.push({ ref: "g1", name: "Thrinish", owner: "Meera", state: "allowed" });
+    const m = await machine(t, "mini");
+    const id = callId();
+    await t.hook(zelfIt, m.hookKey, { op: "send", id, at: String(t.kit.now), to: "thrinish", text1: "Deployed." });
+    expect(t.guestSent).toEqual([{ ref: "g1", line: { parts: ["Deployed."], leftOut: false, hidden: 0, urgent: false, machine: "mini" }, callId: id }]);
+    expect(await t.api(zelfIt, "result", { id })).toMatchObject({ state: "waiting" });
+    await t.guestDone(zelfIt, { callId: id, state: "sent", say: "Sent to Thrinish." });
+    expect(await t.api(zelfIt, "result", { id })).toMatchObject({ state: "sent", say: "Sent to Thrinish." });
+    // Its own count moves only for a line that went.
+    expect((await t.load(zelfIt) as { linesToday: number }).linesToday).toBe(1);
+  });
+
+  it("can't ask or read in a group of someone else's yet, and a group it was not allowed into is not found", async () => {
+    const t = T();
+    t.guestGroups.push({ ref: "g1", name: "Thrinish", owner: "Meera", state: "allowed" }, { ref: "g2", name: "Support", owner: "Ravi", state: "unticked" });
+    const m = await machine(t);
+    const askId = callId();
+    await t.hook(zelfIt, m.hookKey, { op: "ask", id: askId, at: String(t.kit.now), to: "Thrinish", question: "Ship?", options: "Yes\nNo" });
+    expect(await t.api(zelfIt, "result", { id: askId })).toMatchObject({ state: "guestask" });
+    const readId = callId();
+    await t.hook(zelfIt, m.hookKey, { op: "context", id: readId, at: String(t.kit.now), to: "Thrinish" });
+    expect(await t.api(zelfIt, "result", { id: readId })).toMatchObject({ state: "guestnoread", say: "Nothing read. Only Meera's agents read Thrinish for now. Tell your owner." });
+    const out = await send(t, m.hookKey, { to: "Support" });
+    expect(out.state).toBe("nogroup");
+    expect(out.say).toContain("Thrinish, Meera's group");
+    expect(t.guestSent).toEqual([]);
+  });
+
+  it("keeps its own 3 lines a minute for lines to others' groups too", async () => {
+    const t = T();
+    t.guestGroups.push({ ref: "g1", name: "Thrinish", owner: "Meera", state: "allowed" });
+    const m = await machine(t);
+    for (let i = 0; i < 3; i++) await send(t, m.hookKey, { to: "Thrinish" });
+    expect((await send(t, m.hookKey, { to: "Thrinish" })).state).toBe("folded");
+    expect(t.guestSent).toHaveLength(3);
+  });
+
+  it("is told once in its own group when an owner takes it off, and can stop or look again from its page", async () => {
+    const t = T();
+    t.guestGroups.push({ ref: "g1", name: "Thrinish", owner: "Meera", state: "allowed" });
+    await t.guest(zelfIt, { side: "guest", ref: "g1", name: "Thrinish", owner: "Meera", change: "removed" });
+    expect(t.sent.at(-1)).toMatchObject({ text: "Meera took your agents off Thrinish. Nothing more goes there from your machines.", group: null });
+    expect((await t.load(zelfIt) as { asGuest: unknown[] }).asGuest).toEqual([{ ref: "g1", name: "Thrinish", owner: "Meera" }]);
+    await t.act(zelfIt, "stopGuest", { ref: "g1" });
+    expect(t.guestGroups[0].state).toBe("unticked");
+    t.guestGroups.push({ ref: "g3", name: "Ops", owner: "Asha" });
+    expect(await t.act(zelfIt, "lookAgain", {})).toEqual({ offered: 1 });
+    expect(t.asked.at(-1)).toMatchObject({ question: "You are also in Asha's group Ops on zelf-it. May your agents send there too?", options: ["Yes", "No"] });
+    await t.answer(zelfIt, t.asked.at(-1)!.ref, 0);
+    expect(t.guestGroups.find((g) => g.ref === "g3")!.state).toBe("allowed");
+    await t.act(zelfIt, "lookAgain", {});
+    await t.act(zelfIt, "lookAgain", {});
+    await expect(t.act(zelfIt, "lookAgain", {})).rejects.toThrow("3 looks today");
+  });
+});
+
+describe("zelf-it: as the owner of a group with guests", () => {
+  it("posts a guest's line under their name, tells the group of them once, and keeps its reading mark", async () => {
+    const t = T();
+    await allowedIn(t);
+    const before = ((await t.kit.store.get("groups", "x-team")) as { lastLine?: number }).lastLine;
+    const from = t.sent.length;
+    later(t, 2);
+    expect(await t.guestLine(zelfIt, { key: "x-team", guest: LAKSHMI, line: lineOf("Deployed.") })).toEqual({ state: "sent", say: expect.stringContaining("Harbor Support") });
+    await t.guestLine(zelfIt, { key: "x-team", guest: LAKSHMI, line: lineOf("Again.") });
+    expect(said(t, from)).toEqual([
+      { text: "Lakshmi's agents can now send here too. Anyone can pause zelf-it here with ⏸.", group: "x-team" },
+      { text: "*Lakshmi's mini*\nDeployed.", group: "x-team" },
+      { text: "*Lakshmi's mini*\nAgain.", group: "x-team" },
+    ]);
+    expect(((await t.kit.store.get("groups", "x-team")) as { lastLine?: number }).lastLine).toBe(before);
+  });
+
+  it("a guest named like the owner gets the last digits of their number, which they can't choose", async () => {
+    const t = T();
+    await allowedIn(t);
+    await t.guestLine(zelfIt, { key: "x-team", guest: { id: "u-x", name: "Meera", tail: "9876" }, line: lineOf("Hi.", "laptop") });
+    expect(t.sent.at(-1)!.text).toBe("*Meera (…9876)'s laptop*\nHi.");
+  });
+
+  it("refuses when the group is paused, gone or not made, and holds 20 a guest and 40 for all guests, so the owner keeps 20", async () => {
+    const t = T();
+    await allowedIn(t);
+    expect((await t.guestLine(zelfIt, { key: "nope", guest: LAKSHMI, line: lineOf() })).state).toBe("guestgone");
+    for (let i = 0; i < LIMITS.groupLinesPerDay; i++) await t.guestLine(zelfIt, { key: "x-team", guest: LAKSHMI, line: lineOf() });
+    expect((await t.guestLine(zelfIt, { key: "x-team", guest: LAKSHMI, line: lineOf() })).state).toBe("guestover");
+    for (let i = 0; i < LIMITS.groupLinesPerDay; i++) await t.guestLine(zelfIt, { key: "x-team", guest: { id: "u-ravi", name: "Ravi", tail: "1111" }, line: lineOf() });
+    const third = await t.guestLine(zelfIt, { key: "x-team", guest: { id: "u-asha", name: "Asha", tail: "2222" }, line: lineOf() });
+    expect(third).toMatchObject({ state: "guestsover", say: expect.stringContaining("kept for the group's owner") });
+  });
+
+  it("is told, not asked, when someone ticks its group; the page lists them and can take them off", async () => {
+    const t = T();
+    await allowedIn(t);
+    t.guestsOf.set("x-team", [{ id: LAKSHMI.id, name: "Lakshmi", at: t.kit.now }]);
+    const from = t.sent.length;
+    await t.guest(zelfIt, { side: "owner", key: "x-team", guest: LAKSHMI, change: "added" });
+    expect(said(t, from)).toEqual([
+      { text: "Lakshmi's agents can now send to Harbor Support. You can take them off on your zelf-it page.", group: null },
+      { text: "Lakshmi's agents can now send here too. Anyone can pause zelf-it here with ⏸.", group: "x-team" },
+    ]);
+    const page = (await t.load(zelfIt)) as { groups: { key: string; guests: { id: string; name: string }[] }[] };
+    expect(page.groups.find((g) => g.key === "x-team")!.guests).toMatchObject([{ id: LAKSHMI.id, name: "Lakshmi" }]);
+    await t.act(zelfIt, "removeGuest", { key: "x-team", guest: LAKSHMI.id });
+    expect(t.guestsOf.get("x-team")).toEqual([]);
+  });
+});
