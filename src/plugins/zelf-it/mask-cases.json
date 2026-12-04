@@ -95,6 +95,31 @@
       "in": "https://abc123def456abc123def456abc12345.r2.cloudflarestorage.com/b/f.zip?X-Amz-Signature=9f8e7d6c5b4a39281706f5e4d3c2b1a09f8e7d6c5b4a39281706f5e4d3c2b1a0&X-Amz-Expires=3600",
       "out": "https://abc123def456abc123def456abc12345.r2.cloudflarestorage.com/b/f.zip?X-Amz-Signature=[hidden: looked like a key]&X-Amz-Expires=3600",
       "hidden": 1
+    },
+    {
+      "in": "git push https://oauth2:Zx81kQp02LmN4vR7tY6uB3cD9eF0gH1jK@gitlab.example.com/a/b.git",
+      "out": "git push https://oauth2:[hidden: looked like a key]@gitlab.example.com/a/b.git",
+      "hidden": 1
+    },
+    {
+      "in": "https://admin:hunter2@db.example.com:5432/app",
+      "out": "https://admin:[hidden: looked like a key]@db.example.com:5432/app",
+      "hidden": 1
+    },
+    {
+      "in": "https://Zx81kQp02LmN4vR7tY6uB3cD9eF0gH1jK@github.com/a/b.git",
+      "out": "https://[hidden: looked like a key]@github.com/a/b.git",
+      "hidden": 1
+    },
+    {
+      "in": "https://deploy@example.com/path",
+      "out": "https://deploy@example.com/path",
+      "hidden": 0
+    },
+    {
+      "in": "https://example.com/people/@asha/posts",
+      "out": "https://example.com/people/@asha/posts",
+      "hidden": 0
     }
   ]
 }

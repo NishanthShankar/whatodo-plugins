@@ -2,6 +2,11 @@
 
 All notable changes to this plugin. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow the rules in `docs/releasing.md`.
 
+## [0.2.3] - 2026-12-04
+
+### Fixed
+- A password in a link (`https://user:password@host`) is always hidden, however short, and a user name that looks like a key is hidden too. 0.2.2 took them for part of the host and let them through.
+
 ## [0.2.2] - 2026-12-04
 
 ### Fixed
