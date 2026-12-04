@@ -950,6 +950,10 @@ describe("zelf-it: a question in the person's own group", () => {
     const m = await machine(t);
     const q = await ask(t, m.hookKey, { question: "Which branch should I deploy?" });
     expect(t.sent[0].text).toBe("*Meera's laptop* asks:\nWhich branch should I deploy?");
+    // A message with no words is not an answer and gets no thumb.
+    await t.message(zelfIt, "", askRef(q.id), null, undefined, undefined, { mentions: ["Asha"] });
+    expect(t.reactions).toEqual([]);
+    expect((await result(t, q.id)).state).toBe("asked");
     await t.message(zelfIt, "main, after the tests pass");
     expect(t.reactions).toEqual(["👍"]);
     expect(t.unsures).toEqual([]);

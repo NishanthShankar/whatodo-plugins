@@ -465,6 +465,8 @@ export default definePlugin({
     // The person's own group: nothing said in WhatsApp starts an agent, and there is nothing to set from here.
     if (key === null) {
       // The one thing the person's words do here: answer a question a machine asked in words.
+      // A message with no words (only a tag) answers nothing.
+      if (!event.text.trim()) return;
       const mine = { id: event.sender?.id ?? "owner", name: event.sender?.name ?? kit.person.name, owner: event.sender ? event.sender.owner === true : true };
       if (isAskRef(event.quotedRef)) {
         const ask = await kit.store.get<Ask>("asks", event.quotedRef.ask);
