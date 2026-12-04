@@ -127,7 +127,15 @@ For the day it is on a phone. None is mandatory; they cover the corners. "Harbor
 
 ## First five minutes
 
-Not built yet; it is part of the Build gate. The plan (`docs/zelf-it-design.md`, section 8): `npx zelf-it init` names the machine, takes the token from the page, sends the first line to the person's own group and asks one test poll. The welcome asks nothing. The first line a person ever gets is followed once by a sentence saying it came from their machine and that Zelfred passes it on and did not write it.
+zelf-it is an MCP server for Claude Code, Codex and Cursor, with this plugin as its other half. A person starts on the laptop, not here (the Maker, 2026-12-04):
+
+1. They run `init` from the laptop package. It asks what to call the machine and opens this app's page with the name filled in (`/plugins/zelf-it?machine=<name>`).
+2. The page signs them in, takes the app if they have not (the welcome arrives in their new group and asks nothing), adds the machine and shows its token once.
+3. They paste the token into `init`. The first line arrives in their own group, followed once by a sentence saying it came from their machine and that Zelfred passes it on and did not write it.
+4. One test poll arrives; their vote is printed in the terminal.
+5. `init` offers to add the MCP server to each coding agent it finds.
+
+Built: everything but the page, and counting each step.
 
 ## Data
 
