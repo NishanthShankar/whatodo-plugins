@@ -1571,17 +1571,24 @@ describe("zelf-it: as the owner of a group with guests", () => {
     await t.guestLine(zelfIt, { key: "x-team", guest: LAKSHMI, line: lineOf("Again.") });
     expect(said(t, from)).toEqual([
       { text: "Lakshmi's agents can now send here too. Anyone can pause zelf-it here with ⏸.", group: "x-team" },
-      { text: "*Lakshmi (…4321)'s mini*\nDeployed.", group: "x-team" },
-      { text: "*Lakshmi (…4321)'s mini*\nAgain.", group: "x-team" },
+      { text: "*Lakshmi's mini*\nDeployed.", group: "x-team" },
+      { text: "*Lakshmi's mini*\nAgain.", group: "x-team" },
     ]);
     expect(((await t.kit.store.get("groups", "x-team")) as { lastLine?: number }).lastLine).toBe(before);
   });
 
-  it("a guest named like the owner is told apart by the last digits of their number, which every guest label carries", async () => {
+  it("a guest's label is their name alone, with the last digits of their number only where it reads like someone else's", async () => {
     const t = T();
     await allowedIn(t);
     await t.guestLine(zelfIt, { key: "x-team", guest: { id: "u-x", name: "Meera", tail: "9876" }, line: lineOf("Hi.", "laptop") });
     expect(t.sent.at(-1)!.text).toBe("*Meera (…9876)'s laptop*\nHi.");
+    // Look-alike letters read the same: Cyrillic е and о, a zero for o.
+    for (const look of ["Mеera", "MEERA", "Mééra"]) {
+      await t.guestLine(zelfIt, { key: "x-team", guest: { id: `u-${look}`, name: look, tail: "1111" }, line: lineOf("Hi.", "mini") });
+      expect(t.sent.at(-1)!.text).toBe(`*${look} (…1111)'s mini*\nHi.`);
+    }
+    await t.guestLine(zelfIt, { key: "x-team", guest: { id: "u-gp", name: "Dr GP", tail: "4907" }, line: lineOf("A smooth sea.", "GP Air") });
+    expect(t.sent.at(-1)!.text).toBe("*Dr GP's GP Air*\nA smooth sea.");
   });
 
   it("refuses when the group is paused, gone or not made, and holds 20 a guest and 40 for all guests, so the owner keeps 20", async () => {

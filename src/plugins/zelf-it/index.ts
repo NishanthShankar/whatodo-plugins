@@ -510,10 +510,35 @@ async function offerGuests(kit: Kit): Promise<number> {
   return offers.length;
 }
 
-/** How a guest is labelled: their name and the last digits of their number, which they can't choose. */
+/**
+ * How a guest is labelled: their name, as a member of the group's own lines are. The last digits
+ * of their number, which they can't choose, are added only where their name reads like the
+ * owner's or another guest's (the Maker: "can you not add the number here"). Names are compared
+ * by their skeleton, so a look-alike letter doesn't slip past.
+ */
 async function guestLabel(kit: Kit, key: string, guest: { id: string; name: string | null; tail: string }, machine: string): Promise<string> {
-  // Always with the last digits of their number: a look-alike letter can make two names compare different and read the same.
-  return copy.label({ person: `${guest.name?.trim() || copy.SOMEONE} (…${guest.tail})`, machine });
+  const name = guest.name?.trim() || copy.SOMEONE;
+  const others = [kit.person.name ?? "", ...(await kit.guests.of(key)).filter((g) => g.id !== guest.id).map((g) => g.name ?? "")];
+  const clash = others.some((o) => o && skeleton(o) === skeleton(name));
+  return copy.label({ person: clash ? `${name} (…${guest.tail})` : name, machine });
+}
+
+/**
+ * A name reduced to how it reads: accents and marks off, look-alike letters and digits folded to
+ * one (Cyrillic and Greek letters that look Latin, 0 and o, 1 and l), spaces and dots out.
+ */
+function skeleton(name: string): string {
+  const fold: Record<string, string> = { а: "a", е: "e", о: "o", р: "p", с: "c", у: "y", х: "x", і: "i", ј: "j", ѕ: "s", ԁ: "d", ɡ: "g", ο: "o", ν: "v", α: "a", ι: "i", κ: "k", ρ: "p", τ: "t", υ: "u", χ: "x", "0": "o", "1": "l", "3": "e", "5": "s", "|": "l", ı: "i" };
+  return name
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .split("")
+    .map((c) => fold[c] ?? c)
+    .join("")
+    .replace(/i/g, "l")
+    .replace(/rn/g, "m")
+    .replace(/[^\p{L}\p{N}]/gu, "");
 }
 
 /**
@@ -640,7 +665,7 @@ async function closeAsksIn(kit: Kit, key: string, why: "paused" | "gone"): Promi
 
 export default definePlugin({
   id: "zelf-it",
-  version: "0.7.0",
+  version: "0.7.1",
   sdk: "1",
   name: "zelf-it",
   icon: "📟",
