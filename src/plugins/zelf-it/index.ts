@@ -401,7 +401,7 @@ async function closeAsk(kit: Kit, id: string, ask: Ask, why: "answered" | "time"
   kit.close({ ask: id } satisfies AskRef);
   await kit.store.delete("asks", id);
   // A group sees that it ended. In the person's own group their answer on the poll shows it, so only a question nobody answered is said.
-  if (why !== "paused" && why !== "gone" && (ask.group !== null || !ask.answers.length)) kit.send(copy.askEnded({ poll: ask.options !== null, answered: ask.answers.length > 0 }), ask.group === null ? {} : { group: ask.group });
+  if (why !== "paused" && why !== "gone" && (ask.group !== null || !ask.answers.length)) kit.send(copy.askEnded({ poll: ask.options !== null, answered: ask.answers.length > 0, start: ask.question.length > LIMITS.askEndedChars ? `${ask.question.slice(0, LIMITS.askEndedChars).trimEnd()}...` : ask.question }), ask.group === null ? {} : { group: ask.group });
   const start = ask.question.slice(0, LIMITS.tapPreview);
   const say = ask.answers.length
     ? copy.say.answers({ group: ask.groupName, start, whose: ask.whose, answers: ask.answers.map((a) => ({ name: a.name ?? "Someone", owner: a.owner, text: a.text })) })

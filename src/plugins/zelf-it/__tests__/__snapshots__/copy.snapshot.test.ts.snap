@@ -96,9 +96,9 @@ exports[`zelf-it copy > errors on the page, and the limits under Info 1`] = `
 
 exports[`zelf-it copy > lines in WhatsApp 1`] = `
 {
-  "askEndedNoAnswer": "That poll has ended, with no answer. An answer now is not passed on.",
-  "askEndedPlain": "That question is closed. Answers from here on are not passed on.",
-  "askEndedPoll": "That poll has ended. Answers from here on are not passed on.",
+  "askEndedNoAnswer": "The poll "Ship it today or Monday?" has ended with no answer. A vote now is not passed on.",
+  "askEndedPlain": "The question "Which branch?" is closed. Answers from now on are not passed on.",
+  "askEndedPoll": "The poll "Ship it today or Monday?" has ended. Votes from now on are not passed on.",
   "askIntro": "*Meera's laptop* asks:",
   "askLate": "That question had already ended. Your answer was not passed on.",
   "askPlainGroup": "*Meera's laptop* asks:

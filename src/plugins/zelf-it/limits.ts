@@ -18,6 +18,8 @@ export const LIMITS = {
   askMs: 24 * 3600_000,
   /** The most answers a group question can be told to wait for. */
   askVotes: 50,
+  /** Characters of a question shown in the line that says it ended. */
+  askEndedChars: 60,
   /** Choices in a poll. */
   askOptions: 12,
   /** How long a first line waits for its owner's tap before it is dropped. */

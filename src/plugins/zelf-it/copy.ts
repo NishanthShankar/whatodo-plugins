@@ -101,9 +101,13 @@ export const groupOverToday = msg<{ limit: number; group: string }>([({ limit, g
 export const askIntro = msg<{ label: string }>([({ label }) => `*${label}* asks:`]);
 /** A question asked in words. In a group with members only a reply to it is its answer. */
 export const askPlain = msg<{ label: string; question: string; own: boolean }>([({ label, question, own }) => `*${label}* asks:\n${question}${own ? "" : "\n\n_Reply to this message to answer it._"}`]);
-/** Said where a question was asked, once it is over. */
-export const askEnded = msg<{ poll: boolean; answered: boolean }>([
-  ({ poll, answered }) => `${poll ? "That poll has ended" : "That question is closed"}${answered ? "" : ", with no answer"}. ${answered ? "Answers from here on are not passed on." : "An answer now is not passed on."}`,
+/**
+ * Said where a question was asked, once it is over. It can't be posted as a reply to the
+ * question, so it names it: other things may have been said since, and two may be open.
+ */
+export const askEnded = msg<{ poll: boolean; answered: boolean; start: string }>([
+  ({ poll, answered, start }) =>
+    `The ${poll ? "poll" : "question"} "${start}" ${poll ? "has ended" : "is closed"}${answered ? "" : " with no answer"}. ${answered ? `${poll ? "Votes" : "Answers"} from now on are not passed on.` : `${poll ? "A vote" : "An answer"} now is not passed on.`}`,
 ]);
 /** The person answered a question that had already ended. */
 export const askLate = msg(["That question had already ended. Your answer was not passed on."]);
