@@ -99,7 +99,7 @@ interface Group {
   allowed: string[];
 }
 
-type State = "asked" | "answered" | "noanswer" | "askover" | "asktoomany" | "badask" | "readover" | "context" | "got" | "own" | "notallowed" | "none" | "sent" | "folded" | "over" | "paused" | "notready" | "stale" | "empty" | "nogroup" | "unknown" | "tap" | "tapwaiting" | "taprefused" | "tapnone" | "grouppaused" | "groupover" | "groupgone";
+type State = "notmade" | "asked" | "answered" | "noanswer" | "askover" | "asktoomany" | "badask" | "readover" | "context" | "got" | "own" | "notallowed" | "none" | "sent" | "folded" | "over" | "paused" | "notready" | "stale" | "empty" | "nogroup" | "unknown" | "tap" | "tapwaiting" | "taprefused" | "tapnone" | "grouppaused" | "groupover" | "groupgone";
 
 interface Call {
   at: number;
@@ -269,6 +269,9 @@ async function find(kit: Kit, to: string): Promise<Target | null> {
   return fits.length === 1 ? target(fits[0]) : null;
 }
 
+/** Whether a line can reach `target` now. The own group and a handed-over group are there; one made from the page may still be waiting. */
+const isMade = async (kit: Kit, target: Target) => target.own || target.group.made !== 1 || (await kit.groups.made(target.key));
+
 /** Names as the page sends them: a list, or one line with commas. Each cut to one line, no two the same. */
 function cleanMembers(v: Json | undefined): string[] {
   const raw = Array.isArray(v) ? v.map(String) : typeof v === "string" ? v.split(/[,\n]/) : [];
@@ -364,6 +367,7 @@ async function readGroup(kit: Kit, machineId: string, to: string): Promise<{ sta
   const target = await find(kit, to);
   if (!target) return { state: "nogroup", say: copy.say.noGroup({ to, groups: (await destinations(kit)).map(listed) }) };
   if (target.own) return { state: "own", say: copy.say.contextOwn() };
+  if (!(await isMade(kit, target))) return { state: "notmade", say: copy.say.notMade({ group: target.name }) };
   // Before the group was told nothing is kept, and before the tap this machine has no leave: one answer for both.
   if (!target.group.allowed.includes(machineId) || !(target.group.told >= NOTICE)) return { state: "notallowed", say: copy.say.contextNotAllowed({ group: target.name }) };
   if (target.group.paused) return { state: "grouppaused", say: copy.say.contextPaused({ group: target.name, by: target.group.pausedBy }) };
@@ -471,7 +475,7 @@ async function closeAsksIn(kit: Kit, key: string, why: "paused" | "gone"): Promi
 
 export default definePlugin({
   id: "zelf-it",
-  version: "0.2.0",
+  version: "0.2.1",
   sdk: "1",
   name: "zelf-it",
   icon: "📟",
@@ -614,6 +618,9 @@ export default definePlugin({
     const to = (f.to ?? "").trim();
     const target = await find(kit, to);
     if (!target) return done("nogroup", copy.say.noGroup({ to, groups: (await destinations(kit)).map(listed) }));
+    // A group made from the page may not be there yet. Until it is, a line for it would land in
+    // the person's own group: refused, with nothing held, counted or marked.
+    if (!(await isMade(kit, target))) return done("notmade", copy.say.notMade({ group: target.name }));
 
     /**
      * The one tap: the first line or question from a machine into a group with members waits

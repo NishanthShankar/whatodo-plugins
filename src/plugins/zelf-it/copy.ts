@@ -169,6 +169,7 @@ export const say = {
   /** What stays of a read once the machine has it. */
   contextFetched: msg(["Already read by this machine. I keep no copy."]),
   got: msg(["Noted."]),
+  notMade: msg<{ group: string }>([({ group }) => `Nothing was sent: ${group} is not made on WhatsApp yet. I make only a few new groups a day, and it is there by tomorrow. Tell your owner. Do not send it to another group instead.`]),
   asked: msg<{ group: string }>([({ group }) => `Asked in ${group}. No answer yet.`]),
   /**
    * What was answered. Who gave each answer and whether that is the agent's owner is said every

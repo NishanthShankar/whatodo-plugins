@@ -16,7 +16,7 @@
  * The SDK's own version. Plugins are written against a major version; Zelfred refuses a
  * plugin whose `sdk` major differs from the one it runs.
  */
-export const SDK_VERSION = "1.42.0";
+export const SDK_VERSION = "1.43.0";
 
 /**
  * How much a plugin costs the platform to run (not its price): 1 = no or low cost,
@@ -305,6 +305,14 @@ export interface Kit {
      * Since SDK 1.22.0.
      */
     rename(key: string, name: string): Promise<void>;
+    /**
+     * Whether the group for `key` is there on WhatsApp now: made, or handed over by the person.
+     * False while it is still being made or waits for tomorrow (Zelfred makes only a few new
+     * groups a day), and once it is closed. Until it is made, `kit.send` to it goes to the main
+     * group, so a plugin that must not say there what was meant for the group asks this first.
+     * Not on page loads. Since SDK 1.43.0.
+     */
+    made(key: string): Promise<boolean>;
   };
   /**
    * Shared pages: addresses of this install that anyone can open in a browser without signing

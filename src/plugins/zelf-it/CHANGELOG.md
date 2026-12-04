@@ -2,6 +2,11 @@
 
 All notable changes to this plugin. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow the rules in `docs/releasing.md`.
 
+## [0.2.1] - 2026-12-04
+
+### Fixed
+- A line, a question or a read for a group made from the page that is not on WhatsApp yet is refused in words. Before, it went to the person's own group and the agent was told it was sent.
+
 ## [0.2.0] - 2026-12-04
 
 ### Added

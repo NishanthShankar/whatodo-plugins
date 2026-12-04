@@ -1284,3 +1284,26 @@ describe("zelf-it: a group made from the page", () => {
     await expect(t.act(zelfIt, "closeGroup", { key: "x-team" })).rejects.toThrow("no longer here");
   });
 });
+
+describe("zelf-it: a made group that is not on WhatsApp yet", () => {
+  it("refuses a line, a question and a read, and holds, marks and counts nothing", async () => {
+    const t = T();
+    const m = await machine(t);
+    await t.act(zelfIt, "createGroup", { name: "Project", identifier: "design" });
+    t.groupsWaiting.add("z-design");
+    const line = await send(t, m.hookKey, { to: "design", text1: "Ready." });
+    expect(line).toMatchObject({ state: "notmade" });
+    expect(line.say).toContain("Nothing was sent: Project is not made on WhatsApp yet");
+    expect((await ask(t, m.hookKey, { ...POLL, to: "design", for: "group" })).state).toBe("notmade");
+    expect((await ctx(t, m.hookKey, "design")).state).toBe("notmade");
+    expect(t.sent).toEqual([]);
+    expect(t.asked).toEqual([]);
+    const page = (await t.load(zelfIt)) as { groups: { told: boolean; allowed: string[]; linesToday: number }[]; waiting: unknown[]; linesToday: number };
+    expect(page.groups[0]).toMatchObject({ told: false, allowed: [], linesToday: 0 });
+    expect(page.waiting).toEqual([]);
+    expect(page.linesToday).toBe(0);
+    // Once it is made, the first line waits for the tap as in any group.
+    t.groupsWaiting.delete("z-design");
+    expect((await send(t, m.hookKey, { to: "design" })).state).toBe("tap");
+  });
+});
