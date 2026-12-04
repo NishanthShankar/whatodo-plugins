@@ -2,6 +2,11 @@
 
 All notable changes to this plugin. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow the rules in `docs/releasing.md`.
 
+## [0.3.1] - 2026-12-04
+
+### Changed
+- 3 lines a minute per machine, up from 1 (the Maker). A line past them waits until the first of them is a minute old.
+
 ## [0.3.0] - 2026-12-04
 
 ### Changed

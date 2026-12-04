@@ -51,7 +51,12 @@ export const LIMITS = {
   saidChars: 2000,
   /** Urgent lines a day, per sender. Counted; urgent changes nothing until Zelfred has quiet hours. */
   urgentPerDay: 3,
-  /** One line a minute per machine; the rest of that minute is folded into one line. */
+  /**
+   * Lines a minute per machine; a line past them waits on the laptop until one is a minute old.
+   * The Maker, 2026-12-04: 3 a minute (was 1).
+   */
+  linesPerMinute: 3,
+  /** The minute those lines are counted over. */
   minuteMs: 60_000,
   /** Parts in a split result. */
   parts: 5,
@@ -92,7 +97,7 @@ export const LIMIT_LIST: { what: string; limit: string }[] = [
   { what: "Lines a day, per sender", limit: "30" },
   { what: "Questions a day, per sender", limit: "20" },
   { what: "Open questions at once, per machine", limit: "3" },
-  { what: "Lines a minute", limit: "1 per machine. A line that meets it is held on the laptop and sent when the minute is up. One that never arrives is counted in one line (\"4 more from laptop\")" },
+  { what: "Lines a minute", limit: "3 per machine. A line past them is held on the laptop and sent when the first of them is a minute old. One that never arrives is counted in one line (\"4 more from laptop\")" },
   { what: "Urgent lines a day, per sender", limit: "3" },
   { what: "Lines a day into a group that has members", limit: "20 from each person connected to it, 60 in all" },
   { what: "Parts in a split result", limit: "5, numbered, the last saying the rest was left out" },
@@ -100,7 +105,7 @@ export const LIMIT_LIST: { what: string; limit: string }[] = [
   { what: "Choices in a poll", limit: "12" },
   { what: "Answers a group question can wait for", limit: "50" },
   { what: "A question into a group that has members", limit: "Counts as one of that group's 10 lines a day" },
-  { what: "Questions and the 1 line a minute", limit: "Questions are outside it, and outside the 30 lines a day" },
+  { what: "Questions and the 3 lines a minute", limit: "Questions are outside it, and outside the 30 lines a day" },
   { what: "A question's end given in minutes", limit: "At least that long. Checked each hour, and an answer counts until the end is said" },
   { what: "An unanswered question", limit: "Closed after 24 hours" },
   { what: "A group poll with no end given", limit: "Ends at the first vote, or after 24 hours" },

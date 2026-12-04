@@ -217,13 +217,14 @@ describe("zelf-it: long results", () => {
 });
 
 describe("zelf-it: limits", () => {
-  it("one line a minute per machine: the rest are refused with the seconds left", async () => {
+  it("3 lines a minute per machine: the rest are refused with the seconds left", async () => {
     const t = T();
     const m = await machine(t);
-    expect((await send(t, m.hookKey, { text1: "one" })).state).toBe("sent");
+    for (const text1 of ["one", "two", "three"]) expect((await send(t, m.hookKey, { text1 })).state).toBe("sent");
     const out = (await send(t, m.hookKey, { text1: "more" })) as { state: string; say: string; wait?: number };
     expect(out.state).toBe("folded");
     expect(out.say).toContain("It can go in 60 seconds");
+    expect(out.say).toContain("Only 3 lines a minute");
     expect(out.wait).toBe(60);
     expect(t.sent.filter((x) => x.text.includes("more"))).toEqual([]);
   });
@@ -231,7 +232,7 @@ describe("zelf-it: limits", () => {
   it("a folded line that a later try brings is never reported as lost", async () => {
     const t = T();
     const m = await machine(t);
-    await send(t, m.hookKey);
+    for (let i = 0; i < 3; i++) await send(t, m.hookKey);
     const first = callId();
     expect((await send(t, m.hookKey, { id: first, text1: "second result" })).state).toBe("folded");
     later(t, 1);
@@ -246,30 +247,28 @@ describe("zelf-it: limits", () => {
     const t = T();
     const a = await machine(t, "laptop");
     const b = await machine(t, "mini");
-    await send(t, a.hookKey);
+    for (let i = 0; i < 3; i++) await send(t, a.hookKey);
     const folded = callId();
     await send(t, a.hookKey, { id: folded });
     await send(t, b.hookKey, { was: folded });
     later(t, 1);
     const before = t.sent.length;
     await t.schedule(zelfIt, "tidy");
-    expect(t.sent.slice(before).map((x) => x.text)).toEqual(["1 more from laptop, not sent. I pass on 1 line a minute."]);
+    expect(t.sent.slice(before).map((x) => x.text)).toEqual(["1 more from laptop, not sent. I pass on 3 lines a minute."]);
   });
 
   it("another machine is not held by the first one's minute", async () => {
     const t = T();
     const a = await machine(t, "laptop");
     const b = await machine(t, "mini");
-    await send(t, a.hookKey);
+    for (let i = 0; i < 3; i++) await send(t, a.hookKey);
     expect((await send(t, b.hookKey)).state).toBe("sent");
   });
 
   it("folded lines that never arrive are said by the hourly tidy, once, and not before a later try had its time", async () => {
     const t = T();
     const m = await machine(t);
-    await send(t, m.hookKey);
-    await send(t, m.hookKey);
-    await send(t, m.hookKey);
+    for (let i = 0; i < 5; i++) await send(t, m.hookKey);
     const before = t.sent.length;
     await t.schedule(zelfIt, "tidy");
     expect(t.sent).toHaveLength(before);
@@ -277,7 +276,7 @@ describe("zelf-it: limits", () => {
     await send(t, m.hookKey, { text1: "another line" });
     expect(t.sent.at(-1)!.text).toBe("*Meera's laptop*\nanother line");
     await t.schedule(zelfIt, "tidy");
-    expect(t.sent.at(-1)!.text).toBe("2 more from laptop, not sent. I pass on 1 line a minute.");
+    expect(t.sent.at(-1)!.text).toBe("2 more from laptop, not sent. I pass on 3 lines a minute.");
     const after = t.sent.length;
     later(t, 2);
     await t.schedule(zelfIt, "tidy");
@@ -716,13 +715,14 @@ describe("zelf-it: three sessions finish in one minute", () => {
   it("a later try that folds again is not a second lost line", async () => {
     const t = T();
     const m = await machine(t);
-    await send(t, m.hookKey, { text1: "A" });
+    for (const text1 of ["A1", "A2", "A3"]) await send(t, m.hookKey, { text1 });
     const b1 = callId();
     const c1 = callId();
     await send(t, m.hookKey, { id: b1, text1: "B" });
     await send(t, m.hookKey, { id: c1, text1: "C" });
     later(t, 1);
     expect((await send(t, m.hookKey, { text1: "B", was: b1 })).state).toBe("sent");
+    for (const text1 of ["D", "E"]) expect((await send(t, m.hookKey, { text1 })).state).toBe("sent");
     expect((await send(t, m.hookKey, { text1: "C", was: c1 })).state).toBe("folded");
     later(t, 2);
     expect((await send(t, m.hookKey, { text1: "C", was: c1 })).state).toBe("sent");
@@ -735,12 +735,12 @@ describe("zelf-it: three sessions finish in one minute", () => {
   it("a try that names a call that is not this machine's folded one is counted as its own line", async () => {
     const t = T();
     const m = await machine(t);
-    await send(t, m.hookKey);
+    for (let i = 0; i < 3; i++) await send(t, m.hookKey);
     await send(t, m.hookKey, { was: callId() });
     later(t, 1);
     const before = t.sent.length;
     await t.schedule(zelfIt, "tidy");
-    expect(t.sent.slice(before).map((s) => s.text)).toEqual(["1 more from laptop, not sent. I pass on 1 line a minute."]);
+    expect(t.sent.slice(before).map((s) => s.text)).toEqual(["1 more from laptop, not sent. I pass on 3 lines a minute."]);
   });
 });
 

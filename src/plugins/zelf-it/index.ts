@@ -59,6 +59,8 @@ interface Machine {
   made: number;
   /** When it last sent a line; null: never. */
   used: number | null;
+  /** When it sent its lines of the last minute, oldest first. Missing on machines from before 0.3.1: `used` stands in. */
+  recent?: number[];
   paused: boolean;
   /**
    * Whether the page finished setting it up: its hook has a signing secret and its read key
@@ -294,6 +296,12 @@ async function identifierTaken(kit: Kit, id: string, except: string | null): Pro
  * Put a line in WhatsApp and count it. The caller has checked everything; this only sends.
  * Returns what the agent is told.
  */
+/** When the machine's lines of the last minute went, oldest first. */
+function lastMinute(kit: Kit, machine: Machine): number[] {
+  const times = machine.recent ?? (machine.used === null ? [] : [machine.used]);
+  return times.filter((at) => kit.now - at < LIMITS.minuteMs);
+}
+
 async function deliver(kit: Kit, machineId: string, machine: Machine, target: Target, line: { parts: string[]; leftOut: boolean; hidden: number; urgent: boolean }): Promise<string> {
   const where = target.own ? {} : { group: target.key };
   if (!target.own) {
@@ -310,7 +318,7 @@ async function deliver(kit: Kit, machineId: string, machine: Machine, target: Ta
     await kit.store.put("state", "taught", 1);
     kit.send(copy.firstLine());
   }
-  await kit.store.put("machines", machineId, { ...machine, used: kit.now } as unknown as Json, machine.made);
+  await kit.store.put("machines", machineId, { ...machine, used: kit.now, recent: [...lastMinute(kit, machine), kit.now].slice(-LIMITS.linesPerMinute) } as unknown as Json, machine.made);
   await bump(kit, "lines");
   await bump(kit, `m:${machineId}`);
   if (!target.own) await bump(kit, `g:${target.key}`);
@@ -475,7 +483,7 @@ async function closeAsksIn(kit: Kit, key: string, why: "paused" | "gone"): Promi
 
 export default definePlugin({
   id: "zelf-it",
-  version: "0.3.0",
+  version: "0.3.1",
   sdk: "1",
   name: "zelf-it",
   icon: "📟",
@@ -672,15 +680,16 @@ export default definePlugin({
     if (!parts.length) return done("empty", copy.say.empty());
     if (!target.own && target.group.paused) return done("grouppaused", copy.say.groupPaused({ group: target.name, by: target.group.pausedBy }));
 
-    // One line a minute per machine.
-    if (machine.used !== null && kit.now - machine.used < LIMITS.minuteMs) {
+    // A few lines a minute per machine.
+    const minute = lastMinute(kit, machine);
+    if (minute.length >= LIMITS.linesPerMinute) {
       // Kept as a folded call. The package sends the line again with this call's id as `was`;
       // if no later try lands, the hourly tidy tells the group one line was not sent.
-      const seconds = Math.ceil((LIMITS.minuteMs - (kit.now - machine.used)) / 1000);
+      const seconds = Math.ceil((LIMITS.minuteMs - (kit.now - minute[minute.length - LIMITS.linesPerMinute])) / 1000);
       // A later try that folds again is not a second lost line: its first try stands for the line.
       const first = CALL_ID.test(f.was ?? "") ? await kit.store.get<Call>("calls", f.was) : null;
       const again = first !== null && first.state === "folded" && first.machine === machineId;
-      return saveCall(kit, id, { at: kit.now, machine: machineId, state: "folded", say: copy.say.folded({ seconds }), wait: seconds, ...(again ? { settled: 1 as const } : {}) });
+      return saveCall(kit, id, { at: kit.now, machine: machineId, state: "folded", say: copy.say.folded({ seconds, perMinute: LIMITS.linesPerMinute }), wait: seconds, ...(again ? { settled: 1 as const } : {}) });
     }
     const over = await overLimit(kit, target);
     if (over) return done(over.state, over.say);
@@ -777,7 +786,7 @@ export default definePlugin({
     }
     for (const [machineId, n] of lost) {
       const m = await kit.store.get<Machine>("machines", machineId);
-      if (m) kit.send(copy.folded({ n, machine: m.name }));
+      if (m) kit.send(copy.folded({ n, machine: m.name, perMinute: LIMITS.linesPerMinute }));
     }
   },
 

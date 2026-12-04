@@ -61,7 +61,7 @@ export const restLeftOut = msg(["_The rest was left out._"]);
 export const firstLine = msg(["That came from your machine. I pass on what your agent sends. I do not write it."]);
 
 /** Lines refused by the one a minute rule that no later try brought. Said by the hourly tidy. */
-export const folded = msg<{ n: number; machine: string }>([({ n, machine }) => `${n} more from ${machine}, not sent. I pass on 1 line a minute.`]);
+export const folded = msg<{ n: number; machine: string; perMinute: number }>([({ n, machine, perMinute }) => `${n} more from ${machine}, not sent. I pass on ${perMinute} lines a minute.`]);
 
 /** Once on a day the limit is reached. */
 export const overToday = msg<{ limit: number }>([({ limit }) => `That was ${limit} lines today. I am not passing on more until tomorrow.`]);
@@ -132,7 +132,7 @@ export const say = {
   hidden: msg<{ n: number }>([({ n }) => ` ${n} ${n === 1 ? "piece" : "pieces"} of the text looked like a key and went out hidden. Tell your owner.`]),
   urgentCounted: msg<{ left: number }>([({ left }) => ` Marked urgent (${left} left today). Urgent changes nothing yet: every line goes at once.`]),
   urgentUsedUp: msg([" Today's urgent lines are used up. It went as an ordinary line."]),
-  folded: msg<{ seconds: number }>([({ seconds }) => `Not sent yet. Only 1 line a minute goes from this machine, and another line went ${60 - seconds} seconds ago. It can go in ${seconds} seconds.`]),
+  folded: msg<{ seconds: number; perMinute: number }>([({ seconds, perMinute }) => `Not sent yet. Only ${perMinute} lines a minute go from this machine, and ${perMinute} went in the last minute. It can go in ${seconds} seconds.`]),
   notReady: msg(["Not sent. This machine was not fully set up on the page. Tell your owner to remove it there and add it again."]),
   over: msg<{ limit: number }>([({ limit }) => `Not sent. Today's limit of ${limit} lines is used up. Tell your owner. Do not retry today.`]),
   paused: msg(["Not sent. Your owner has paused this machine. Tell your owner. Do not retry."]),

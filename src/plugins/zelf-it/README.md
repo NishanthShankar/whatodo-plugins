@@ -74,7 +74,7 @@ How a question ends (the Maker, 2026-12-04): the poll stays in the chat and take
 The numbers live in `limits.ts`, and for people in the table "The limits" of `docs/zelf-it-v1-brief.md` (`whatodo` repo). Change both in one change. The page shows them under Info.
 
 - 30 lines a day. One send is one line, however many parts it has. Over it: the call is refused with words, and the group gets one line that day.
-- 1 line a minute per machine. A line inside that minute is not sent and not kept by the plugin. The package holds it and sends it again when the minute is up, naming the first try. A line that no later try brought within 5 minutes is counted, and the count is said in one line ("4 more from laptop") within the hour.
+- 3 lines a minute per machine. A line past them is not sent and not kept by the plugin. The package holds it and sends it again when the first of them is a minute old, naming the first try. A line that no later try brought within 5 minutes is counted, and the count is said in one line ("4 more from laptop") within the hour.
 - 3 urgent lines a day. A fourth goes as an ordinary line.
 - 10 lines a day into a group with other people. Over it: refused with words, and the person gets one line that day in their own group, naming the group.
 - A first line waits 24 hours for its tap.

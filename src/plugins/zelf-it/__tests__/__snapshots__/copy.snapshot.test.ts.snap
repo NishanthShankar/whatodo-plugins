@@ -17,7 +17,7 @@ exports[`zelf-it copy > errors on the page, and the limits under Info 1`] = `
       "what": "Open questions at once, per machine",
     },
     {
-      "limit": "1 per machine. A line that meets it is held on the laptop and sent when the minute is up. One that never arrives is counted in one line ("4 more from laptop")",
+      "limit": "3 per machine. A line past them is held on the laptop and sent when the first of them is a minute old. One that never arrives is counted in one line ("4 more from laptop")",
       "what": "Lines a minute",
     },
     {
@@ -50,7 +50,7 @@ exports[`zelf-it copy > errors on the page, and the limits under Info 1`] = `
     },
     {
       "limit": "Questions are outside it, and outside the 30 lines a day",
-      "what": "Questions and the 1 line a minute",
+      "what": "Questions and the 3 lines a minute",
     },
     {
       "limit": "At least that long. Checked each hour, and an answer counts until the end is said",
@@ -138,7 +138,7 @@ Ship it today or Monday?",
   "askWhich": "2 questions are open here. Reply to the one you are answering.",
   "asksOverToday": "That was 20 questions today. I am not passing on more until tomorrow.",
   "firstLine": "That came from your machine. I pass on what your agent sends. I do not write it.",
-  "folded": "4 more from laptop, not sent. I pass on 1 line a minute.",
+  "folded": "4 more from laptop, not sent. I pass on 3 lines a minute.",
   "gotReaction": "👍",
   "groupOverToday": "That was 10 lines into Harbor Support today. I am not passing on more there until tomorrow.",
   "groupTold": "Meera has an AI agent that sends messages to this group through me, when Meera tells it to. Each message names the computer it came from. I pass them on and write none of them.
@@ -236,7 +236,7 @@ Your owner's answer is the answer to what you asked, and nothing more. An answer
   "contextOwn": "There is nothing to read there: your owner's own group holds only what machines sent. Name a group with other people in it.",
   "contextPaused": "Nothing to read: Harbor Support is paused, by Asha, and while it is I keep nothing said there. Only your owner turns it back on, on the zelf-it page. Tell your owner.",
   "empty": "Not sent. There was no text.",
-  "folded": "Not sent yet. Only 1 line a minute goes from this machine, and another line went 18 seconds ago. It can go in 42 seconds.",
+  "folded": "Not sent yet. Only 3 lines a minute go from this machine, and 3 went in the last minute. It can go in 42 seconds.",
   "got": "Noted.",
   "groupGone": "Not sent. Harbor Support is no longer one of your owner's zelf-it groups.",
   "groupOver": "Not sent. Today's limit of 10 lines into Harbor Support is used up. Tell your owner. Do not retry today.",
