@@ -25,6 +25,8 @@ const looksRandom = (run: string) => (run.match(/[0-9]/g)?.length ?? 0) >= 6 && 
 
 /** A web address. Inside one, "/" separates pieces, so each piece is looked at on its own and the rest of the link survives. */
 const URL_RE = /https?:\/\/[^\s<>"']+/g;
+/** A link's scheme and host. A host is public by nature (anyone can look a name up), so it is never hidden: only what follows it can be a secret. */
+const ORIGIN = /^https?:\/\/[^/?#\s]*/;
 const URL_PIECE = /[A-Za-z0-9+_-]{32,}/g;
 
 /** The text with every key-like run hidden, and how many runs were hidden. */
@@ -38,7 +40,8 @@ export function masked(text: string): { text: string; hidden: number } {
   let at = 0;
   let done = "";
   for (const m of out.matchAll(URL_RE)) {
-    done += runs(out.slice(at, m.index), LONG_RUN) + runs(m[0], URL_PIECE);
+    const origin = ORIGIN.exec(m[0])![0];
+    done += runs(out.slice(at, m.index), LONG_RUN) + origin + runs(m[0].slice(origin.length), URL_PIECE);
     at = m.index + m[0].length;
   }
   return { text: done + runs(out.slice(at), LONG_RUN), hidden };

@@ -85,6 +85,16 @@
       "in": "id 9b2f1c3e-7a4d-4e8b-b6c5-d1e2f3a4b5c6 and id 11111111-2222-3333-4444-555555555555",
       "out": "id [hidden: looked like a key] and id 11111111-2222-3333-4444-555555555555",
       "hidden": 1
+    },
+    {
+      "in": "Live at https://pub-0f3a9c2b7d1e4f6a8b5c3d2e1f0a9b8c.r2.dev/zelfred/RadMyk-1.2.0.dmg",
+      "out": "Live at https://pub-0f3a9c2b7d1e4f6a8b5c3d2e1f0a9b8c.r2.dev/zelfred/RadMyk-1.2.0.dmg",
+      "hidden": 0
+    },
+    {
+      "in": "https://abc123def456abc123def456abc12345.r2.cloudflarestorage.com/b/f.zip?X-Amz-Signature=9f8e7d6c5b4a39281706f5e4d3c2b1a09f8e7d6c5b4a39281706f5e4d3c2b1a0&X-Amz-Expires=3600",
+      "out": "https://abc123def456abc123def456abc12345.r2.cloudflarestorage.com/b/f.zip?X-Amz-Signature=[hidden: looked like a key]&X-Amz-Expires=3600",
+      "hidden": 1
     }
   ]
 }

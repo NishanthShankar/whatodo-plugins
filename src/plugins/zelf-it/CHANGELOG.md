@@ -2,6 +2,11 @@
 
 All notable changes to this plugin. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow the rules in `docs/releasing.md`.
 
+## [0.2.2] - 2026-12-04
+
+### Fixed
+- A link's host is never hidden as if it were a key: a public file address like `pub-<id>.r2.dev` arrives whole. What follows the host is still checked, so a signature in a link is still hidden.
+
 ## [0.2.1] - 2026-12-04
 
 ### Fixed
