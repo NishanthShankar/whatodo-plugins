@@ -475,13 +475,16 @@ async function closeAsksIn(kit: Kit, key: string, why: "paused" | "gone"): Promi
 
 export default definePlugin({
   id: "zelf-it",
-  version: "0.2.3",
+  version: "0.2.4",
   sdk: "1",
   name: "zelf-it",
   icon: "📟",
   tagline: "Your coding agent's results, sent to your WhatsApp when you say so.",
+  // Also the WhatsApp description of every group Zelfred makes for it, where Zelfred adds the
+  // help line and the page's address after it (512 characters in all). A member can copy the
+  // middle lines into their own agent (the Maker, 2026-12-04): it sets up their own zelf-it.
   description:
-    "A sending bot for coding agents. Say \"zelf it to zelf-it\" inside a task and your agent's result arrives in your WhatsApp group, labelled with the machine it came from. Machines are added on the page.",
+    'A coding agent\'s results, sent through Zelfred. Each message names the computer it came from.\n\nYour own agent can send you results too. Paste this into Codex or Claude Code:\nSet up zelf-it for me: run "npx -y zelf-it setup" and do what it says.',
   groupName: copy.groupName(),
   price: 0,
   tier: 2,

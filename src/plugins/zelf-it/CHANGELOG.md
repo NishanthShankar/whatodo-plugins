@@ -2,6 +2,11 @@
 
 All notable changes to this plugin. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow the rules in `docs/releasing.md`.
 
+## [0.2.4] - 2026-12-04
+
+### Changed
+- The description of a group Zelfred makes for zelf-it says how a member sets up their own agent, in a line they can copy into Codex or Claude Code. It sets up their own zelf-it.
+
 ## [0.2.3] - 2026-12-04
 
 ### Fixed

@@ -179,7 +179,10 @@ Deploy finished, 3 pages changed",
 
 exports[`zelf-it copy > what it says about itself 1`] = `
 {
-  "description": "A sending bot for coding agents. Say "zelf it to zelf-it" inside a task and your agent's result arrives in your WhatsApp group, labelled with the machine it came from. Machines are added on the page.",
+  "description": "A coding agent's results, sent through Zelfred. Each message names the computer it came from.
+
+Your own agent can send you results too. Paste this into Codex or Claude Code:
+Set up zelf-it for me: run "npx -y zelf-it setup" and do what it says.",
   "groupName": "📟 zelf-it",
   "help": "*zelf-it*
 
