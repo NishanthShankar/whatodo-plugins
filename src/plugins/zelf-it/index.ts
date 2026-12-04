@@ -183,6 +183,8 @@ interface Tap {
   urgent: boolean;
   /** Set when what is held is a question and not a line. `parts` is empty then. */
   ask?: Question;
+  /** Set when the line is for a group of someone else's, sent as their guest. `group` is "" then. */
+  guest?: { ref: string; name: string; owner: string | null };
 }
 
 /** One message someone wrote in a group, kept for `context`. */
@@ -418,12 +420,49 @@ async function sendAsGuest(kit: Kit, id: string, machineId: string, machine: Mac
   }
   const over = await overLimit(kit, { own: true, name: copy.OWN_GROUP });
   if (over) return done(over.state, over.say);
+  const line = { parts, leftOut: f.more === "1", hidden, urgent: f.urgent === "1" };
+  // The tick let in the machines the person had then. A machine added later asks its owner once, like any first line into a group with members.
+  const cleared = (await kit.store.get<string[]>("guesttap", guest.ref)) ?? [];
+  if (!cleared.includes(machineId)) {
+    const waiting = (await kit.store.list<Tap>("taps")).some((t) => t.data.machine === machineId && t.data.guest?.ref === guest.ref);
+    if (waiting) return done("tapwaiting", copy.say.tapWaiting({ group: guest.name }));
+    await kit.store.put("taps", id, { at: kit.now, machine: machineId, group: "", ...line, guest: { ref: guest.ref, name: guest.name, owner: guest.owner } } satisfies Tap as unknown as Json, kit.now);
+    const where = copy.guestOption({ group: guest.name, owner: guest.owner });
+    kit.ask(copy.tapQuestion({ machine: machine.name, group: where }), [copy.ALLOW, copy.NOT_NOW], { ref: { tap: id } satisfies TapRef, intro: copy.tapIntro({ machine: machine.name, group: where, start: parts[0].slice(0, LIMITS.tapPreview) }), confirm: false, keep: TAP.keepPoll, group: null });
+    return done("tap", copy.say.tap({ group: guest.name }));
+  }
   const was = CALL_ID.test(f.was ?? "") ? await kit.store.get<Call>("calls", f.was) : null;
   if (was && was.state === "folded" && was.machine === machineId && !was.settled) await saveCall(kit, f.was, { ...was, settled: 1 });
   // Its place in the minute is taken now, whatever the outcome, so a looping agent can't flood the door.
   await kit.store.put("machines", machineId, { ...machine, used: kit.now, recent: [...lastMinute(kit, machine), kit.now].slice(-LIMITS.linesPerMinute) } as unknown as Json, machine.made);
   await kit.store.put("guestcalls", id, { at: kit.now, machine: machineId, group: guest.name } satisfies GuestCall as unknown as Json, kit.now);
-  await kit.guests.send(guest.ref, { parts, leftOut: f.more === "1", hidden, urgent: f.urgent === "1", machine: machine.name }, id);
+  await kit.guests.send(guest.ref, { ...line, machine: machine.name }, id);
+}
+
+/** The person's answer to whether a later machine of theirs may send to a group of someone else's. */
+async function allowGuestTap(kit: Kit, id: string, tap: Tap, guest: { ref: string; name: string; owner: string | null }, yes: boolean, settle: (state: State, say: string) => Promise<void>): Promise<void> {
+  const machine = await kit.store.get<Machine>("machines", tap.machine);
+  const names = { machine: machine?.name ?? "That machine", group: copy.guestOption({ group: guest.name, owner: guest.owner }) };
+  if (!yes) {
+    const minutes = Math.round(LIMITS.tapRefusedMs / 60_000);
+    kit.send(copy.tapRefused({ ...names, minutes }));
+    return settle("taprefused", copy.say.tapRefused({ group: guest.name, minutes }));
+  }
+  if (!machine) return settle("unknown", copy.say.unknownOp());
+  if (!(await kit.guests.list()).some((g) => g.ref === guest.ref)) {
+    kit.send(copy.tapTooLate({ why: copy.say.guestGone() }));
+    return settle("guestgone", copy.say.guestGone());
+  }
+  await kit.store.put("guesttap", guest.ref, [...new Set([...((await kit.store.get<string[]>("guesttap", guest.ref)) ?? []), tap.machine])] as unknown as Json, kit.now);
+  const stop = machine.paused ? { state: "paused" as State, say: copy.say.paused() } : await overLimit(kit, { own: true, name: copy.OWN_GROUP });
+  if (stop) {
+    kit.send(copy.tapTooLate({ why: stop.say }));
+    return settle(stop.state, stop.say);
+  }
+  kit.send(copy.tapAllowed(names));
+  await kit.store.put("guestcalls", id, { at: kit.now, machine: tap.machine, group: guest.name } satisfies GuestCall as unknown as Json, kit.now);
+  // Its outcome comes back in onGuestDone, under the held call's id.
+  await kit.guests.send(guest.ref, { parts: tap.parts, leftOut: tap.leftOut, hidden: tap.hidden, urgent: tap.urgent, machine: machine.name }, id);
 }
 
 /** Offer this person the groups of others they are in, once each, as one tick list in their own group. */
@@ -440,12 +479,10 @@ async function offerGuests(kit: Kit): Promise<number> {
   return offers.length;
 }
 
-/** How a guest is labelled: their name, and the last digits of their number where their name is already someone's here. */
+/** How a guest is labelled: their name and the last digits of their number, which they can't choose. */
 async function guestLabel(kit: Kit, key: string, guest: { id: string; name: string | null; tail: string }, machine: string): Promise<string> {
-  const name = guest.name?.trim() || copy.SOMEONE;
-  const others = [kit.person.name ?? "", ...(await kit.guests.of(key)).filter((g) => g.id !== guest.id).map((g) => g.name ?? "")];
-  const clash = others.some((o) => plain(o) === plain(name));
-  return copy.label({ person: clash ? `${name} (…${guest.tail})` : name, machine });
+  // Always with the last digits of their number: a look-alike letter can make two names compare different and read the same.
+  return copy.label({ person: `${guest.name?.trim() || copy.SOMEONE} (…${guest.tail})`, machine });
 }
 
 /**
@@ -866,12 +903,18 @@ export default definePlugin({
 
   async onAnswer(event, kit) {
     if (isOfferRef(event.ref)) {
-      if (event.sender && !event.sender.owner) return;
+      // Only the person whose install this is answers for their agents.
+      if (!event.sender?.owner) return;
       const refs = await kit.store.get<string[]>("offers", event.ref.offer);
       if (!refs) return;
       // A yes or no for one group: Yes (0) is its tick.
       const ticked = event.choices ?? [event.choice];
-      for (const [i, ref] of refs.entries()) await kit.guests.answer(ref, ticked.includes(i));
+      const now = (await machines(kit)).map((m) => m.key);
+      for (const [i, ref] of refs.entries()) {
+        await kit.guests.answer(ref, ticked.includes(i));
+        // The tick is the one tap for the machines there now.
+        if (ticked.includes(i)) await kit.store.put("guesttap", ref, [...new Set([...((await kit.store.get<string[]>("guesttap", ref)) ?? []), ...now])] as unknown as Json, kit.now);
+      }
       return;
     }
     if (isAskRef(event.ref)) {
@@ -893,6 +936,7 @@ export default definePlugin({
     await kit.store.delete("taps", id);
     const call = (await kit.store.get<Call>("calls", id)) ?? { at: kit.now, machine: tap.machine, state: "tap" as State, say: "" };
     const settle = (state: State, say: string) => saveCall(kit, id, { ...call, state, say });
+    if (tap.guest) return allowGuestTap(kit, id, tap, tap.guest, event.option === copy.ALLOW, settle);
     const machine = await kit.store.get<Machine>("machines", tap.machine);
     const group = await kit.store.get<Group>("groups", tap.group);
     const names = { machine: machine?.name ?? "That machine", group: group?.name ?? "that group" };
@@ -929,9 +973,9 @@ export default definePlugin({
     for (const t of TAP.dropWhenUnanswered ? await kit.store.list<Tap>("taps", { to: kit.now - LIMITS.tapMs }) : []) {
       kit.close({ tap: t.key } satisfies TapRef);
       await kit.store.delete("taps", t.key);
-      const group = await kit.store.get<Group>("groups", t.data.group);
+      const group = t.data.guest ? null : await kit.store.get<Group>("groups", t.data.group);
       // Its outcome is kept another day, so the agent can still be told.
-      await saveCall(kit, t.key, { at: kit.now, machine: t.data.machine, state: "tapnone", say: copy.say.tapNone({ group: group?.name ?? "that group" }) });
+      await saveCall(kit, t.key, { at: kit.now, machine: t.data.machine, state: "tapnone", say: copy.say.tapNone({ group: t.data.guest?.name ?? group?.name ?? "that group" }) });
     }
     // A question nobody ended closes at its time. Checked each hour, so its time is "at least":
     // until this says it ended, an answer still counts.
@@ -985,7 +1029,7 @@ export default definePlugin({
       for (const m of await machines(kit)) list.push({ id: m.key, name: m.data.name, made: m.data.made, used: m.data.used, paused: m.data.paused, ready: m.data.ready === true, keyId: m.data.keyId ?? null, linesToday: await count(kit, `m:${m.key}`) });
       const groupList = [];
       for (const g of await groups(kit)) groupList.push({ key: g.key, name: g.data.name, short: g.data.short, members: g.data.members ?? [], made: g.data.made === 1, paused: g.data.paused, pausedBy: g.data.pausedBy, told: g.data.told >= NOTICE, allowed: g.data.allowed, linesToday: await count(kit, `g:${g.key}`), readsToday: await count(kit, `r:${g.key}`), guests: (await kit.guests.of(g.key)).map((x) => ({ id: x.id, name: x.name ?? copy.SOMEONE, at: x.at })), guestLinesToday: await count(kit, `gq:${g.key}`) });
-      const waiting = (await kit.store.list<Tap>("taps")).map((t) => ({ id: t.key, machine: t.data.machine, group: t.data.group, at: t.data.at, ask: t.data.ask !== undefined }));
+      const waiting = (await kit.store.list<Tap>("taps")).map((t) => ({ id: t.key, machine: t.data.machine, group: t.data.group, ...(t.data.guest ? { guestGroup: t.data.guest.name } : {}), at: t.data.at, ask: t.data.ask !== undefined }));
       // Open questions, without their words.
       const asking = (await openAsks(kit)).map((a) => ({ id: a.key, machine: a.data.machine, group: a.data.group, at: a.data.at, endAt: a.data.endAt, answers: a.data.answers.length }));
       const asGuest = (await kit.guests.list()).map((g) => ({ ref: g.ref, name: g.name, owner: g.owner }));

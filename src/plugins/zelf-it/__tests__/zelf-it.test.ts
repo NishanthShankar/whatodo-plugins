@@ -1353,6 +1353,8 @@ describe("zelf-it: a made group's info is locked, and renamed from the page", ()
 
 const LAKSHMI = { id: "u-lakshmi", name: "Lakshmi", tail: "4321" };
 const lineOf = (text = "Build done.", machine = "mini") => ({ parts: [text], leftOut: false, hidden: 0, urgent: false, machine });
+/** A machine that was there when its person ticked the group, so it needs no ask of its own. */
+const cleared = (t: Kit, ref: string, ...machineIds: string[]) => t.kit.store.put("guesttap", ref, machineIds, t.kit.now);
 
 describe("zelf-it: as a guest", () => {
   it("is offered the groups of others it is in once, after its first line, as one tick list in its own group", async () => {
@@ -1373,6 +1375,7 @@ describe("zelf-it: as a guest", () => {
     const t = T();
     t.guestGroups.push({ ref: "g1", name: "Thrinish", owner: "Meera", state: "allowed" });
     const m = await machine(t, "mini");
+    await cleared(t, "g1", m.id);
     const id = callId();
     await t.hook(zelfIt, m.hookKey, { op: "send", id, at: String(t.kit.now), to: "thrinish", text1: "Deployed." });
     expect(t.guestSent).toEqual([{ ref: "g1", line: { parts: ["Deployed."], leftOut: false, hidden: 0, urgent: false, machine: "mini" }, callId: id }]);
@@ -1399,10 +1402,42 @@ describe("zelf-it: as a guest", () => {
     expect(t.guestSent).toEqual([]);
   });
 
+  it("the tick lets in the machines there then; a later machine asks its owner once, and goes on Allow", async () => {
+    const t = T();
+    t.guestGroups.push({ ref: "g1", name: "Thrinish", owner: "Meera" });
+    const first = await machine(t, "laptop");
+    await send(t, first.hookKey);
+    await t.answer(zelfIt, t.asked.at(-1)!.ref, 0);
+    const out = await send(t, first.hookKey, { to: "Thrinish", text1: "From the laptop." });
+    expect(t.guestSent.map((x) => x.line.parts[0])).toEqual(["From the laptop."]);
+    expect(out.state).toBe("waiting");
+    // A machine added after the tick.
+    const later = await machine(t, "mini");
+    const id = callId();
+    await t.hook(zelfIt, later.hookKey, { op: "send", id, at: String(t.kit.now), to: "Thrinish", text1: "From the mini." });
+    expect(await t.api(zelfIt, "result", { id })).toMatchObject({ state: "tap" });
+    expect(t.asked.at(-1)).toMatchObject({ options: ["Allow", "Not now"], group: null });
+    expect((await send(t, later.hookKey, { to: "Thrinish" })).state).toBe("tapwaiting");
+    await t.answer(zelfIt, t.asked.at(-1)!.ref, 0);
+    expect(t.guestSent.at(-1)).toMatchObject({ callId: id, line: { parts: ["From the mini."], machine: "mini" } });
+    await t.guestDone(zelfIt, { callId: id, state: "sent", say: "Sent to Thrinish." });
+    expect(await t.api(zelfIt, "result", { id })).toMatchObject({ state: "sent" });
+  });
+
+  it("only its own person's answer to the offer counts", async () => {
+    const t = T();
+    t.guestGroups.push({ ref: "g1", name: "Thrinish", owner: "Meera" });
+    const m = await machine(t);
+    await send(t, m.hookKey);
+    await t.answer(zelfIt, t.asked.at(-1)!.ref, 0, "Asha");
+    expect(t.guestGroups[0].state).toBe("unticked");
+  });
+
   it("keeps its own 3 lines a minute for lines to others' groups too", async () => {
     const t = T();
     t.guestGroups.push({ ref: "g1", name: "Thrinish", owner: "Meera", state: "allowed" });
     const m = await machine(t);
+    await cleared(t, "g1", m.id);
     for (let i = 0; i < 3; i++) await send(t, m.hookKey, { to: "Thrinish" });
     expect((await send(t, m.hookKey, { to: "Thrinish" })).state).toBe("folded");
     expect(t.guestSent).toHaveLength(3);
@@ -1438,13 +1473,13 @@ describe("zelf-it: as the owner of a group with guests", () => {
     await t.guestLine(zelfIt, { key: "x-team", guest: LAKSHMI, line: lineOf("Again.") });
     expect(said(t, from)).toEqual([
       { text: "Lakshmi's agents can now send here too. Anyone can pause zelf-it here with ⏸.", group: "x-team" },
-      { text: "*Lakshmi's mini*\nDeployed.", group: "x-team" },
-      { text: "*Lakshmi's mini*\nAgain.", group: "x-team" },
+      { text: "*Lakshmi (…4321)'s mini*\nDeployed.", group: "x-team" },
+      { text: "*Lakshmi (…4321)'s mini*\nAgain.", group: "x-team" },
     ]);
     expect(((await t.kit.store.get("groups", "x-team")) as { lastLine?: number }).lastLine).toBe(before);
   });
 
-  it("a guest named like the owner gets the last digits of their number, which they can't choose", async () => {
+  it("a guest named like the owner is told apart by the last digits of their number, which every guest label carries", async () => {
     const t = T();
     await allowedIn(t);
     await t.guestLine(zelfIt, { key: "x-team", guest: { id: "u-x", name: "Meera", tail: "9876" }, line: lineOf("Hi.", "laptop") });
