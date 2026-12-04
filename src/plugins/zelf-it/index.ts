@@ -520,10 +520,14 @@ async function guestLabel(kit: Kit, key: string, guest: { id: string; name: stri
   const name = guest.name?.trim() || copy.SOMEONE;
   const others = [kit.person.name ?? "", ...(await kit.guests.of(key)).filter((g) => g.id !== guest.id).map((g) => g.name ?? "")];
   // The whole name, or the first name alone: a guest "Meera" reads like an owner "Meera Krishnan".
-  const first = (n: string) => skeleton(n.trim().split(/\s+/)[0] ?? "");
+  // Titles first are passed over ("Dr GP" is GP), and a name of titles alone is compared whole only.
+  const first = (n: string) => skeleton(n.trim().split(/\s+/).find((w) => !TITLES.has(skeleton(w))) ?? "");
   const clash = others.some((o) => o && (skeleton(o) === skeleton(name) || (first(o) !== "" && first(o) === first(name))));
   return copy.label({ person: clash ? `${name} (…${guest.tail})` : name, machine });
 }
+
+/** Words before a name that are not the name, as `skeleton` reads them. */
+const TITLES = new Set(["dr", "mr", "mrs", "ms", "miss", "prof", "sri", "shri", "smt"].map((t) => skeleton(t)));
 
 /**
  * A name reduced to how it reads: accents and marks off, look-alike letters and digits folded to

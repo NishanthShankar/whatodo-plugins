@@ -5,7 +5,7 @@ All notable changes to this plugin. Format: [Keep a Changelog](https://keepachan
 ## [0.7.1] - 2026-12-04
 
 ### Changed
-- A guest's lines are labelled with their name alone ("Dr GP's GP Air"), as the Maker asked. The last 4 digits of their number come back only where their name, or their first name, reads like the owner's or another guest's, compared by how it reads: accents off, look-alike letters folded (Cyrillic and Greek that look Latin, 0 and o, 1, l and i, rn and m).
+- A guest's lines are labelled with their name alone ("Dr GP's GP Air"), as the Maker asked. The last 4 digits of their number come back only where their name, or their first name, reads like the owner's or another guest's (titles such as Dr, Mr, Mrs, Ms, Miss, Prof, Sri, Shri and Smt passed over, so "Dr GP" is GP), compared by how it reads: accents off, look-alike letters folded (Cyrillic and Greek that look Latin, 0 and o, 1, l and i, rn and m).
 
 ## [0.7.0] - 2026-12-04
 

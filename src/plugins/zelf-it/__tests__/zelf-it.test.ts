@@ -1603,6 +1603,18 @@ describe("zelf-it: as the owner of a group with guests", () => {
     expect(t.sent.at(-1)!.text).toBe("*Dr GP's GP Air*\nHi.");
   });
 
+  it("titles before a name are passed over: Dr GP doesn't clash with Dr Meera, Meera does", async () => {
+    const t = createTestKit({ today: "2026-12-03", hour: 10, person: { name: "Dr Meera Krishnan", timezone: "Asia/Kolkata" } });
+    await allowedIn(t);
+    await t.guestLine(zelfIt, { key: "x-team", guest: { id: "u-gp", name: "Dr GP", tail: "4907" }, line: lineOf("Hi.", "GP Air") });
+    expect(t.sent.at(-1)!.text).toBe("*Dr GP's GP Air*\nHi.");
+    await t.guestLine(zelfIt, { key: "x-team", guest: { id: "u-m", name: "Meera", tail: "5555" }, line: lineOf("Hi.", "mini") });
+    expect(t.sent.at(-1)!.text).toBe("*Meera (…5555)'s mini*\nHi.");
+    t.guestsOf.set("x-team", [{ id: "u-x", name: "Dr. X", at: t.kit.now }]);
+    await t.guestLine(zelfIt, { key: "x-team", guest: { id: "u-y", name: "Dr Y", tail: "7777" }, line: lineOf("Hi.", "mini") });
+    expect(t.sent.at(-1)!.text).toBe("*Dr Y's mini*\nHi.");
+  });
+
   it("refuses when the group is paused, gone or not made, and holds 20 a guest and 40 for all guests, so the owner keeps 20", async () => {
     const t = T();
     await allowedIn(t);
