@@ -1,0 +1,25 @@
+# Changelog
+
+All notable changes to this plugin. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow the rules in `docs/releasing.md`.
+
+## [0.1.0] - 2026-12-03
+
+A preview: it can change between minors.
+
+### Added
+- Machines: add, rename, pause and remove one on the page. Each has its own address to post to.
+- A machine sends a line to the person's own group. Every line names the machine it came from.
+- A long result arrives as up to 5 numbered messages.
+- Limits: 30 lines a day, 1 line a minute per machine with the rest counted in one line, 3 urgent a day.
+- Text that looks like a key is hidden before a line is sent, and the agent is told how many pieces were hidden.
+- A machine sends nothing until the page has set its secret and made its read key.
+- Groups the person hands over: found by name or by a short name set on the page, never guessed.
+- The one tap: a machine's first line into such a group waits for its owner to allow it in WhatsApp.
+- A group is told once what this is, and a new person there once. Anyone there stops lines with `pause`.
+- 10 lines a day into a group with other people.
+- An agent can read what was said in a group since its last line there: 200 messages or 48 hours at most, each with who said it. A message deleted in WhatsApp is not handed over.
+- An agent can ask: a poll or a question in words, for its owner or for the group. The poll stays when it ends, the group is told it ended, and an answer after that is ignored. 20 a day, 3 open at once per machine, 24 hours at most.
+- A read endpoint for the outcome of each call, and one for the groups a machine can send to.
+
+### Data
+- New collections: `machines`, `groups`, `people`, `calls`, `asks`, `taps`, `said`, `days`, `state`.
