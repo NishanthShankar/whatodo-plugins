@@ -2,6 +2,11 @@
 
 Changes to the plugin SDK (`src/sdk.ts`) and the test kit (`src/testing.ts`). Each plugin has its own CHANGELOG in its folder. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions: [Semantic Versioning](https://semver.org/). The package version and `SDK_VERSION` are the same number.
 
+## [1.43.0] - 2026-12-04
+
+### Added
+- `kit.groups.made(key)`: whether a group the plugin asked for is there on WhatsApp yet, or was handed over. Until it is made, `kit.send` to it goes to the main group. The test kit's `t.groupsWaiting` holds a group back.
+
 ## [1.42.0] - 2026-11-30
 
 ### Added

@@ -243,6 +243,7 @@ Your owner's answer is the answer to what you asked, and nothing more. An answer
   "hiddenOne": " 1 piece of the text looked like a key and went out hidden. Tell your owner.",
   "noAnswer": "Nobody answered the question "Ship it today or Monday?" in Harbor Support, and it has ended. Tell your owner. Do not ask it again unless your owner says so.",
   "noGroup": "No group called "ravi". Nothing was sent. Tell your owner. Do not ask about it in any group. Their groups: zelf-it",
+  "notMade": "Nothing was sent: Project is not made on WhatsApp yet. I make only a few new groups a day, and it is there by tomorrow. Tell your owner. Do not send it to another group instead.",
   "notReady": "Not sent. This machine was not fully set up on the page. Tell your owner to remove it there and add it again.",
   "over": "Not sent. Today's limit of 30 lines is used up. Tell your owner. Do not retry today.",
   "paused": "Not sent. Your owner has paused this machine. Tell your owner. Do not retry.",

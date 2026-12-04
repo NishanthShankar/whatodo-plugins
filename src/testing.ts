@@ -133,6 +133,8 @@ export function createTestKit(opts: TestKitOptions = {}) {
   const emitted: { event: string; data: Json; group?: string | null | (string | null)[] }[] = [];
   /** Extra groups that are open, by key. */
   const groups = new Map<string, { name: string; hello: string | null }>();
+  /** Keys of open groups Zelfred has not made yet (the day's new groups are used up). Add a key to hold one back. */
+  const groupsWaiting = new Set<string>();
   /** The extra group the event being handled came from: kit.send defaults to it. */
   let here: string | null = null;
   /**
@@ -336,6 +338,9 @@ export function createTestKit(opts: TestKitOptions = {}) {
       async close(key) {
         groups.delete(key);
       },
+      async made(key) {
+        return groups.has(key) && !groupsWaiting.has(key);
+      },
       async rename(key, name) {
         need("groups", "kit.groups.rename");
         if (!name?.trim() || name.length > 25) throw new Error("kit.groups.rename: give the group a name of 1-25 characters");
@@ -390,6 +395,8 @@ export function createTestKit(opts: TestKitOptions = {}) {
     hooks,
     /** Extra groups that are open: key -> { name, hello }. */
     groups,
+    /** Open groups not made yet: add a key and `kit.groups.made` says false for it. */
+    groupsWaiting,
     removedFiles,
     /** A photo added on the plugin's page: Zelfred holds it and the page passes its id to an action. */
     addFile(id: string, found: { type?: string; size?: number } = {}) {

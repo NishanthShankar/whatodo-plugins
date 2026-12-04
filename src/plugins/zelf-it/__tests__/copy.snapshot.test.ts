@@ -85,6 +85,7 @@ describe("zelf-it copy", () => {
       contextPaused: copy.say.contextPaused({ group: "Harbor Support", by: "Asha" }),
       contextFetched: copy.say.contextFetched(),
       got: copy.say.got(),
+      notMade: copy.say.notMade({ group: "Project" }),
       asked: copy.say.asked({ group: "Harbor Support" }),
       answersOwner: copy.say.answers({ group: "Harbor Support", start: "Ship it today or Monday?", whose: "owner", answers: [{ name: "Asha", owner: false, text: "Monday" }, { name: "Meera", owner: true, text: "Today" }] }),
       answersGroup: copy.say.answers({ group: "Harbor Support", start: "Ship it today or Monday?", whose: "group", answers: [{ name: "Asha", owner: false, text: "Monday" }] }),
