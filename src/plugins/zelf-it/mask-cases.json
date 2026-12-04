@@ -1,0 +1,90 @@
+{
+  "about": "Key hiding: text in, text out, how many pieces hidden. The plugin's mask.ts and the package's mask.mjs (whatodo repo, packages/zelf-it) must both pass every case. The same file sits in both; change both.",
+  "cases": [
+    {
+      "in": "use sk-abcdefghijklmnop1234 now",
+      "out": "use [hidden: looked like a key] now",
+      "hidden": 1
+    },
+    {
+      "in": "ghp_abcdefghijklmnopqrstuvwxyz0123456789",
+      "out": "[hidden: looked like a key]",
+      "hidden": 1
+    },
+    {
+      "in": "AKIAABCDEFGHIJKLMNOP",
+      "out": "[hidden: looked like a key]",
+      "hidden": 1
+    },
+    {
+      "in": "tc_0123456789abcdef0123456789abcdef0123456789abcdef",
+      "out": "[hidden: looked like a key]",
+      "hidden": 1
+    },
+    {
+      "in": "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NSJ9.c2lnbmF0dXJlMTIzNDU",
+      "out": "[hidden: looked like a key]",
+      "hidden": 1
+    },
+    {
+      "in": "x 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08 y",
+      "out": "x [hidden: looked like a key] y",
+      "hidden": 1
+    },
+    {
+      "in": "key wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY12345 here",
+      "out": "key [hidden: looked like a key] here",
+      "hidden": 1
+    },
+    {
+      "in": "two: sk-abcdefghijklmnop1234 and ghp_abcdefghijklmnopqrstuvwxyz0123456789",
+      "out": "two: [hidden: looked like a key] and [hidden: looked like a key]",
+      "hidden": 2
+    },
+    {
+      "in": "Deploy finished at 10:42. 3 pages changed, see https://example.com/pages/about-us-and-our-long-story-of-many-words for the diff.",
+      "out": "Deploy finished at 10:42. 3 pages changed, see https://example.com/pages/about-us-and-our-long-story-of-many-words for the diff.",
+      "hidden": 0
+    },
+    {
+      "in": "commit 5b533b3 on branch feature/a-very-long-branch-name-without-digits",
+      "out": "commit 5b533b3 on branch feature/a-very-long-branch-name-without-digits",
+      "hidden": 0
+    },
+    {
+      "in": "https://example.com/hook?token=9f86d081884c7d659a2feaa0c55ad015a3bf4f1b",
+      "out": "https://example.com/hook?token=[hidden: looked like a key]",
+      "hidden": 1
+    },
+    {
+      "in": "see https://files.example.com/a/Zx81kQp02LmN7vB3cD9eF4gH6jK5tR0w/report.pdf now",
+      "out": "see https://files.example.com/a/[hidden: looked like a key]/report.pdf now",
+      "hidden": 1
+    },
+    {
+      "in": "https://preview.example.com/d/123e4567-e89b-12d3-a456-426614174000/index.html",
+      "out": "https://preview.example.com/d/123e4567-e89b-12d3-a456-426614174000/index.html",
+      "hidden": 0
+    },
+    {
+      "in": "https://preview.example.com/d/f47ac10b-58cc-4372-a567-0e02b2c3d479/index.html",
+      "out": "https://preview.example.com/d/[hidden: looked like a key]/index.html",
+      "hidden": 1
+    },
+    {
+      "in": "run 3d6f4e2a-9b1c-4f7e-8a2d-5c0b7e9f1a34 failed",
+      "out": "run [hidden: looked like a key] failed",
+      "hidden": 1
+    },
+    {
+      "in": "id 00000000-0000-0000-0000-000000000000",
+      "out": "id 00000000-0000-0000-0000-000000000000",
+      "hidden": 0
+    },
+    {
+      "in": "id 9b2f1c3e-7a4d-4e8b-b6c5-d1e2f3a4b5c6 and id 11111111-2222-3333-4444-555555555555",
+      "out": "id [hidden: looked like a key] and id 11111111-2222-3333-4444-555555555555",
+      "hidden": 1
+    }
+  ]
+}
