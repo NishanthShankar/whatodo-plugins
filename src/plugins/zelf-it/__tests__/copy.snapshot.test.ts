@@ -112,6 +112,7 @@ describe("zelf-it copy", () => {
       nameNeeded: copy.errors.nameNeeded(),
       nameTaken: copy.errors.nameTaken({ name: "laptop" }),
       tooMany: copy.errors.tooMany({ max: 5 }),
+      madeToday: copy.errors.madeToday({ max: 2 }),
       noSuchMachine: copy.errors.noSuchMachine(),
       keyNeeded: copy.errors.keyNeeded(),
       noSuchGroup: copy.errors.noSuchGroup(),

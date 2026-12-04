@@ -223,5 +223,6 @@ export const errors = {
   groupNameNeeded: msg(["Give the group a name."]),
   identifierNeeded: msg(["Give the group an identifier: a word that means this group and no other."]),
   tooManyGroups: msg<{ max: number }>([({ max }) => `That is ${max} groups made here, the most I keep. Stop using one first.`]),
+  madeToday: msg<{ max: number }>([({ max }) => `That is ${max} new groups today, the most I make in a day for one person. Make this one tomorrow.`]),
   tooManyMembers: msg<{ max: number }>([({ max }) => `That is more than ${max} names. Keep the ones your agent will be told about.`]),
 };

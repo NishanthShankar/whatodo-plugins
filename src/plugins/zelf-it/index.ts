@@ -51,6 +51,7 @@ import { masked } from "./mask";
  *                                   moves into the call's outcome, and is cleared once the machine has it.
  *   days/<day>:asks                 questions asked that day by this person. sort = day
  *   days/<day>:askover              1 once the own group was told the day's questions are used up. sort = day
+ *   days/<day>:made                 groups made from the page that day. sort = day
  *   state/taught                    1 once the first line was explained in words
  */
 
@@ -915,11 +916,13 @@ export default definePlugin({
         const people = cleanMembers(members);
         const all = await groups(kit);
         if (all.filter((g) => g.data.made === 1).length >= LIMITS.madeGroups) throw new Error(copy.errors.tooManyGroups({ max: LIMITS.madeGroups }));
+        if ((await count(kit, "made")) >= LIMITS.madeGroupsPerDay) throw new Error(copy.errors.madeToday({ max: LIMITS.madeGroupsPerDay }));
         const base = `z-${plain(id).replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 28) || "group"}`;
         const key = all.some((g) => g.key === base) ? `${base}-${kit.id().toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 6)}` : base;
         // Locked: its description carries a line people paste into their agents, so only the person and I may change it (the Maker, 2026-12-04).
         await kit.groups.open(key, { name: clean, hello: copy.madeHello({ members: people }), lockInfo: true });
         await saveGroup(kit, key, { name: clean, short: id, members: people, paused: false, pausedBy: null, told: 0, allowed: [], made: 1 });
+        await bump(kit, "made");
         return { key };
       },
       /**

@@ -25,6 +25,12 @@ export const LIMITS = {
   askVotes: 50,
   /** Groups made from the page. Zelfred makes only a few new groups a day, for everyone. */
   madeGroups: 20,
+  /**
+   * Groups made from the page in one day, per person. Zelfred's own cap is shared by every app
+   * and every person (about 5 a day), so one person's page can't use it all. The builder's
+   * number, not yet the Maker's.
+   */
+  madeGroupsPerDay: 2,
   /** Names kept as a group's members. */
   membersPerGroup: 20,
   /** Characters of a question shown in the line that says it ended. */
@@ -120,5 +126,6 @@ export const LIMIT_LIST: { what: string; limit: string }[] = [
   { what: "Over a limit", limit: "The command is refused with words, and you get one line that day in your own group" },
   { what: "Machines", limit: "5" },
   { what: "Groups made from the page", limit: "20. A new group can take until the next day: Zelfred makes only a few a day" },
+  { what: "Groups made from the page in one day", limit: "2" },
   { what: "Members named for a group", limit: "20" },
 ];

@@ -1269,8 +1269,23 @@ describe("zelf-it: a group made from the page", () => {
   it("caps the groups made and the names kept", async () => {
     const t = T();
     await expect(t.act(zelfIt, "createGroup", { name: "P", identifier: "p", members: Array.from({ length: 21 }, (_, i) => `Person ${i}`) })).rejects.toThrow("more than 20 names");
-    for (let i = 0; i < LIMITS.madeGroups; i++) await t.act(zelfIt, "createGroup", { name: "P", identifier: `p${i}` });
+    // 2 a day, so over 10 days.
+    for (let i = 0; i < LIMITS.madeGroups; i++) {
+      t.setToday(`2026-12-${String(1 + Math.floor(i / LIMITS.madeGroupsPerDay)).padStart(2, "0")}`);
+      await t.act(zelfIt, "createGroup", { name: "P", identifier: `p${i}` });
+    }
+    t.setToday("2026-12-20");
     await expect(t.act(zelfIt, "createGroup", { name: "P", identifier: "one-more" })).rejects.toThrow("20 groups");
+  });
+
+  it("makes 2 groups a day from the page, then says to make the next one tomorrow", async () => {
+    const t = T();
+    await t.act(zelfIt, "createGroup", { name: "A", identifier: "a" });
+    await t.act(zelfIt, "createGroup", { name: "B", identifier: "b" });
+    await expect(t.act(zelfIt, "createGroup", { name: "C", identifier: "c" })).rejects.toThrow("Make this one tomorrow");
+    t.setToday("2026-11-16");
+    await t.act(zelfIt, "createGroup", { name: "C", identifier: "c" });
+    expect([...t.groups.keys()].filter((k) => k.startsWith("z-"))).toHaveLength(3);
   });
 
   it("a line to a made group goes through the tap and the notice like any other", async () => {

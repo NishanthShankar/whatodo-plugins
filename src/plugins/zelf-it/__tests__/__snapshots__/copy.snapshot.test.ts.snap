@@ -109,10 +109,15 @@ exports[`zelf-it copy > errors on the page, and the limits under Info 1`] = `
       "what": "Groups made from the page",
     },
     {
+      "limit": "2",
+      "what": "Groups made from the page in one day",
+    },
+    {
       "limit": "20",
       "what": "Members named for a group",
     },
   ],
+  "madeToday": "That is 2 new groups today, the most I make in a day for one person. Make this one tomorrow.",
   "nameNeeded": "Give the machine a name.",
   "nameTaken": "There is already a machine called laptop.",
   "noSuchGroup": "That group is no longer here.",
