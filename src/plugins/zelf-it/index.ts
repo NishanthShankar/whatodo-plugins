@@ -291,12 +291,19 @@ async function find(kit: Kit, to: string): Promise<Target | null> {
   return fits.length === 1 ? target(fits[0]) : null;
 }
 
-/** The one group of someone else's that `to` names, among those this person may send to as a guest. Never a guess. */
+/**
+ * The one group of someone else's that `to` names, among those this person may send to as a
+ * guest: by the group's name, else by its owner ("send this to nishanth"), whole name or first.
+ * Never a guess: two that fit find nothing.
+ */
 async function findGuest(kit: Kit, to: string): Promise<GuestGroup | null> {
   const want = plain(to);
   if (!want) return null;
-  const fits = (await kit.guests.list()).filter((g) => plain(g.name) === want);
-  return fits.length === 1 ? fits[0] : null;
+  const all = await kit.guests.list();
+  const byName = all.filter((g) => plain(g.name) === want);
+  if (byName.length) return byName.length === 1 ? byName[0] : null;
+  const byOwner = all.filter((g) => g.owner !== null && answersTo(g.owner, want));
+  return byOwner.length === 1 ? byOwner[0] : null;
 }
 
 /** Whether a line can reach `target` now. The own group and a handed-over group are there; one made from the page may still be waiting. */
@@ -611,7 +618,7 @@ async function closeAsksIn(kit: Kit, key: string, why: "paused" | "gone"): Promi
 
 export default definePlugin({
   id: "zelf-it",
-  version: "0.5.0",
+  version: "0.5.1",
   sdk: "1",
   name: "zelf-it",
   icon: "📟",

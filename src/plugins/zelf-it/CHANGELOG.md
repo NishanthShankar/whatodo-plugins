@@ -2,6 +2,11 @@
 
 All notable changes to this plugin. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow the rules in `docs/releasing.md`.
 
+## [0.5.1] - 2026-12-04
+
+### Added
+- A guest's agent finds a group of someone else's by its owner too ("send this to nishanth"), when exactly one such group fits.
+
 ## [0.5.0] - 2026-12-04
 
 ### Added

@@ -1433,6 +1433,20 @@ describe("zelf-it: as a guest", () => {
     expect(t.guestGroups[0].state).toBe("unticked");
   });
 
+  it("finds a group of someone else's by its owner's name too, and never guesses between two", async () => {
+    const t = T();
+    t.guestGroups.push({ ref: "g1", name: "Thrinish", owner: "Nishanth Shankar", state: "allowed" });
+    const m = await machine(t);
+    await cleared(t, "g1", m.id);
+    await send(t, m.hookKey, { to: "nishanth", text1: "To him." });
+    expect(t.guestSent.at(-1)).toMatchObject({ ref: "g1", line: { parts: ["To him."] } });
+    t.guestGroups.push({ ref: "g2", name: "Ops", owner: "Nishanth Shankar", state: "allowed" });
+    await cleared(t, "g2", m.id);
+    later(t, 1);
+    expect((await send(t, m.hookKey, { to: "Nishanth" })).state).toBe("nogroup");
+    expect(t.guestSent).toHaveLength(1);
+  });
+
   it("keeps its own 3 lines a minute for lines to others' groups too", async () => {
     const t = T();
     t.guestGroups.push({ ref: "g1", name: "Thrinish", owner: "Meera", state: "allowed" });
