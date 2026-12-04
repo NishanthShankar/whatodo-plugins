@@ -161,7 +161,9 @@ export function createTestKit(opts: TestKitOptions = {}) {
   const guestGroups: (GuestGroup & { state?: "allowed" | "unticked" | "removed" | "left" })[] = [];
   const guestSent: { ref: string; line: GuestLine; callId: string }[] = [];
   const guestsOf = new Map<string, { id: string; name: string | null; at: number }[]>();
-  const pub = (g: GuestGroup): GuestGroup => ({ ref: g.ref, name: g.name, owner: g.owner });
+  const pub = (g: GuestGroup): GuestGroup => ({ ref: g.ref, name: g.name, owner: g.owner, short: g.short ?? null, members: [...(g.members ?? [])] });
+  /** What each of this install's own groups told guests it answers to (`kit.guests.describe`). */
+  const guestDescribed = new Map<string, { short: string | null; members: string[] }>();
   const need = (permission: "hooks" | "groups" | "share" | "links" | "photos" | "parcels" | "sort" | "mail" | "guests", what: string) => {
     if (current && !current.permissions?.includes(permission)) throw new Error(`${current.id}: ${what} needs the "${permission}" permission`);
   };
@@ -385,6 +387,10 @@ export function createTestKit(opts: TestKitOptions = {}) {
         need("guests", "kit.guests.remove");
         guestsOf.set(key, (guestsOf.get(key) ?? []).filter((g) => g.id !== guestId));
       },
+      async describe(key, about) {
+        need("guests", "kit.guests.describe");
+        guestDescribed.set(key, { short: about.short ?? null, members: [...about.members] });
+      },
     },
     time: {
       // The kit's own moment is "today"; any other instant is worked out from the clock (at UTC, as `now` is).
@@ -441,6 +447,8 @@ export function createTestKit(opts: TestKitOptions = {}) {
     guestSent,
     /** The guests of this install's own groups, by key. */
     guestsOf,
+    /** What each own group told guests it answers to, by key. */
+    guestDescribed,
     removedFiles,
     /** A photo added on the plugin's page: Zelfred holds it and the page passes its id to an action. */
     addFile(id: string, found: { type?: string; size?: number } = {}) {

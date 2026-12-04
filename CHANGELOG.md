@@ -2,6 +2,11 @@
 
 Changes to the plugin SDK (`src/sdk.ts`) and the test kit (`src/testing.ts`). Each plugin has its own CHANGELOG in its folder. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions: [Semantic Versioning](https://semver.org/). The package version and `SDK_VERSION` are the same number.
 
+## [1.47.0] - 2026-12-04
+
+### Added
+- `kit.guests.describe(key, { short, members })`: an owner's install tells guests' side what else finds a group, its identifier and the people in it as the person typed them. `GuestGroup` carries `short` and `members`. The test kit keeps them in `t.guestDescribed`.
+
 ## [1.46.0] - 2026-12-04
 
 ### Added

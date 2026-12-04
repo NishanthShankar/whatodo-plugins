@@ -1433,18 +1433,45 @@ describe("zelf-it: as a guest", () => {
     expect(t.guestGroups[0].state).toBe("unticked");
   });
 
-  it("finds a group of someone else's by its owner's name too, and never guesses between two", async () => {
+  it("finds a group of someone else's by the people its owner listed in it, never by who made it", async () => {
     const t = T();
-    t.guestGroups.push({ ref: "g1", name: "Thrinish", owner: "Nishanth Shankar", state: "allowed" });
+    t.guestGroups.push({ ref: "g1", name: "Thrinish", owner: "Nishanth", state: "allowed", members: ["Gayathri", "Nishanth"] });
     const m = await machine(t);
     await cleared(t, "g1", m.id);
     await send(t, m.hookKey, { to: "nishanth", text1: "To him." });
     expect(t.guestSent.at(-1)).toMatchObject({ ref: "g1", line: { parts: ["To him."] } });
-    t.guestGroups.push({ ref: "g2", name: "Ops", owner: "Nishanth Shankar", state: "allowed" });
+    // A group he made, with no "Nishanth" among its people, is not a candidate.
+    t.guestGroups.push({ ref: "g2", name: "Ops", owner: "Nishanth", state: "allowed", members: ["Ravi"] });
     await cleared(t, "g2", m.id);
     later(t, 1);
-    expect((await send(t, m.hookKey, { to: "Nishanth" })).state).toBe("nogroup");
-    expect(t.guestSent).toHaveLength(1);
+    await send(t, m.hookKey, { to: "Nishanth", text1: "Again." });
+    expect(t.guestSent.at(-1)).toMatchObject({ ref: "g1" });
+  });
+
+  it("counts candidates over its own groups and others' together: two that fit send nothing", async () => {
+    const t = T();
+    t.guestGroups.push({ ref: "g1", name: "Thrinish", owner: "Nishanth", state: "allowed", members: ["Nishanth"] });
+    const m = await machine(t);
+    await cleared(t, "g1", m.id);
+    const g = (await t.act(zelfIt, "createGroup", { name: "Home", identifier: "home", members: "Nishanth" })) as { key: string };
+    expect(g.key).toBeTruthy();
+    const out = await send(t, m.hookKey, { to: "nishanth" });
+    expect(out.state).toBe("nogroup");
+    expect(t.guestSent).toEqual([]);
+    // An identifier means one group anywhere.
+    t.guestGroups[0].short = "thrinish";
+    await send(t, m.hookKey, { to: "thrinish" });
+    expect(t.guestSent.at(-1)).toMatchObject({ ref: "g1" });
+  });
+
+  it("as an owner, tells guests' side what finds each group whenever its identifier or people change", async () => {
+    const t = T();
+    const { key } = (await t.act(zelfIt, "createGroup", { name: "Thrinish", identifier: "thrinish", members: "Gayathri" })) as { key: string };
+    expect(t.guestDescribed.get(key)).toEqual({ short: "thrinish", members: ["Gayathri"] });
+    await t.act(zelfIt, "setMembers", { key, members: "Gayathri, Nishanth" });
+    expect(t.guestDescribed.get(key)).toEqual({ short: "thrinish", members: ["Gayathri", "Nishanth"] });
+    await t.act(zelfIt, "nameGroup", { key, short: "" });
+    expect(t.guestDescribed.get(key)).toEqual({ short: null, members: ["Gayathri", "Nishanth"] });
   });
 
   it("keeps its own 3 lines a minute for lines to others' groups too", async () => {

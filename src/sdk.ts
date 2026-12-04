@@ -16,7 +16,7 @@
  * The SDK's own version. Plugins are written against a major version; Zelfred refuses a
  * plugin whose `sdk` major differs from the one it runs.
  */
-export const SDK_VERSION = "1.46.0";
+export const SDK_VERSION = "1.47.0";
 
 /**
  * How much a plugin costs the platform to run (not its price): 1 = no or low cost,
@@ -349,6 +349,12 @@ export interface Kit {
     of(key: string): Promise<{ id: string; name: string | null; at: number }[]>;
     /** As an owner: take a guest off the group for `key`. They are not offered it again. */
     remove(key: string, guestId: string): Promise<void>;
+    /**
+     * As an owner: what else finds the group for `key` from a guest's side: its identifier and
+     * the names of the people in it, as the person typed them. Guests see them in `list` and
+     * may find the group by them. Since SDK 1.47.0.
+     */
+    describe(key: string, about: { short: string | null; members: string[] }): Promise<void>;
   };
   /**
    * Shared pages: addresses of this install that anyone can open in a browser without signing
@@ -759,6 +765,10 @@ export interface GuestGroup {
   name: string;
   /** Its owner's name, when Zelfred knows it. */
   owner: string | null;
+  /** Its identifier, as its owner's install described it (`describe`). Since SDK 1.47.0. */
+  short?: string | null;
+  /** The people in it, as its owner typed them. Since SDK 1.47.0. */
+  members?: string[];
 }
 
 /** A line a guest's install hands over. The text is already in parts. Since SDK 1.46.0. */

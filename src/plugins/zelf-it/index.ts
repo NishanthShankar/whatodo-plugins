@@ -266,7 +266,7 @@ async function destinations(kit: Kit, scope: (string | null)[] | null = null): P
   if (!scope || scope.includes(null)) out.push({ name: copy.OWN_GROUP, own: true });
   for (const g of await groups(kit)) if (!scope || scope.includes(g.key)) out.push({ name: g.data.name, own: false, ...(g.data.short ? { short: g.data.short } : {}), ...(g.data.members?.length ? { members: g.data.members } : {}) });
   // Groups of others this person sends to as a guest. A key scoped to some groups sees none of them.
-  if (!scope) for (const g of await kit.guests.list()) out.push({ name: g.name, own: false, owner: g.owner ?? "someone else" });
+  if (!scope) for (const g of await kit.guests.list()) out.push({ name: g.name, own: false, owner: g.owner ?? "someone else", ...(g.short ? { short: g.short } : {}), ...(g.members?.length ? { members: g.members } : {}) });
   return out;
 }
 /** How a group is named in a refusal's list: its identifier first, then its name and who is in it. */
@@ -275,36 +275,43 @@ const listed = (d: { name: string; short?: string; members?: string[]; owner?: s
 /** A member answers to their whole name and to their first name. */
 const answersTo = (member: string, want: string) => plain(member) === want || plain(member).split(" ")[0] === want;
 
+
 /**
- * The one group `to` names, or null. Never a guess: a name that fits no group, or two, finds
- * nothing. A group answers to its identifier first, which means one group only; then to its
- * own name and to the people in it ("tell asha"), when exactly one group fits.
+ * The groups of someone else's that `to` names, among those this person may send to as a
+ * guest, by the same rules as their own groups: its identifier first, then its name and the
+ * people its owner says are in it. Who made a group has nothing to do with it (the Maker,
+ * 2026-12-04).
  */
-async function find(kit: Kit, to: string): Promise<Target | null> {
+async function guestFits(kit: Kit, to: string): Promise<{ byId: GuestGroup[]; fits: GuestGroup[] }> {
   const want = plain(to);
-  if (!want || copy.OWN_GROUP_WORDS.includes(want)) return { own: true, name: copy.OWN_GROUP };
-  const all = await groups(kit);
-  const target = (g: { key: string; data: Group }): Target => ({ own: false, key: g.key, name: g.data.name, group: g.data });
-  const byId = all.filter((g) => g.data.short !== null && plain(g.data.short) === want);
-  if (byId.length) return byId.length === 1 ? target(byId[0]) : null;
-  const fits = all.filter((g) => plain(g.data.name) === want || (g.data.members ?? []).some((m) => answersTo(m, want)));
-  return fits.length === 1 ? target(fits[0]) : null;
+  if (!want) return { byId: [], fits: [] };
+  const all = await kit.guests.list();
+  return {
+    byId: all.filter((g) => !!g.short && plain(g.short) === want),
+    fits: all.filter((g) => plain(g.name) === want || (g.members ?? []).some((m) => answersTo(m, want))),
+  };
 }
 
 /**
- * The one group of someone else's that `to` names, among those this person may send to as a
- * guest: by the group's name, else by its owner ("send this to nishanth"), whole name or first.
- * Never a guess: two that fit find nothing.
+ * Where `to` goes, across the person's own groups and the ones they are a guest in: the one
+ * group that fits, never a guess. An identifier means one group anywhere; otherwise a name or a
+ * person in exactly one group, counted over both kinds.
  */
-async function findGuest(kit: Kit, to: string): Promise<GuestGroup | null> {
+async function resolve(kit: Kit, to: string): Promise<{ own: Target } | { guest: GuestGroup } | null> {
   const want = plain(to);
-  if (!want) return null;
-  const all = await kit.guests.list();
-  const byName = all.filter((g) => plain(g.name) === want);
-  if (byName.length) return byName.length === 1 ? byName[0] : null;
-  const byOwner = all.filter((g) => g.owner !== null && answersTo(g.owner, want));
-  return byOwner.length === 1 ? byOwner[0] : null;
+  if (!want || copy.OWN_GROUP_WORDS.includes(want)) return { own: { own: true, name: copy.OWN_GROUP } };
+  const all = await groups(kit);
+  const target = (g: { key: string; data: Group }): Target => ({ own: false, key: g.key, name: g.data.name, group: g.data });
+  const guest = await guestFits(kit, to);
+  const ownById = all.filter((g) => g.data.short !== null && plain(g.data.short) === want);
+  if (ownById.length + guest.byId.length) return ownById.length + guest.byId.length !== 1 ? null : ownById.length ? { own: target(ownById[0]) } : { guest: guest.byId[0] };
+  const ownFits = all.filter((g) => plain(g.data.name) === want || (g.data.members ?? []).some((m) => answersTo(m, want)));
+  if (ownFits.length + guest.fits.length !== 1) return null;
+  return ownFits.length ? { own: target(ownFits[0]) } : { guest: guest.fits[0] };
 }
+
+/** Tell guests' side what else finds a group: its identifier and its people, as the person typed them. */
+const describe = (kit: Kit, key: string, g: Pick<Group, "short" | "members">) => kit.guests.describe(key, { short: g.short, members: g.members ?? [] });
 
 /** Whether a line can reach `target` now. The own group and a handed-over group are there; one made from the page may still be waiting. */
 const isMade = async (kit: Kit, target: Target) => target.own || target.group.made !== 1 || (await kit.groups.made(target.key));
@@ -499,12 +506,10 @@ async function guestLabel(kit: Kit, key: string, guest: { id: string; name: stri
  * the one tap, may read it. A paused or removed machine never gets here.
  */
 async function readGroup(kit: Kit, machineId: string, to: string): Promise<{ state: State; say: string; read?: string }> {
-  const target = await find(kit, to);
-  if (!target) {
-    const guest = await findGuest(kit, to);
-    if (guest) return { state: "guestnoread", say: copy.say.guestNoRead({ group: guest.name, owner: guest.owner }) };
-    return { state: "nogroup", say: copy.say.noGroup({ to, groups: (await destinations(kit)).map(listed) }) };
-  }
+  const where = await resolve(kit, to);
+  if (where && "guest" in where) return { state: "guestnoread", say: copy.say.guestNoRead({ group: where.guest.name, owner: where.guest.owner }) };
+  const target = where ? where.own : null;
+  if (!target) return { state: "nogroup", say: copy.say.noGroup({ to, groups: (await destinations(kit)).map(listed) }) };
   if (target.own) return { state: "own", say: copy.say.contextOwn() };
   if (!(await isMade(kit, target))) return { state: "notmade", say: copy.say.notMade({ group: target.name }) };
   // Before the group was told nothing is kept, and before the tap this machine has no leave: one answer for both.
@@ -618,7 +623,7 @@ async function closeAsksIn(kit: Kit, key: string, why: "paused" | "gone"): Promi
 
 export default definePlugin({
   id: "zelf-it",
-  version: "0.5.1",
+  version: "0.6.0",
   sdk: "1",
   name: "zelf-it",
   icon: "📟",
@@ -710,6 +715,11 @@ export default definePlugin({
     if (isSaidRef(event.ref)) await kit.store.delete("said", event.ref.said);
   },
 
+  /** Groups from before 0.6.0 tell guests' side once what else finds them. */
+  async onUpgrade(_from, kit) {
+    for (const g of await groups(kit)) await describe(kit, g.key, g.data);
+  },
+
   async onGroup(event, kit) {
     if (event.kind === "joined") {
       const had = await kit.store.get<Group>("groups", event.key);
@@ -762,10 +772,10 @@ export default definePlugin({
     if (f.op !== "send" && f.op !== "ask") return done("unknown", copy.say.unknownOp());
 
     const to = (f.to ?? "").trim();
-    const target = await find(kit, to);
-    const guest = target && !target.own ? null : await findGuest(kit, to);
+    const where = await resolve(kit, to);
     // A group of someone else's this person may send to as a guest.
-    if (!target && guest) return sendAsGuest(kit, id, machineId, machine, guest, f, done);
+    if (where && "guest" in where) return sendAsGuest(kit, id, machineId, machine, where.guest, f, done);
+    const target = where ? where.own : null;
     if (!target) return done("nogroup", copy.say.noGroup({ to, groups: (await destinations(kit)).map(listed) }));
     // A group made from the page may not be there yet. Until it is, a line for it would land in
     // the person's own group: refused, with nothing held, counted or marked.
@@ -1131,12 +1141,15 @@ export default definePlugin({
         const clean = cleanName(short, 30);
         if (clean && (await identifierTaken(kit, clean, String(key)))) throw new Error(copy.errors.shortTaken({ short: clean }));
         await saveGroup(kit, String(key), { ...g, short: clean || null });
+        await describe(kit, String(key), { ...g, short: clean || null });
       },
       /** Who is in a group, by the names the person calls them. "tell asha" finds the one group Asha is in. */
       async setMembers(kit, { key, members }) {
         const g = await kit.store.get<Group>("groups", String(key));
         if (!g) throw new Error(copy.errors.noSuchGroup());
-        await saveGroup(kit, String(key), { ...g, members: cleanMembers(members) });
+        const people = cleanMembers(members);
+        await saveGroup(kit, String(key), { ...g, members: people });
+        await describe(kit, String(key), { ...g, members: people });
       },
       /**
        * A new WhatsApp group, made by Zelfred with the person in it, for an agent to send to. Its
@@ -1158,6 +1171,7 @@ export default definePlugin({
         // Locked: its description carries a line people paste into their agents, so only the person and I may change it (the Maker, 2026-12-04).
         await kit.groups.open(key, { name: clean, hello: copy.madeHello({ members: people }), lockInfo: true });
         await saveGroup(kit, key, { name: clean, short: id, members: people, paused: false, pausedBy: null, told: 0, allowed: [], made: 1 });
+        await describe(kit, key, { short: id, members: people });
         await bump(kit, "made");
         return { key };
       },

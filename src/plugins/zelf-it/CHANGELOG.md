@@ -2,6 +2,12 @@
 
 All notable changes to this plugin. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow the rules in `docs/releasing.md`.
 
+## [0.6.0] - 2026-12-04
+
+### Changed
+- A guest finds a group of someone else's by the same rules as their own groups: its identifier, its name, or a person its owner listed in "Who is in it". Who made a group plays no part (the Maker: "who created has nothing to do with becoming a candidate"), so the owner-name match of 0.5.1 is gone. Candidates are counted over the person's own groups and the ones they are a guest in together: exactly one sends, none or several send nothing.
+- Each group tells guests' side its identifier and people whenever they change, and once on upgrade for older groups (SDK 1.47.0).
+
 ## [0.5.1] - 2026-12-04
 
 ### Added
