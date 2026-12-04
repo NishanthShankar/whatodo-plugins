@@ -519,7 +519,9 @@ async function offerGuests(kit: Kit): Promise<number> {
 async function guestLabel(kit: Kit, key: string, guest: { id: string; name: string | null; tail: string }, machine: string): Promise<string> {
   const name = guest.name?.trim() || copy.SOMEONE;
   const others = [kit.person.name ?? "", ...(await kit.guests.of(key)).filter((g) => g.id !== guest.id).map((g) => g.name ?? "")];
-  const clash = others.some((o) => o && skeleton(o) === skeleton(name));
+  // The whole name, or the first name alone: a guest "Meera" reads like an owner "Meera Krishnan".
+  const first = (n: string) => skeleton(n.trim().split(/\s+/)[0] ?? "");
+  const clash = others.some((o) => o && (skeleton(o) === skeleton(name) || (first(o) !== "" && first(o) === first(name))));
   return copy.label({ person: clash ? `${name} (…${guest.tail})` : name, machine });
 }
 
