@@ -120,6 +120,11 @@
       "in": "https://example.com/people/@asha/posts",
       "out": "https://example.com/people/@asha/posts",
       "hidden": 0
+    },
+    {
+      "in": "https://app.example.com/login?next=https://u:pw1234@db.example.com/x",
+      "out": "https://app.example.com/login?next=https://u:[hidden: looked like a key]@db.example.com/x",
+      "hidden": 1
     }
   ]
 }

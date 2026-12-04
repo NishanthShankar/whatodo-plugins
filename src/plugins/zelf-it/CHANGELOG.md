@@ -2,6 +2,11 @@
 
 All notable changes to this plugin. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow the rules in `docs/releasing.md`.
 
+## [0.2.5] - 2026-12-04
+
+### Fixed
+- A password in a link that sits inside another link's address (`?next=https://user:pass@host`) is hidden too.
+
 ## [0.2.4] - 2026-12-04
 
 ### Changed

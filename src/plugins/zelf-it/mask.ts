@@ -31,6 +31,8 @@ const URL_RE = /https?:\/\/[^\s<>"']+/g;
  * A password before the @ is always hidden, however short; a user name is checked like any piece.
  */
 const AUTHORITY = /^(https?:\/\/)([^/?#\s]*)/;
+/** `user:password@` after a `://` that is not at the start of a link, with the password not yet hidden. */
+const INNER_LOGIN = /(?<=.)(:\/\/[^\s/?#@:]*):(?!\[hidden)([^\s/?#@]+)@/g;
 const URL_PIECE = /[A-Za-z0-9+_-]{32,}/g;
 
 /** The text with every key-like run hidden, and how many runs were hidden. */
@@ -54,7 +56,9 @@ export function masked(text: string): { text: string; hidden: number } {
     done += runs(out.slice(at, m.index), LONG_RUN) + head + runs(m[0].slice(whole.length), URL_PIECE);
     at = m.index + m[0].length;
   }
-  return { text: done + runs(out.slice(at), LONG_RUN), hidden };
+  // A login inside a link that sits in another link's address (?next=https://user:pass@host).
+  done = (done + runs(out.slice(at), LONG_RUN)).replace(INNER_LOGIN, (_, before: string) => `${before}:${hide()}@`);
+  return { text: done, hidden };
 }
 
 export const mask = (text: string): string => masked(text).text;
