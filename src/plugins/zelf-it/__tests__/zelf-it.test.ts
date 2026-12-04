@@ -1222,22 +1222,36 @@ describe("zelf-it: a question in a group with members", () => {
 describe("zelf-it: a group made from the page", () => {
   it("is made by Zelfred with the person in it, says that I add nobody, and starts not told", async () => {
     const t = T();
-    const out = (await t.act(zelfIt, "createGroup", { name: "Project", identifier: "Design Review", members: "Asha, Ravi Kumar, asha" })) as { key: string };
+    const out = (await t.act(zelfIt, "createGroup", { name: "Project", identifier: "Design Review", about: "Asha and *Ravi Kumar*,\nthe design work" })) as { key: string };
     expect(out.key).toBe("z-design-review");
     const made = t.groups.get("z-design-review")!;
     expect(made.name).toBe("Project");
-    expect(made.hello).toContain("Add Asha and Ravi Kumar here yourself");
+    expect(made.hello).toContain("Add the people it is for here yourself");
     expect(made.hello).toContain("I never add anyone");
-    const page = (await t.load(zelfIt)) as { groups: { key: string; short: string; members: string[]; made: boolean; told: boolean }[] };
-    expect(page.groups[0]).toMatchObject({ key: "z-design-review", short: "Design Review", members: ["Asha", "Ravi Kumar"], made: true, told: false });
+    const page = (await t.load(zelfIt)) as { groups: { key: string; short: string; about: string; made: boolean; told: boolean }[] };
+    // One line, WhatsApp's marks out.
+    expect(page.groups[0]).toMatchObject({ key: "z-design-review", short: "Design Review", about: "Asha and Ravi Kumar, the design work", made: true, told: false });
   });
 
-  it("is found by its identifier, its name, or a person in it; never by a guess", async () => {
+  it("a people list from before is read as the note, word for word, and saving replaces it", async () => {
+    const t = T();
+    await t.group(zelfIt, "joined", "x-team", "Harbor Support");
+    await t.kit.store.put("groups", "x-team", { name: "Harbor Support", short: null, members: ["Gayathri", "Nishanth"], paused: false, pausedBy: null, told: 0, allowed: [] }, "harbor support");
+    const page = (await t.load(zelfIt)) as { groups: { about: string }[] };
+    expect(page.groups[0].about).toBe("Gayathri, Nishanth");
+    const m = await machine(t);
+    expect((await send(t, m.hookKey, { to: "nishanth" })).state).toBe("tap");
+    await t.act(zelfIt, "setAbout", { key: "x-team", about: "release notes" });
+    expect(((await t.kit.store.get("groups", "x-team")) as { members?: string[]; about: string })).toMatchObject({ about: "release notes" });
+    expect(((await t.kit.store.get("groups", "x-team")) as { members?: string[] }).members).toBeUndefined();
+  });
+
+  it("is found by its identifier, its name, or a whole word of its note; never by a guess or part of a word", async () => {
     const t = T();
     const m = await machine(t);
-    await t.act(zelfIt, "createGroup", { name: "Project", identifier: "design-review", members: ["Asha", "Ravi Kumar"] });
+    await t.act(zelfIt, "createGroup", { name: "Project", identifier: "design-review", about: "Asha, Ravi Kumar" });
     await t.group(zelfIt, "joined", "x-team", "Harbor Support");
-    await t.act(zelfIt, "setMembers", { key: "x-team", members: "Ravi Kumar, Lakshmi" });
+    await t.act(zelfIt, "setAbout", { key: "x-team", about: "Ravi Kumar, Lakshmi. Releases" });
     // Each finds the same one group: the first line waits for the tap, the others are told it is waiting.
     const states = [];
     for (const to of ["design-review", "Project", "asha", "Asha"]) states.push((await send(t, m.hookKey, { to })).state);
@@ -1248,8 +1262,12 @@ describe("zelf-it: a group made from the page", () => {
     // Ravi is in both: refused, with every group named with its people.
     const ravi = await send(t, m.hookKey, { to: "ravi" });
     expect(ravi.state).toBe("nogroup");
-    expect(ravi.say).toContain("design-review (Project), with Asha, Ravi Kumar");
-    expect(ravi.say).toContain("Harbor Support, with Ravi Kumar, Lakshmi");
+    expect(ravi.say).toContain("design-review (Project): Asha, Ravi Kumar");
+    expect(ravi.say).toContain("Harbor Support: Ravi Kumar, Lakshmi. Releases");
+    // Part of a word finds nothing; whole words in a row do.
+    expect((await send(t, m.hookKey, { to: "release" })).state).toBe("nogroup");
+    expect((await send(t, m.hookKey, { to: "ravi lakshmi" })).state).toBe("nogroup");
+    expect((await send(t, m.hookKey, { to: "lakshmi releases" })).state).toBe("tapwaiting");
   });
 
   it("an identifier means one group: taken by another's name, identifier or the own group's words, it is refused", async () => {
@@ -1266,9 +1284,14 @@ describe("zelf-it: a group made from the page", () => {
     expect([...t.groups.keys()].filter((k) => k.startsWith("z-"))).toHaveLength(2);
   });
 
-  it("caps the groups made and the names kept", async () => {
+  it("keeps a note to one line of 200 characters", async () => {
     const t = T();
-    await expect(t.act(zelfIt, "createGroup", { name: "P", identifier: "p", members: Array.from({ length: 21 }, (_, i) => `Person ${i}`) })).rejects.toThrow("more than 20 names");
+    await t.act(zelfIt, "createGroup", { name: "Long", identifier: "long", about: "word ".repeat(80) });
+    expect(((await t.kit.store.get("groups", "z-long")) as { about: string }).about.length).toBeLessThanOrEqual(LIMITS.aboutChars);
+  });
+
+  it("caps the groups made", async () => {
+    const t = T();
     // 2 a day, so over 10 days.
     for (let i = 0; i < LIMITS.madeGroups; i++) {
       t.setToday(`2026-12-${String(1 + Math.floor(i / LIMITS.madeGroupsPerDay)).padStart(2, "0")}`);
@@ -1486,12 +1509,12 @@ describe("zelf-it: as a guest", () => {
 
   it("as an owner, tells guests' side what finds each group whenever its identifier or people change", async () => {
     const t = T();
-    const { key } = (await t.act(zelfIt, "createGroup", { name: "Thrinish", identifier: "thrinish", members: "Gayathri" })) as { key: string };
+    const { key } = (await t.act(zelfIt, "createGroup", { name: "Thrinish", identifier: "thrinish", about: "Gayathri" })) as { key: string };
     expect(t.guestDescribed.get(key)).toEqual({ short: "thrinish", members: ["Gayathri"] });
-    await t.act(zelfIt, "setMembers", { key, members: "Gayathri, Nishanth" });
-    expect(t.guestDescribed.get(key)).toEqual({ short: "thrinish", members: ["Gayathri", "Nishanth"] });
+    await t.act(zelfIt, "setAbout", { key, about: "Gayathri and Nishanth, releases" });
+    expect(t.guestDescribed.get(key)).toEqual({ short: "thrinish", members: ["Gayathri and Nishanth, releases"] });
     await t.act(zelfIt, "nameGroup", { key, short: "" });
-    expect(t.guestDescribed.get(key)).toEqual({ short: null, members: ["Gayathri", "Nishanth"] });
+    expect(t.guestDescribed.get(key)).toEqual({ short: null, members: ["Gayathri and Nishanth, releases"] });
   });
 
   it("keeps its own 3 lines a minute for lines to others' groups too", async () => {

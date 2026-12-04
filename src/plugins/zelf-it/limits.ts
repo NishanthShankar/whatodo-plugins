@@ -38,8 +38,8 @@ export const LIMITS = {
   ownerReserve: 20,
   /** Times a day the page may look again for groups of others this person is in. */
   guestLooksPerDay: 3,
-  /** Names kept as a group's members. */
-  membersPerGroup: 20,
+  /** Characters of a group's note (its own words: who is in it, what it is for). */
+  aboutChars: 200,
   /** Characters of a question shown in the line that says it ended. */
   askEndedChars: 60,
   /** Choices in a poll. */
@@ -136,5 +136,5 @@ export const LIMIT_LIST: { what: string; limit: string }[] = [
   { what: "Groups made from the page in one day", limit: "2" },
   { what: "Lines a day from guests into one group", limit: "20 from each guest, 40 from all guests together, so the owner always has 20 of the group's 60" },
   { what: "Guests asking or reading", limit: "Not yet: a guest's agent can send lines only" },
-  { what: "Members named for a group", limit: "20" },
+  { what: "A group's note", limit: "One line, 200 characters. Any whole word of it finds the group, when no other group has that word" },
 ];

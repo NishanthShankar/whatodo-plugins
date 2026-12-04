@@ -2,6 +2,12 @@
 
 All notable changes to this plugin. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow the rules in `docs/releasing.md`.
 
+## [0.7.0] - 2026-12-04
+
+### Changed
+- A group's people list is now a short note, in the person's own words: often who is in it, often what it is for (the Maker: "it will be a description more than who is in... a mini internal description most of the time"). One line, 200 characters at most, WhatsApp's marks taken out. Any whole word of it, or whole words in a row, finds the group; part of a word never does. Exactly one group across one's own and others' groups still decides, as in 0.6.0. A list saved before is read as the note, word for word (the Maker). It is zelf-it's own note, not the WhatsApp group's description.
+- Page action `setAbout` replaces `setMembers`; `createGroup` takes `about`.
+
 ## [0.6.0] - 2026-12-04
 
 ### Changed

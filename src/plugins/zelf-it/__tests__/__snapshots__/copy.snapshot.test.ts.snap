@@ -121,8 +121,8 @@ exports[`zelf-it copy > errors on the page, and the limits under Info 1`] = `
       "what": "Guests asking or reading",
     },
     {
-      "limit": "20",
-      "what": "Members named for a group",
+      "limit": "One line, 200 characters. Any whole word of it finds the group, when no other group has that word",
+      "what": "A group's note",
     },
   ],
   "looksUsedUp": "That was 3 looks today. Try again tomorrow.",

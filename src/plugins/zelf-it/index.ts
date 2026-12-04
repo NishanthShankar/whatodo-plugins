@@ -84,6 +84,12 @@ interface Group {
   short: string | null;
   /** The people the person said are in it, by the names they call them. A plugin can't see who is in a group, so these are the person's word. */
   members?: string[];
+  /**
+   * A short note on the group, the person's own words: often who is in it, often what it is for
+   * ("Gayathri and Nishanth, release notes"). Any whole word of it finds the group. Groups from
+   * before 0.7.0 have `members` instead, read as this note. Not the WhatsApp group's description.
+   */
+  about?: string;
   /** 1 when zelf-it made it from the page, and did not take a group the person already had. */
   made?: 1;
   paused: boolean;
@@ -264,14 +270,29 @@ function partsOf(fields: Record<string, string>): { parts: string[]; hidden: num
 async function destinations(kit: Kit, scope: (string | null)[] | null = null): Promise<{ name: string; own: boolean; short?: string; members?: string[]; owner?: string }[]> {
   const out: { name: string; own: boolean; short?: string; members?: string[]; owner?: string }[] = [];
   if (!scope || scope.includes(null)) out.push({ name: copy.OWN_GROUP, own: true });
-  for (const g of await groups(kit)) if (!scope || scope.includes(g.key)) out.push({ name: g.data.name, own: false, ...(g.data.short ? { short: g.data.short } : {}), ...(g.data.members?.length ? { members: g.data.members } : {}) });
+  for (const g of await groups(kit)) if (!scope || scope.includes(g.key)) out.push({ name: g.data.name, own: false, ...(g.data.short ? { short: g.data.short } : {}), ...(aboutOf(g.data) ? { members: [aboutOf(g.data)] } : {}) });
   // Groups of others this person sends to as a guest. A key scoped to some groups sees none of them.
   if (!scope) for (const g of await kit.guests.list()) out.push({ name: g.name, own: false, owner: g.owner ?? "someone else", ...(g.short ? { short: g.short } : {}), ...(g.members?.length ? { members: g.members } : {}) });
   return out;
 }
 /** How a group is named in a refusal's list: its identifier first, then its name and who is in it. */
 const listed = (d: { name: string; short?: string; members?: string[]; owner?: string }) =>
-  `${d.short ? (plain(d.short) === plain(d.name) ? d.short : `${d.short} (${d.name})`) : d.name}${d.members?.length ? `, with ${d.members.join(", ")}` : ""}${d.owner ? `, ${d.owner}'s group` : ""}`;
+  `${d.short ? (plain(d.short) === plain(d.name) ? d.short : `${d.short} (${d.name})`) : d.name}${d.members?.length ? `: ${d.members.join(", ")}` : ""}${d.owner ? `, ${d.owner}'s group` : ""}`;
+/** A group's note: its own words, or the people listed before 0.7.0, as one line. */
+const aboutOf = (g: Pick<Group, "about" | "members">) => g.about ?? (g.members ?? []).join(", ");
+/** The words of a note as they are compared: lowercase, letters and digits only. */
+const wordsOf = (text: string) => text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+/** Whether `want` is a whole word of `text`, or whole words in a row ("ravi kumar"). Never part of a word. */
+function inNote(text: string, want: string): boolean {
+  const words = wordsOf(text);
+  const look = wordsOf(want);
+  if (!look.length) return false;
+  for (let i = 0; i + look.length <= words.length; i++) if (look.every((w, j) => words[i + j] === w)) return true;
+  return false;
+}
+/** A one-line note, cleaned as a name is: WhatsApp's marks out, clipped. */
+const cleanAbout = (v: Json | undefined) =>
+  (Array.isArray(v) ? v.map(String).join(", ") : typeof v === "string" ? v : "").replace(/[\r\n\t]+/g, " ").replace(/[*_~`]/g, "").replace(/\s+/g, " ").trim().slice(0, LIMITS.aboutChars);
 /** A member answers to their whole name and to their first name. */
 const answersTo = (member: string, want: string) => plain(member) === want || plain(member).split(" ")[0] === want;
 
@@ -288,7 +309,7 @@ async function guestFits(kit: Kit, to: string): Promise<{ byId: GuestGroup[]; fi
   const all = await kit.guests.list();
   return {
     byId: all.filter((g) => !!g.short && plain(g.short) === want),
-    fits: all.filter((g) => plain(g.name) === want || (g.members ?? []).some((m) => answersTo(m, want))),
+    fits: all.filter((g) => plain(g.name) === want || (g.members ?? []).some((m) => inNote(m, want))),
   };
 }
 
@@ -306,7 +327,7 @@ async function resolve(kit: Kit, to: string): Promise<{ own: Target } | { guest:
   const all = await groups(kit);
   const target = (g: { key: string; data: Group }): Target => ({ own: false, key: g.key, name: g.data.name, group: g.data });
   const ownById = all.filter((g) => g.data.short !== null && plain(g.data.short) === want);
-  const ownFits = all.filter((g) => plain(g.data.name) === want || (g.data.members ?? []).some((m) => answersTo(m, want)));
+  const ownFits = all.filter((g) => plain(g.data.name) === want || inNote(aboutOf(g.data), want));
   const guest = await guestFits(kit, to);
   const guestAny = [...new Map([...guest.byId, ...guest.fits].map((g) => [g.ref, g])).values()];
   if (ownById.length + ownFits.length && guestAny.length) return null;
@@ -316,22 +337,11 @@ async function resolve(kit: Kit, to: string): Promise<{ own: Target } | { guest:
 }
 
 /** Tell guests' side what else finds a group: its identifier and its people, as the person typed them. */
-const describe = (kit: Kit, key: string, g: Pick<Group, "short" | "members">) => kit.guests.describe(key, { short: g.short, members: g.members ?? [] });
+const describe = (kit: Kit, key: string, g: Pick<Group, "short" | "members" | "about">) => kit.guests.describe(key, { short: g.short, members: aboutOf(g) ? [aboutOf(g)] : [] });
 
 /** Whether a line can reach `target` now. The own group and a handed-over group are there; one made from the page may still be waiting. */
 const isMade = async (kit: Kit, target: Target) => target.own || target.group.made !== 1 || (await kit.groups.made(target.key));
 
-/** Names as the page sends them: a list, or one line with commas. Each cut to one line, no two the same. */
-function cleanMembers(v: Json | undefined): string[] {
-  const raw = Array.isArray(v) ? v.map(String) : typeof v === "string" ? v.split(/[,\n]/) : [];
-  const out: string[] = [];
-  for (const r of raw) {
-    const n = r.replace(/\s+/g, " ").trim().slice(0, 40);
-    if (n && !out.some((o) => plain(o) === plain(n))) out.push(n);
-  }
-  if (out.length > LIMITS.membersPerGroup) throw new Error(copy.errors.tooManyMembers({ max: LIMITS.membersPerGroup }));
-  return out;
-}
 
 /** Whether `id` already means something else: the person's own group, or another group's identifier or name. */
 async function identifierTaken(kit: Kit, id: string, except: string | null): Promise<boolean> {
@@ -628,7 +638,7 @@ async function closeAsksIn(kit: Kit, key: string, why: "paused" | "gone"): Promi
 
 export default definePlugin({
   id: "zelf-it",
-  version: "0.6.0",
+  version: "0.7.0",
   sdk: "1",
   name: "zelf-it",
   icon: "📟",
@@ -1045,7 +1055,7 @@ export default definePlugin({
       const list = [];
       for (const m of await machines(kit)) list.push({ id: m.key, name: m.data.name, made: m.data.made, used: m.data.used, paused: m.data.paused, ready: m.data.ready === true, keyId: m.data.keyId ?? null, linesToday: await count(kit, `m:${m.key}`) });
       const groupList = [];
-      for (const g of await groups(kit)) groupList.push({ key: g.key, name: g.data.name, short: g.data.short, members: g.data.members ?? [], made: g.data.made === 1, paused: g.data.paused, pausedBy: g.data.pausedBy, told: g.data.told >= NOTICE, allowed: g.data.allowed, linesToday: await count(kit, `g:${g.key}`), readsToday: await count(kit, `r:${g.key}`), guests: (await kit.guests.of(g.key)).map((x) => ({ id: x.id, name: x.name ?? copy.SOMEONE, at: x.at })), guestLinesToday: await count(kit, `gq:${g.key}`) });
+      for (const g of await groups(kit)) groupList.push({ key: g.key, name: g.data.name, short: g.data.short, about: aboutOf(g.data), made: g.data.made === 1, paused: g.data.paused, pausedBy: g.data.pausedBy, told: g.data.told >= NOTICE, allowed: g.data.allowed, linesToday: await count(kit, `g:${g.key}`), readsToday: await count(kit, `r:${g.key}`), guests: (await kit.guests.of(g.key)).map((x) => ({ id: x.id, name: x.name ?? copy.SOMEONE, at: x.at })), guestLinesToday: await count(kit, `gq:${g.key}`) });
       const waiting = (await kit.store.list<Tap>("taps")).map((t) => ({ id: t.key, machine: t.data.machine, group: t.data.group, ...(t.data.guest ? { guestGroup: t.data.guest.name } : {}), at: t.data.at, ask: t.data.ask !== undefined }));
       // Open questions, without their words.
       const asking = (await openAsks(kit)).map((a) => ({ id: a.key, machine: a.data.machine, group: a.data.group, at: a.data.at, endAt: a.data.endAt, answers: a.data.answers.length }));
@@ -1144,34 +1154,35 @@ export default definePlugin({
         await describe(kit, String(key), { ...g, short: clean || null });
       },
       /** Who is in a group, by the names the person calls them. "tell asha" finds the one group Asha is in. */
-      async setMembers(kit, { key, members }) {
+      async setAbout(kit, { key, about }) {
         const g = await kit.store.get<Group>("groups", String(key));
         if (!g) throw new Error(copy.errors.noSuchGroup());
-        const people = cleanMembers(members);
-        await saveGroup(kit, String(key), { ...g, members: people });
-        await describe(kit, String(key), { ...g, members: people });
+        const note = cleanAbout(about);
+        const { members: _old, ...rest } = g;
+        await saveGroup(kit, String(key), { ...rest, about: note });
+        await describe(kit, String(key), { ...rest, about: note });
       },
       /**
        * A new WhatsApp group, made by Zelfred with the person in it, for an agent to send to. Its
        * name is what WhatsApp shows; its identifier means this group and no other; its members
        * are who the person says it is for. Zelfred adds nobody: the person adds them in WhatsApp.
        */
-      async createGroup(kit, { name, identifier, members }) {
+      async createGroup(kit, { name, identifier, about, members }) {
         const clean = cleanName(name, 25);
         if (!clean) throw new Error(copy.errors.groupNameNeeded());
         const id = cleanName(identifier, 30);
         if (!id) throw new Error(copy.errors.identifierNeeded());
         if (await identifierTaken(kit, id, null)) throw new Error(copy.errors.shortTaken({ short: id }));
-        const people = cleanMembers(members);
+        const note = cleanAbout(about ?? members);
         const all = await groups(kit);
         if (all.filter((g) => g.data.made === 1).length >= LIMITS.madeGroups) throw new Error(copy.errors.tooManyGroups({ max: LIMITS.madeGroups }));
         if ((await count(kit, "made")) >= LIMITS.madeGroupsPerDay) throw new Error(copy.errors.madeToday({ max: LIMITS.madeGroupsPerDay }));
         const base = `z-${plain(id).replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 28) || "group"}`;
         const key = all.some((g) => g.key === base) ? `${base}-${kit.id().toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 6)}` : base;
         // Locked: its description carries a line people paste into their agents, so only the person and I may change it (the Maker, 2026-12-04).
-        await kit.groups.open(key, { name: clean, hello: copy.madeHello({ members: people }), lockInfo: true });
-        await saveGroup(kit, key, { name: clean, short: id, members: people, paused: false, pausedBy: null, told: 0, allowed: [], made: 1 });
-        await describe(kit, key, { short: id, members: people });
+        await kit.groups.open(key, { name: clean, hello: copy.madeHello({ members: [] }), lockInfo: true });
+        await saveGroup(kit, key, { name: clean, short: id, about: note, paused: false, pausedBy: null, told: 0, allowed: [], made: 1 });
+        await describe(kit, key, { short: id, about: note });
         await bump(kit, "made");
         return { key };
       },

@@ -249,5 +249,4 @@ export const errors = {
   tooManyGroups: msg<{ max: number }>([({ max }) => `That is ${max} groups made here, the most I keep. Stop using one first.`]),
   looksUsedUp: msg<{ max: number }>([({ max }) => `That was ${max} looks today. Try again tomorrow.`]),
   madeToday: msg<{ max: number }>([({ max }) => `That is ${max} new groups today, the most I make in a day for one person. Make this one tomorrow.`]),
-  tooManyMembers: msg<{ max: number }>([({ max }) => `That is more than ${max} names. Keep the ones your agent will be told about.`]),
 };
