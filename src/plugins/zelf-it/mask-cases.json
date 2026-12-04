@@ -87,8 +87,8 @@
       "hidden": 1
     },
     {
-      "in": "Live at https://pub-0f3a9c2b7d1e4f6a8b5c3d2e1f0a9b8c.r2.dev/zelfred/RadMyk-1.2.0.dmg",
-      "out": "Live at https://pub-0f3a9c2b7d1e4f6a8b5c3d2e1f0a9b8c.r2.dev/zelfred/RadMyk-1.2.0.dmg",
+      "in": "Live at https://pub-0123456789abcdef0123456789abcdef.r2.dev/files/Example-1.2.0.dmg",
+      "out": "Live at https://pub-0123456789abcdef0123456789abcdef.r2.dev/files/Example-1.2.0.dmg",
       "hidden": 0
     },
     {
