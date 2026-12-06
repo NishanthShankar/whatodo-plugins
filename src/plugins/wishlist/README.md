@@ -61,7 +61,7 @@ Limits: 2000 things, 500 on one list, 50 lists, 5 labels a thing, 500 characters
 
 | Setting | Default | What it does |
 |---|---|---|
-| `currency` | `null` | The currency typed prices are in, three letters. `null`: guessed from the person's time zone. `currency usd` on WhatsApp, or on the page. |
+| `currency` | `null` | The currency typed prices are in, three letters. `null`: the currency Zelfred knows for the person, else a guess from their time zone, made the first time and kept. `currency usd` on WhatsApp, or on the page. |
 
 ## Data
 
@@ -72,8 +72,9 @@ Limits: 2000 things, 500 on one list, 50 lists, 5 labels a thing, 500 characters
 | `groups` | group key | `{ name, created, made }` | created (ms) |
 | `state` | `last:<group>` | the id of the list used last in that group (empty: the main one) | none |
 | `state` | `intro`, `shared` | `1` once that one-time note was sent | none |
+| `state` | `guessedCurrency` | the currency guessed from the person's time zone the first time one was needed, used from then on so it doesn't move with the zone | none |
 
-`home` is the key of the group a list lives in (`null`: the main one). `made` is true for a group Wishlist made, false for one the person handed over. `image` is the picture's address, never the picture. `currency: null` on a thing means the person's own. `by` is who added it: `{ id, name, owner }` (`id` is not a phone number). Refs: `{ kind: "item", ids }` on the person's message (through `kit.mark`) and on a single result; `{ move, by }` and `{ del, by }` on the two polls.
+`home` is the key of the group a list lives in (`null`: the main one). `made` is true for a group Wishlist made, false for one the person handed over. `image` is the picture's address, never the picture. A thing with a price always has its `currency`, set when it is kept or changed; `null` only with no price (older things were stamped on upgrade). `by` is who added it: `{ id, name, owner }` (`id` is not a phone number). Refs: `{ kind: "item", ids }` on the person's message (through `kit.mark`) and on a single result; `{ move, by }` and `{ del, by }` on the two polls.
 
 ## Web page
 

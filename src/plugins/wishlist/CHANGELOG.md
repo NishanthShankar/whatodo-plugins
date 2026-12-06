@@ -1,5 +1,16 @@
 # Changelog: Wishlist
 
+## [1.3.2] - 2026-12-06
+
+### Fixed
+- Prices keep their currency when you travel. Before, a price kept in your own currency could show in yen or dollars after your phone's time zone changed.
+- When Zelfred doesn't know your currency yet, the first guess is kept, so a price you add abroad stays in your currency.
+- `currency usd`, and the currency on the page, are remembered by Zelfred for your other apps.
+
+### Data
+- Every item with a price now stores its currency. Items kept before with no currency are given the one they show today, once, on upgrade.
+- New state key `guessedCurrency`: the first currency guessed from the time zone.
+
 ## [1.3.1] - 2026-11-25
 
 ### Changed
