@@ -2,6 +2,11 @@
 
 All notable changes to this plugin. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/).
 
+## [4.1.2] - 2026-12-06
+
+### Fixed
+- A check-in the clock jumped past is sent up to 3 hours late the same day, and never twice.
+
 ## [4.1.1] - 2026-11-25
 
 ### Changed

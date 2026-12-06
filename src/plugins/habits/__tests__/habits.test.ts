@@ -193,12 +193,13 @@ describe("habits", () => {
     expect(((await t.load(habits)) as { habits: { streak: number }[] }).habits[0].streak).toBe(0);
   });
 
-  it("asks about morning habits at 6am and the rest at 8pm, and at no other hour", async () => {
+  it("asks about morning habits at 6am and the rest at 8pm, and at no hour outside their window", async () => {
     const t = createTestKit();
     await t.message(habits, "add meditate at 7am");
     await t.message(habits, "add read");
     const asked = () => t.asked.map((s) => s.question.match(/Did you (.+?) today/)![1]);
-    for (const hour of [5, 7, 12, 19, 21]) {
+    // Each check-in may go up to 3 hours after its hour (6 to 9, 20 to 23); never before it.
+    for (const hour of [5, 10, 12, 19]) {
       t.setHour(hour);
       await t.schedule(habits, "checkin");
     }
@@ -514,5 +515,66 @@ describe("check-in polls", () => {
     t.kit.ask("Other?", ["Yes", "No"], { ref: { other: 1 } });
     await t.answer(habits, { other: 1 }, 0);
     expect(await streakOf(t)).toBe(0);
+  });
+});
+
+describe("a check-in missed by a clock change", () => {
+  // The test kit cannot move the person's zone between two events, so these tests move the
+  // local hour and day by hand: what a flight east or west does to the clock the plugin reads.
+  it("goes up to 3 hours after its hour, the same day, and only once in that window", async () => {
+    const t = createTestKit({ hour: 5 });
+    await t.message(habits, "add read");
+    await t.schedule(habits, "checkin");
+    expect(t.asked).toHaveLength(0);
+    // Flying east: the clock jumps from 19 past 20, and the first tick of the day is at 22.
+    t.setHour(22);
+    await t.schedule(habits, "checkin");
+    expect(t.asked).toHaveLength(1);
+    t.setHour(23);
+    await t.schedule(habits, "checkin");
+    expect(t.asked).toHaveLength(1);
+  });
+
+  it("is sent at hour+2 but not at hour+4", async () => {
+    // 8pm plus 2.
+    const late = createTestKit({ hour: 22 });
+    await late.message(habits, "add read");
+    await late.schedule(habits, "checkin");
+    expect(late.asked).toHaveLength(1);
+    // 6am plus 4: the morning window has closed.
+    const later = createTestKit({ hour: 10 });
+    await later.message(habits, "add stretch in the morning");
+    await later.schedule(habits, "checkin");
+    expect(later.asked).toHaveLength(0);
+  });
+
+  it("goes once a day even when the clock goes back over its hour", async () => {
+    const t = createTestKit({ hour: 20 });
+    await t.message(habits, "add read");
+    await t.schedule(habits, "checkin");
+    // Flying west: 21 becomes 18, and 20 comes round again the same day.
+    for (const hour of [21, 18, 20, 21]) {
+      t.setHour(hour);
+      await t.schedule(habits, "checkin");
+    }
+    expect(t.asked).toHaveLength(1);
+  });
+
+  it("sends nothing while the day it was last sent is ahead of today", async () => {
+    const t = createTestKit({ today: "2026-11-16", hour: 6 });
+    await t.message(habits, "add stretch in the morning");
+    await t.schedule(habits, "checkin");
+    expect(t.asked).toHaveLength(1);
+    // Flying west over midnight: the next morning's check-in went, then the date goes back.
+    t.setToday("2026-11-15");
+    for (const hour of [6, 7, 8, 9]) {
+      t.setHour(hour);
+      await t.schedule(habits, "checkin");
+    }
+    expect(t.asked).toHaveLength(1);
+    t.setToday("2026-11-17");
+    t.setHour(6);
+    await t.schedule(habits, "checkin");
+    expect(t.asked).toHaveLength(2);
   });
 });
