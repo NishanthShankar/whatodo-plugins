@@ -383,7 +383,7 @@ async function batchAnswer(event: AnswerEvent, kit: Kit, ref: BatchRef) {
 
 export default definePlugin({
   id: "habits",
-  version: "4.1.1",
+  version: "4.1.2",
   sdk: "1",
   name: "Habits",
   icon: "🌱",
