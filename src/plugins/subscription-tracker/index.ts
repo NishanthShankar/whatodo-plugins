@@ -557,7 +557,7 @@ async function tryKeep(kit: Kit, text: string, sender: Sender): Promise<boolean>
 
 export default definePlugin({
   id: "subscription-tracker",
-  version: "1.0.0",
+  version: "1.0.1",
   sdk: "1",
   name: "SubscriptionTracker",
   icon: "🔁",
