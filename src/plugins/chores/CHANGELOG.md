@@ -1,5 +1,13 @@
 # Changelog: Chores
 
+## [1.1.2] - 2026-12-06
+
+### Fixed
+- The morning list is never sent twice when the clock goes back, for example after flying west.
+- A job due on a day the clock skipped, for example after flying far east, still opens the next morning.
+- The line about jobs not ticked names the day when it was not yesterday.
+- A home that comes back after leaving opens only today's jobs.
+
 ## [1.1.1] - 2026-11-25
 
 ### Changed
