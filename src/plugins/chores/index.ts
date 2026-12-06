@@ -1005,7 +1005,7 @@ function namesOf(v: Json | undefined): string[] {
 
 export default definePlugin({
   id: "chores",
-  version: "1.1.1",
+  version: "1.1.2",
   sdk: "1",
   name: "Chores",
   icon: "🧹",
