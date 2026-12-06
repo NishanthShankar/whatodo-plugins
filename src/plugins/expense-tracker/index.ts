@@ -45,12 +45,17 @@ import { add, cleanTag, COMMON, currencyOf, guessCurrency, label, MAX_TAGS, mone
  *   state     key: "sentDay"              data: the day ("2026-11-25") the split was last sent by itself
  *   state     key: "shared"               data: 1 once someone other than the owner wrote here
  *   state     key: "prompted"             data: 1 after "I need an amount", until something is kept
+ *   state     key: "guessedCurrency"      data: "INR": one for the install, not per group. The person's currency guessed from
+ *                                         their clock the first time it was needed while Zelfred knew none, kept so it doesn't
+ *                                         move with their time zone
  */
 
 /** The group something happens in: its key, or null for the app's own group. */
 type Here = string | null;
 const STATE = ["open", "n", "taught", "taughtBill", "taughtWho", "daily", "taughtDaily", "sentDay", "shared", "prompted"] as const;
 const sk = (here: Here, key: (typeof STATE)[number]) => (here ? `${key}@${here}` : key);
+/** The key of the kept currency guess (see the top): one for the install, so not in STATE. */
+const GUESSED = "guessedCurrency";
 
 /** The most expenses one trip holds. */
 export const MAX_EXPENSES = 500;
@@ -114,7 +119,7 @@ export interface Expense {
   by: string;
   name: string | null;
   at: number;
-  /** The day it was paid, "YYYY-MM-DD", when that was set on the page. Without it: the day it was sent. */
+  /** The day it was paid, "YYYY-MM-DD": the day it was sent, on the trip's clock then, until it is set on the page. Older expenses may lack it: the day they were sent, worked out again. */
   day?: string;
   /** Its labels, lowercase, without the "#". */
   tags?: string[];
@@ -205,10 +210,21 @@ async function startTrip(kit: Kit, here: Here, name: string | null = null): Prom
 
 const save = (kit: Kit, f: Found) => kit.store.put("trips", f.id, f.trip as unknown as Json);
 
-/** The person's own currency: what Zelfred knows, else a guess from their clock. */
-const own = (kit: Kit) => kit.person.currency || guessCurrency(kit.person.timezone);
+/**
+ * The person's own currency: what Zelfred knows, else the guess from their clock kept the first time it was made. The
+ * guess is kept so it never moves with their time zone: a person who flies from India to Tokyo still counts in rupees.
+ * A page load keeps nothing (`keep` false): it reads the kept guess, or guesses without keeping.
+ */
+async function own(kit: Kit, keep = true): Promise<string> {
+  if (kit.person.currency) return kit.person.currency;
+  const kept = await kit.store.get<string>("state", GUESSED);
+  if (kept) return kept;
+  const guess = guessCurrency(kit.person.timezone);
+  if (keep) await kit.store.put("state", GUESSED, guess);
+  return guess;
+}
 /** What a trip's bare amounts are counted in. */
-const of = (kit: Kit, trip: Trip) => trip.currency ?? own(kit);
+const of = async (kit: Kit, trip: Trip, keep = true) => trip.currency ?? (await own(kit, keep));
 
 const expensesOf = (kit: Kit, tripId: string) => kit.store.list<Expense>("expenses", { prefix: `${tripId}:` });
 
@@ -224,7 +240,7 @@ function when(kit: Kit, trip: Trip, ms: number): { day: string; hour: number; mi
 /** The same, as the kit tells it when the trip has no zone of its own (the kit's day is the person's day). */
 const dayFor = (kit: Kit, trip: Trip, ms: number) => (trip.zone ? when(kit, trip, ms).day : kit.time.day(ms));
 const hourFor = (kit: Kit, trip: Trip, ms: number) => (trip.zone ? when(kit, trip, ms).hour : kit.time.hour(ms));
-/** The day an expense was paid: the one set on it, else the day it was sent, on the trip's clock. */
+/** The day an expense was paid: the one kept on it, else (an expense kept before every one had its day) the day it was sent, on the trip's clock. */
 const dayOfExpense = (kit: Kit, trip: Trip, e: Expense) => e.day ?? dayFor(kit, trip, e.at);
 
 /**
@@ -392,8 +408,7 @@ async function takeOut(kit: Kit, ref: ExpenseRef): Promise<"removed" | "closed" 
 }
 
 /** A trip as a list: its newest expenses, the sum, and what each person sent when several did. */
-function shown(kit: Kit, trip: Trip, items: { data: Expense }[], names: Names): Shown {
-  const mine = of(kit, trip);
+function shown(kit: Kit, trip: Trip, items: { data: Expense }[], names: Names, mine: string): Shown {
   const sums: Sums = {};
   const by = new Map<string, { name: string | null; sums: Sums }>();
   for (const { data: e } of items) {
@@ -422,7 +437,7 @@ async function learn(kit: Kit, sender: Sender, currency: string): Promise<void> 
  */
 async function settle(kit: Kit, f: Found, currency: string, sender: Sender): Promise<string | null> {
   if (f.trip.asked) kit.close(currencyRef(f.id, f.trip.asked) as unknown as Json);
-  const home = own(kit);
+  const home = await own(kit);
   f.trip = { ...f.trip, currency, asked: null };
   await save(kit, f);
   await learn(kit, sender, currency);
@@ -438,7 +453,7 @@ async function settle(kit: Kit, f: Found, currency: string, sender: Sender): Pro
 
 /** Ask what a new trip is counted in: the person's own currency first, then the usual ones. */
 async function askCurrency(kit: Kit, f: Found, first: boolean): Promise<void> {
-  const mine = own(kit);
+  const mine = await own(kit);
   const codes = [mine, ...COMMON.filter((c) => c !== mine)];
   f.trip = { ...f.trip, asked: codes };
   await save(kit, f);
@@ -463,7 +478,7 @@ async function keep(kit: Kit, here: Here, reads: Kept[], bad: string[], sender: 
   const seq = f.trip.seq ?? 0;
   for (const [i, r] of reads.entries()) {
     // A bill sent with several lines is the first one's.
-    const expense: Expense = { what: r.what, amount: r.amount, currency: r.currency, by: sender.id, name, at: kit.now, ...(f.trip.zone ? { day: dayFor(kit, f.trip, kit.now) } : {}), ...(r.tags.length ? { tags: r.tags } : {}), ...(bill && i === 0 ? { bill } : {}) };
+    const expense: Expense = { what: r.what, amount: r.amount, currency: r.currency, by: sender.id, name, at: kit.now, day: dayFor(kit, f.trip, kit.now), ...(r.tags.length ? { tags: r.tags } : {}), ...(bill && i === 0 ? { bill } : {}) };
     await kit.store.put("expenses", `${f.id}:${ids[i]}`, expense as unknown as Json, seq + i + 1);
   }
   // Saved before anything below reads the trip again.
@@ -527,7 +542,7 @@ async function close(kit: Kit, here: Here): Promise<Shown | null> {
   const items = f ? await expensesOf(kit, f.id) : [];
   if (!f || !items.length) return null;
   if (f.trip.asked) kit.close(currencyRef(f.id, f.trip.asked) as unknown as Json);
-  const mine = of(kit, f.trip);
+  const mine = await of(kit, f.trip);
   const sums: Sums = {};
   for (const { data: e } of items) add(sums, e.amount, e.currency ?? mine);
   // The currency it was counted in is fixed with it, so the sums stay true whatever is learnt later.
@@ -535,7 +550,7 @@ async function close(kit: Kit, here: Here): Promise<Shown | null> {
   f.trip = { ...f.trip, currency: mine, asked: null, endedAt: kit.now, count: items.length, sums, used };
   await save(kit, f);
   await kit.store.delete("state", sk(here, "open"));
-  return shown(kit, f.trip, items, await namesOf(kit, items, f.trip.crew));
+  return shown(kit, f.trip, items, await namesOf(kit, items, f.trip.crew), mine);
 }
 
 async function end(kit: Kit, here: Here): Promise<void> {
@@ -572,7 +587,7 @@ async function showTotal(kit: Kit, here: Here): Promise<void> {
     kit.send(copy.nothingYet());
     return;
   }
-  kit.send(copy.total(shown(kit, f.trip, items, await namesOf(kit, items, f.trip.crew))));
+  kit.send(copy.total(shown(kit, f.trip, items, await namesOf(kit, items, f.trip.crew), await of(kit, f.trip))));
 }
 
 /** Who owes whom on the open trip, when everyone on it shares its cost equally. */
@@ -580,7 +595,7 @@ async function showSplit(kit: Kit, here: Here): Promise<void> {
   const f = await openTrip(kit, here);
   const items = f ? await expensesOf(kit, f.id) : [];
   if (!f || !items.length) return void kit.send(copy.nothingYet());
-  const owes = owesOf(f.trip, items, of(kit, f.trip), await namesOf(kit, items, f.trip.crew));
+  const owes = owesOf(f.trip, items, await of(kit, f.trip), await namesOf(kit, items, f.trip.crew));
   if (!owes) return void kit.send(copy.splitAlone());
   // Two people who ask for it get it by itself from now on, and are told so with how to stop it.
   const news = owes.n === 2 && (await wantDaily(kit, here));
@@ -607,7 +622,7 @@ async function showNext(kit: Kit, here: Here): Promise<void> {
   const f = await openTrip(kit, here);
   const items = f ? await expensesOf(kit, f.id) : [];
   if (!f || !items.length) return void kit.send(copy.nothingYet());
-  const owes = owesOf(f.trip, items, of(kit, f.trip), await namesOf(kit, items, f.trip.crew));
+  const owes = owesOf(f.trip, items, await of(kit, f.trip), await namesOf(kit, items, f.trip.crew));
   kit.send(!owes ? copy.nextAlone() : owes.next ? copy.next(owes.next) : copy.nextEven());
 }
 
@@ -622,10 +637,10 @@ async function dailySplit(kit: Kit): Promise<void> {
     if (!f) continue;
     // 9pm where the trip is, or later the same evening when that hour was missed.
     const today = dayFor(kit, f.trip, kit.now);
-    if (hourFor(kit, f.trip, kit.now) < SPLIT_HOUR || (await kit.store.get("state", sk(here, "sentDay"))) === today) continue;
+    if (hourFor(kit, f.trip, kit.now) < SPLIT_HOUR || ((await kit.store.get<string>("state", sk(here, "sentDay"))) ?? "") >= today) continue;
     const items = await expensesOf(kit, f.id);
     if (!items.some((i) => dayOfExpense(kit, f.trip, i.data) === today)) continue;
-    const owes = owesOf(f.trip, items, of(kit, f.trip), await namesOf(kit, items, f.trip.crew));
+    const owes = owesOf(f.trip, items, await of(kit, f.trip), await namesOf(kit, items, f.trip.crew));
     const daily = await dailyOf(kit, here);
     if (!owes || !owes.pays.length || daily === "off" || (daily === null && owes.n < 3)) continue;
     const first = !(await kit.store.get("state", sk(here, "taughtDaily")));
@@ -641,12 +656,12 @@ async function showTrips(kit: Kit, here: Here): Promise<void> {
   for (const t of all) {
     if (rows.length >= TRIPS_SHOWN) break;
     if (t.data.endedAt !== null) {
-      rows.push({ title: titleOf(t.data), days: daysOf(kit, t.data), count: t.data.count ?? 0, total: total(t.data.sums ?? {}, of(kit, t.data)), open: false });
+      rows.push({ title: titleOf(t.data), days: daysOf(kit, t.data), count: t.data.count ?? 0, total: total(t.data.sums ?? {}, await of(kit, t.data)), open: false });
       continue;
     }
     const items = await expensesOf(kit, t.key);
     if (!items.length) continue;
-    const s = shown(kit, t.data, items, await namesOf(kit, items, t.data.crew));
+    const s = shown(kit, t.data, items, await namesOf(kit, items, t.data.crew), await of(kit, t.data));
     rows.push({ title: s.title, days: s.days, count: s.count, total: s.total, open: true });
   }
   kit.send(rows.length ? copy.trips({ trips: rows }) : copy.noTrips());
@@ -660,7 +675,7 @@ async function undo(kit: Kit, here: Here, sender: Sender): Promise<void> {
     return;
   }
   await drop(kit, last.key, last.data);
-  kit.send(copy.removed({ what: last.data.what, amount: money(last.data.amount, last.data.currency ?? of(kit, f.trip)) }));
+  kit.send(copy.removed({ what: last.data.what, amount: money(last.data.amount, last.data.currency ?? (await of(kit, f.trip))) }));
 }
 
 /** A reply to an expense: remove it, or put it right. */
@@ -680,7 +695,7 @@ async function onReply(kit: Kit, here: Here, ref: ExpenseRef, text: string, lowe
   if (!photo && /^(bill|receipt|show (the )?(bill|receipt)|the bill)\??$/.test(lower)) {
     const withBill = rows.find((r) => r.data.bill);
     if (!withBill) kit.send(copy.noBill());
-    else kit.send(copy.billOf({ what: withBill.data.what, amount: money(withBill.data.amount, withBill.data.currency ?? of(kit, trip)) }), { photo: withBill.data.bill! });
+    else kit.send(copy.billOf({ what: withBill.data.what, amount: money(withBill.data.amount, withBill.data.currency ?? (await of(kit, trip))) }), { photo: withBill.data.bill! });
     return;
   }
   // A photo in reply to an expense is its bill. A bill and labels may be added after the trip closed: the sum stays as it was.
@@ -815,7 +830,7 @@ async function command(kit: Kit, here: Here, text: string, lower: string, sender
   if (m) {
     const f = (await openTrip(kit, here)) ?? (m[1] ? await startTrip(kit, here) : null);
     if (!m[1]) {
-      kit.send(copy.countingNow({ currency: sign(f ? of(kit, f.trip) : own(kit)) }));
+      kit.send(copy.countingNow({ currency: sign(f ? await of(kit, f.trip) : await own(kit)) }));
       return true;
     }
     const currency = currencyOf(m[1]) ?? (/^[a-z]{3}$/.test(m[1]) ? m[1].toUpperCase() : null);
@@ -955,7 +970,8 @@ function dashOf(kit: Kit, trip: Trip, items: { data: Expense }[], mine: string, 
 
 async function pageTrip(kit: Kit, id: string, trip: Trip, withRows: boolean): Promise<PageTrip | null> {
   const open = trip.endedAt === null;
-  const mine = of(kit, trip);
+  // Called from the page only, which keeps nothing.
+  const mine = await of(kit, trip, false);
   if (!open && !withRows) {
     return { id, title: titleOf(trip), days: daysOf(kit, trip), count: trip.count ?? 0, total: total(trip.sums ?? {}, mine), currency: sign(mine), people: [], labels: [], marks: [], open };
   }
@@ -963,7 +979,7 @@ async function pageTrip(kit: Kit, id: string, trip: Trip, withRows: boolean): Pr
   // An open trip nobody has sent anything to yet (it was only named) is not a trip to show.
   if (open && !items.length) return null;
   const names = await namesOf(kit, items, trip.crew);
-  const s = shown(kit, trip, items, names);
+  const s = shown(kit, trip, items, names, mine);
   const rows: PageRow[] = items.map(({ key, data: e }, i) => ({ id: key.slice(id.length + 1), n: i + 1, what: e.what, amount: money(e.amount, e.currency ?? mine), who: new Set(items.map((i) => i.data.by)).size > 1 ? (names.get(e.by) ?? null) : null, at: e.at, day: dayOfExpense(kit, trip, e), tags: e.tags ?? [], bill: e.bill ?? null, mark: e.mark ?? null, by: e.by, value: (e.currency ?? mine) === mine ? e.amount : null }));
   return { id, title: s.title, days: s.days, count: s.count, total: s.total, currency: sign(mine), people: s.people, labels: s.labels ?? [], marks: markSums(items, mine), open, ...(withRows || open ? { rows, dash: dashOf(kit, trip, items, mine, names) } : {}) };
 }
@@ -1014,7 +1030,7 @@ async function page(kit: Kit, args: Record<string, Json>): Promise<Json> {
 
 export default definePlugin({
   id: "expense-tracker",
-  version: "1.10.0",
+  version: "1.10.1",
   sdk: "1",
   name: "TripExpenses",
   icon: "🧾",

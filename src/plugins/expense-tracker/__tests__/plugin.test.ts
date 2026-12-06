@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import plugin, { LISTED, MAX_EXPENSES, type Expense, type Trip } from "..";
 import { createTestKit, photo } from "../../../testing";
 import { copy } from "../copy";
-import { readAmount, readExpense, takeTags } from "../money";
+import { readAmount, readExpense, sign, takeTags } from "../money";
 import { clock, placeOf, zoneFromTime, zoneNamed } from "../zone";
 
 type T = ReturnType<typeof createTestKit>;
@@ -1110,6 +1110,57 @@ describe("a trip's own clock", () => {
     t.setToday("2026-11-16");
     t.setHour(12);
     expect(await night()).toBe(1);
+    expect(await night()).toBe(0);
+  });
+
+  it("keeps the day an expense was sent on it, when the trip has no zone of its own too", async () => {
+    const t = createTestKit(home);
+    await t.message(plugin, "lunch 450");
+    expect(trips(t)[0].zone ?? null).toBeNull();
+    expect(expenses(t)[0].day).toBe("2026-11-15");
+    t.setToday("2026-11-17");
+    const p = (await t.load(plugin)) as unknown as { groups: { open: { rows: { day: string }[] } | null }[] };
+    expect(p.groups[0].open!.rows[0].day).toBe("2026-11-15");
+    // The case this is for: the person's zone changes (they fly) and the day an expense was sent stays where it was,
+    // not worked out again from their new zone. The test kit cannot move a zone between events, so this shows only
+    // that the day is kept and that the page reads the kept day.
+  });
+
+  it("keeps the first currency it guessed from the person's zone, and uses it again", async () => {
+    const t = createTestKit({ person: { name: "Asha", timezone: "Asia/Kolkata" } });
+    await t.message(plugin, "lunch 450");
+    expect(t.dump()["state/guessedCurrency"]).toBe("INR");
+    // The test kit cannot move a zone between events. Changing the zone's name on the person stands in for a flight to
+    // Tokyo: the guess must not follow it.
+    t.kit.person.timezone = "Asia/Tokyo";
+    await t.message(plugin, "currency");
+    expect(last(t)).toBe(copy.countingNow({ currency: sign("INR") }));
+    expect(t.dump()["state/guessedCurrency"]).toBe("INR");
+    // The page reads a guess but keeps nothing.
+    const fresh = createTestKit({ person: { name: "Asha", timezone: "Asia/Kolkata" } });
+    await fresh.load(plugin);
+    expect(fresh.dump()["state/guessedCurrency"]).toBeUndefined();
+  });
+
+  it("never sends the split twice when the trip's clock goes back past a day it was already sent for", async () => {
+    const t = await started(home);
+    await t.message(plugin, "cab 300", null, null, "Ravi");
+    await t.message(plugin, "thanks all", null, null, "Meena");
+    const night = async () => {
+      const before = t.sent.length;
+      await t.schedule(plugin, "split");
+      return t.sent.length - before;
+    };
+    // 07:00 UTC on the 18th is 9pm on the 18th at GMT+14: the split goes for the 18th.
+    t.setToday("2026-11-18");
+    t.setHour(7);
+    await t.message(plugin, "time zone +14");
+    await t.message(plugin, "dinner 600");
+    expect(await night()).toBe(1);
+    // They cross the date line west: at GMT-12 the same moment is 7pm on the 17th, and 09:00 UTC is 9pm on the 17th.
+    await t.message(plugin, "time zone utc-12");
+    await t.message(plugin, "taxi 200");
+    t.setHour(9);
     expect(await night()).toBe(0);
   });
 });

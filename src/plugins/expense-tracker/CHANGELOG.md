@@ -1,5 +1,16 @@
 # Changelog: TripExpenses
 
+## [1.10.1] - 2026-12-06
+
+### Fixed
+- An expense keeps the day it was added, so it does not move to another day when your time zone changes.
+- The evening split is never sent twice when the trip's clock goes back.
+- When Zelfred doesn't know your currency yet, the first guess is kept and does not change when you travel.
+
+### Data
+- New expenses store `day`. Old ones without it are worked out as before.
+- New state key `guessedCurrency`.
+
 ## [1.10.0] - 2026-11-26
 
 ### Added
