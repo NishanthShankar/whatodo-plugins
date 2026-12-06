@@ -29,6 +29,8 @@ import { findAmount, findEvery, MAX_NAME, readBank, readSub, type Bank, type Rea
  *   thumbs  key: sender id    data: "done" | "okay"     what that person's 👍 on a notice means
  *   state   key: "taught"     data: 1 once the first receipt in words was sent
  *   state   key: "currency"   data: "INR"               what plain amounts are counted in
+ *   state   key: "guessedCurrency" data: "INR"         the person's currency guessed from their clock the first time it was
+ *                                                       needed while nothing else said it, kept so it doesn't move with their time zone
  *   state   key: "asked"      data: 1 once the currency question was asked
  *   state   key: "weekly"     data: the day the weekly message was last due and handled
  *   state   key: "shared"     data: 1 once someone other than the owner wrote here
@@ -111,9 +113,17 @@ const j = (ref: Ref) => ref as unknown as Json;
 const all = (kit: Kit) => kit.store.list<Sub>("subs");
 const save = (kit: Kit, row: Row) => kit.store.put("subs", row.key, row.data as unknown as Json, row.data.next);
 
-/** What plain amounts are counted in: what this group settled, else what Zelfred knows of the person, else a guess. */
-async function own(kit: Kit): Promise<string> {
-  return (await kit.store.get<string>("state", "currency")) ?? kit.person.currency ?? guessCurrency(kit.person.timezone);
+/**
+ * What plain amounts are counted in: what this group settled, else what Zelfred knows of the person, else the guess from
+ * their clock kept the first time it was made. The guess is kept so it never moves with their time zone. A page load keeps
+ * nothing (`keep` false): it reads the kept guess, or guesses without keeping.
+ */
+async function own(kit: Kit, keep = true): Promise<string> {
+  const known = (await kit.store.get<string>("state", "currency")) ?? kit.person.currency ?? (await kit.store.get<string>("state", "guessedCurrency"));
+  if (known) return known;
+  const guess = guessCurrency(kit.person.timezone);
+  if (keep) await kit.store.put("state", "guessedCurrency", guess);
+  return guess;
 }
 const said = (sub: Sub, mine: string) => (sub.amount === null ? null : money(sub.amount, sub.currency ?? mine));
 const expires = (sub: Sub) => sub.kind === "expires";
@@ -547,7 +557,7 @@ async function tryKeep(kit: Kit, text: string, sender: Sender): Promise<boolean>
 
 export default definePlugin({
   id: "subscription-tracker",
-  version: "1.0.0",
+  version: "1.0.1",
   sdk: "1",
   name: "SubscriptionTracker",
   icon: "🔁",
@@ -747,7 +757,7 @@ export default definePlugin({
     lockable: true,
     async load(kit) {
       const rows = await all(kit);
-      const mine = await own(kit);
+      const mine = await own(kit, false);
       const show = ({ key, data: s }: Row) => ({
         id: key,
         name: s.name,

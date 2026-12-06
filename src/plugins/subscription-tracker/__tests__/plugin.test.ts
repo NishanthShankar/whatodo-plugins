@@ -291,6 +291,26 @@ describe("changing", () => {
     await t.message(plugin, "currency moon rocks");
     expect(last(t)).toBe(copy.currencyUnknown());
   });
+
+  it("keeps the first currency it guessed from the person's zone, and uses it again", async () => {
+    const t = createTestKit({ person: { name: "Priya", timezone: "Asia/Kolkata" } });
+    await t.message(plugin, "currency");
+    expect(last(t)).toBe(copy.countingNow({ currency: "₹" }));
+    expect(t.dump()["state/guessedCurrency"]).toBe("INR");
+    // The test kit cannot move a zone between events. Changing the zone's name on the person stands in for a flight to
+    // Tokyo: the guess must not follow it.
+    t.kit.person.timezone = "Asia/Tokyo";
+    await t.message(plugin, "currency");
+    expect(last(t)).toBe(copy.countingNow({ currency: "₹" }));
+    // What the person says still wins over the kept guess.
+    await t.message(plugin, "currency sgd");
+    await t.message(plugin, "currency");
+    expect(last(t)).toBe(copy.countingNow({ currency: "S$" }));
+    // The page reads a guess but keeps nothing.
+    const fresh = createTestKit({ person: { name: "Priya", timezone: "Asia/Kolkata" } });
+    await fresh.load(plugin);
+    expect(fresh.dump()["state/guessedCurrency"]).toBeUndefined();
+  });
 });
 
 describe("the weekly message", () => {

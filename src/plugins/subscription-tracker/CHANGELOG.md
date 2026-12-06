@@ -1,5 +1,13 @@
 # Changelog: SubscriptionTracker
 
+## [1.0.1] - 2026-12-06
+
+### Fixed
+- When Zelfred doesn't know your currency yet, the first guess is kept and does not change when you travel.
+
+### Data
+- New state key `guessedCurrency`.
+
 ## [1.0.0] - 2026-11-24
 
 ### Added
