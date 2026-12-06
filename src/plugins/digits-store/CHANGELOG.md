@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.7.0] - 2026-12-06
+
+### Added
+
+- Teaching in three tiers (the owner, 2026-11-27; `lessons.ts`). Elementary, on the first launch, in words: the welcome and the first keep's line. Primary, a picture card each, by an action or by days passing, whichever is earlier: a number can change (the first ask, or day 2), dates (the third keep, or day 3), who can see this (the fourth keep, or day 5), the graph (a second value under one word on a later day, or day 7), reactions (the sixth keep, or day 10). One card a day at most; a lesson already learnt by doing is dropped. To someone who has not answered since the last lesson the days stretch to 2, 5 and 10, and after 3 with no answer nothing more is sent. Secondary, only when they do the thing: the first count by name says once how to start again ("gym 0").
+- A word that asks for quiet ("stop", "ok i know", "skip", "silence", "shut up", "enough" and the like) ends the teaching, days and all, with a 👍 and no words. Never in a message with a number, and never over a word that names something kept.
+- The group's description lists what to send and what the reactions mean (`groupInfo`, SDK 1.49.0), for groups made from now on.
+
+### Changed
+
+- The welcome's example is the car number, and help's first example is "weight 90" (the owner, 2026-12-06: "I dont want amma ring size 14. move it to weight 90"). Help also names a date and counting.
+- The graph line on a second value ("they make a graph now") is now the graph card, after the 👍.
+- Needs SDK 1.49.0.
+
+
 ## [1.6.0] - 2026-12-06
 
 ### Security

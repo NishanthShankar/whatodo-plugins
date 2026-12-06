@@ -8,27 +8,39 @@ Its id is `digits-store` (the owner, 2026-11-26). Its name was Digits until 2026
 
 ## First five minutes
 
-Written to `docs/plugin-onboarding.md` in the `whatodo` repo. The lines are og-copy-bot's, picked by the owner on 2026-11-26.
+Written to `docs/plugin-onboarding.md` and `docs/teaching-framework.md` in the `whatodo` repo. The owner ruled the shape on 2026-11-27 ("start with simplicity (no pics) use pics to teach them more features"), the opener ("lets start with car number"), the tiers and the days; help's first example on 2026-12-06 ("weight 90"). The design, with every scene, is the artifact "NumberKeeper onboarding flows".
 
 | Field | For NumberKeeper |
 |---|---|
-| The promise | "The numbers you only need now and then." (the welcome card's headline) |
-| The aside | "Send one once. I won't make you scroll for it." |
-| The first thing to send | `Amma ring size 14` (weight second, the owner, 2026-11-26) |
-| The welcome | "Send me a number with a word for what it is, like _Amma ring size 14_. I keep it, and hand it back when you ask." and, as its own line, "You may stop scrolling up for it." |
-| The first time line | "Kept: Amma ring size, 14. Ask me "Amma ring size?" today or next year, and you have it back. From now on a 👍 means kept." |
-| The moment it clicks | Minutes in: they ask "Amma ring size?" and get "*Amma ring size*: 14, kept today.", the first time with "It will still be here next year." under it. A date gets its message the morning it is due. |
+| The promise | "The numbers you only need now and then." |
+| The aside | "You may stop scrolling up for it." (the welcome's own last line) |
+| The first thing to send | `car MH 12 AB 1234` |
+| The welcome | In words, with no picture: "Send me a number with a word for what it is, like _car MH 12 AB 1234_. I keep it, and hand it back when you ask." and, as its own line, "You may stop scrolling up for it." |
+| The first time line | "Kept: car, MH 12 AB 1234. Ask me "car?" today or next year, and you have it back. From now on a 👍 means kept." |
+| The moment it clicks | Minutes in: they ask "car?" and get "*Car*: MH 12 AB 1234, kept today." with "It will still be here next year." under it, then the first card: a number can change. |
 | The setup steps | None beyond adding the app. |
 | What to learn | Nothing up front. When one name is asked for in place of another ("Mom" for "Amma"), asked once whether they are the same person, and remembered. |
 
-What a new person meets, in order. Each is said once and never again.
+### What is taught, and when (`lessons.ts`)
 
-1. **The welcome** asks for nothing and names one thing to send.
-2. **The first number kept** is answered with the first time line. After that, a 👍.
-3. **Asking for it back** gives the latest with its day, and the first when there are more.
-4. **The page**, named once, the first time they come back on a later day: in the answer to their question, or in place of the 👍 when a label gets its second value ("they make a graph now").
+| Tier | Lesson | Set off by | Or by the clock (active / quiet) | Dropped if |
+|---|---|---|---|---|
+| Elementary | Send a number with a word | The welcome | | |
+| Elementary | Ask for it by its word; a 👍 means kept | The first keep's line | | |
+| Primary | A number can change (card "update") | The first time they ask | Day 2 / day 2 | They sent a second value under one word |
+| Primary | Dates (card "dates") | The third keep | Day 3 / day 5 | They kept a date |
+| Primary | Who can see this (card "who") | The fourth keep | Day 5 / day 10 | Never |
+| Primary | The graph (card "graph") | A second value under one word on a later day | Day 7 / never | |
+| Primary | Reactions (card "reactions") | The sixth keep | Day 10 / never | They put a ❌ on a message |
+| Secondary | A PIN or card number is hidden; an Aadhaar number is not | Sending one | Never | |
+| Secondary | Counting by name, and "gym 0" to start again | Counting | Never | |
+| Secondary | Several at once, photos, the word list, limits | Doing it; help and the group's description | Never | |
 
-**The welcome card.** Zelfred sends the welcome as the caption of a picture card (drawn in the `whatodo` repo, `scripts/onboarding-cards.mjs`): the promise as its headline, the aside under it, and the first thing to send. The caption works alone when the picture can't go.
+Days count from the first number kept. "Active" is someone who wrote or reacted since the last lesson; "quiet" is someone who did not, and after 3 lessons with no answer nothing more is sent (the owner, 2026-11-27). One card a day at most, in the morning (10:00 in their zone). A word that asks for quiet ends it all (the owner, 2026-11-27). Which lesson takes day 7 and day 10, the sixth keep for reactions, that an answer is any message or reaction, and that days count from the first keep are the builder's, not yet the owner's word.
+
+**The cards** are drawn by Zelfred (`scripts/onboarding-cards.mjs` in the `whatodo` repo, served from `app.zelfred.com/onboarding/apps/digits-store/`). Each caption says the whole lesson, so it reads the same to someone who turned the pictures off.
+
+**The group's description** (`groupInfo`) holds what to send and what each reaction means (the owner, 2026-11-27: "Use group description for known reactions and known keywords"). It is written when the group is made; groups made before 1.7.0 keep the old one.
 
 Owed, because a plugin can't do them yet: a link that signs the person in to the page (the address is sent plain), and counting each step with `track`. Today the steps show only as the usual app events, which hold no values and no label text.
 
@@ -38,7 +50,7 @@ Send these in the group. Your own words work too.
 
 | Message | What happens |
 |---|---|
-| `weight 72.4`, `72.4 weight`, `my weight is 86 kg` | Kept under "weight". 👍. The very first keep is said in words instead. |
+| `weight 90`, `90 weight`, `my weight is 86 kg` | Kept under "weight". 👍. The very first keep is said in words instead. |
 | `waist 34 hips 39 thigh 22` | Three kept at once. 👍 |
 | `height 5'6"`, `bp 120/80`, `salary 1.5 lakh`, `rent ₹25,000`, `steps 10k`, `car MH 12 AB 1234`, `flat 4B`, `mobile +91 98765 43210` | Kept as typed. The number in it (66 inches, 150000) is kept for the graph. |
 | `weight 71 yesterday` | Kept on yesterday. |
@@ -46,7 +58,7 @@ Send these in the group. Your own words work too.
 | `72.4` alone | Under the only label there is. With none or several: "What is 72.4?", and the next words (within the hour) name it. |
 | a new value far from the last (`waist 340` after `waist 34`) | Kept, and both said: "The one before was 34." No verdict. |
 | `weight?`, `what's my weight`, `Amma ring` | The latest, with its day; with more than one kept, the first too and how many. Every label that fits the words is answered. The photo kept with the latest is sent with it. |
-| `gym`, `gym today` (a label that counts) | Adds one and says the new count: "*Gym*: 14 now." Undo or ❌ takes it back and says where it stands: "Taken out. Gym: 13." A label counts once it was seen added to one at a time twice in a row ("gym 12", "gym 13", "gym 14"; one step is not enough, as a waist can go from 30 to 31), and that is said once. Any other label's name alone gives its number back (the owner, 2026-11-26: "it'll mostly be a get"). |
+| `gym`, `gym today` (a label that counts) | Adds one and says the new count: "*Gym*: 14 now." The first time, once, it adds 'To start again, send "gym 0".'; `gym 0` is kept as 0, so the next `gym` says 1. Undo or ❌ takes it back and says where it stands: "Taken out. Gym: 13." A label counts once it was seen added to one at a time twice in a row ("gym 12", "gym 13", "gym 14"; one step is not enough, as a waist can go from 30 to 31), and that is said once. Any other label's name alone gives its number back (the owner, 2026-11-26: "it'll mostly be a get"). |
 | `gym?`, `gym count`, `get gym`, `show gym` | The count, nothing added. |
 | `history weight`, `weight history` | Every value, newest first, 30 at most; the rest on the page. |
 | `list` (also `all`, `everything`) | Every label's latest, the last added first. |
@@ -56,6 +68,7 @@ Send these in the group. Your own words work too.
 | a photo with a number in its caption | Kept with that value. |
 | a photo with no number | With what was kept in the last 15 minutes, or with the label its caption names. Otherwise turned away. Four photos at most per value. |
 | `help` | The command list. |
+| `stop`, `ok i know`, `skip`, `silence`, `shut up`, `enough` (and the like, with no number, naming nothing kept) | No more lessons, by action or by day. A 👍, no words. |
 
 Replying to your own message that kept numbers:
 

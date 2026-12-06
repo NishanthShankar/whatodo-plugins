@@ -25,6 +25,8 @@ export interface Sent {
   ref: Json | null;
   /** The photo sent with it (kit.send's `photo`), when there is one. */
   photo?: string;
+  /** The picture card sent with it (kit.send's `card`), when there is one. */
+  card?: string;
   /** The extra group it was posted in; null for the main group. */
   group: string | null;
 }
@@ -220,9 +222,12 @@ export function createTestKit(opts: TestKitOptions = {}) {
         need("photos", "kit.send with a photo");
         if (!files.has(o.photo)) throw new Error(`kit.send: "${o.photo}" isn't one of this install's photos`);
         if (typeof text !== "string" || text.length > 1000) throw new Error("kit.send: a photo's caption is up to 1000 characters");
+      } else if (o?.card !== undefined) {
+        if (!current?.cards?.includes(o.card)) throw new Error(`kit.send: "${o.card}" isn't one of ${current?.id}'s cards`);
+        if (typeof text !== "string" || !text.trim() || text.length > 1000) throw new Error("kit.send: a card's caption is 1 to 1000 characters");
       } else if (typeof text !== "string" || !text.trim()) throw new Error("kit.send: empty message");
       if (text.length > MAX_TEXT) throw new Error(`kit.send: message longer than ${MAX_TEXT} characters`);
-      sent.push({ text, ref: o?.ref === undefined ? null : clone(o.ref), group: o?.group === null ? null : (o?.group ?? here), ...(o?.photo !== undefined ? { photo: o.photo } : {}) });
+      sent.push({ text, ref: o?.ref === undefined ? null : clone(o.ref), group: o?.group === null ? null : (o?.group ?? here), ...(o?.photo !== undefined ? { photo: o.photo } : {}), ...(o?.card !== undefined ? { card: o.card } : {}) });
     },
     ask(question, options, o) {
       checkAsk(question, options, o);

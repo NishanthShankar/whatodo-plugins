@@ -2,6 +2,13 @@
 
 Changes to the plugin SDK (`src/sdk.ts`) and the test kit (`src/testing.ts`). Each plugin has its own CHANGELOG in its folder. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions: [Semantic Versioning](https://semver.org/). The package version and `SDK_VERSION` are the same number.
 
+## [1.49.0] - 2026-12-06
+
+### Added
+
+- `cards` on a plugin, and `kit.send(caption, { card })`: picture cards a plugin teaches with, drawn and served by Zelfred in its own look. To someone who turned the pictures off, or when the picture can't go, the caption goes alone. The test kit keeps `card` on each `t.sent` and refuses a name the plugin did not list.
+- `groupInfo`: the group's description in WhatsApp, written when the group is made, in place of the first part of `description`.
+
 ## [1.48.0] - 2026-12-06
 
 ### Added

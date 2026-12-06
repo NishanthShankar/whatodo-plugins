@@ -16,7 +16,7 @@
  * The SDK's own version. Plugins are written against a major version; Zelfred refuses a
  * plugin whose `sdk` major differs from the one it runs.
  */
-export const SDK_VERSION = "1.48.0";
+export const SDK_VERSION = "1.49.0";
 
 /**
  * How much a plugin costs the platform to run (not its price): 1 = no or low cost,
@@ -166,9 +166,12 @@ export interface Kit {
    * the main group. While handling a message or reaction from an extra group, the default is
    * that group; `group: null` names the main group from anywhere (since SDK 1.45.0). With `photo` (the id of one of this install's photos; needs the "photos"
    * permission), the picture is sent and `text` is its caption, up to 1000 characters; an
-   * empty text sends the picture alone. Since SDK 1.25.0.
+   * empty text sends the picture alone. Since SDK 1.25.0. With `card` (one of the plugin's
+   * `cards`), Zelfred's drawing of that card is sent and `text` is its caption, up to 1000
+   * characters; to someone who turned the pictures off, or when the picture can't go, the text
+   * goes alone, so a caption must make sense with no picture above it. Since SDK 1.49.0.
    */
-  send(text: string, opts?: { ref?: Json; group?: string | null; photo?: string }): void;
+  send(text: string, opts?: { ref?: Json; group?: string | null; photo?: string; card?: string }): void;
   /**
    * Ask for a choice between options. Use it whenever the plugin needs a structured answer,
    * a plain yes or no included. Zelfred sends a WhatsApp poll (the question with a numbered
@@ -1118,6 +1121,19 @@ export interface PluginDef {
   unlisted?: boolean;
   /** Sent in the group right after install. */
   welcome: string;
+  /**
+   * The group's description in WhatsApp, written when Zelfred makes the group: what to send and
+   * which reactions mean what, so nothing in the chat has to list them. Left out, the first part of
+   * `description` is used. Zelfred adds its own last line and keeps the whole under WhatsApp's 512
+   * characters. Since SDK 1.49.0.
+   */
+  groupInfo?: string;
+  /**
+   * The picture cards this plugin teaches with, by name: Zelfred draws them in its own look and
+   * serves them, and `kit.send(caption, { card })` sends one. Lowercase letters, digits and
+   * dashes. Since SDK 1.49.0.
+   */
+  cards?: string[];
   /** Sent when the person writes "help" in the group. */
   help: string;
   /** Default settings for a new install. */
@@ -1248,6 +1264,8 @@ export function definePlugin(def: PluginDef): PluginDef {
   for (const name of def.web?.locked ?? []) {
     if (!def.web?.actions || !Object.hasOwn(def.web.actions, name)) throw new Error(`${def.id}: web.locked names "${name}", which is not one of web.actions`);
   }
+  for (const c of def.cards ?? []) if (!/^[a-z][a-z0-9-]{0,30}$/.test(c)) throw new Error(`${def.id}: bad card name "${c}"`);
+  if (new Set(def.cards ?? []).size !== (def.cards ?? []).length) throw new Error(`${def.id}: cards names a card twice`);
   if (new Set(def.web?.locked ?? []).size !== (def.web?.locked ?? []).length) throw new Error(`${def.id}: web.locked names an action twice`);
   if (def.web?.loadFor && !def.permissions?.includes("members")) throw new Error(`${def.id}: web.loadFor needs the "members" permission`);
   if (def.onEntry && !def.permissions?.includes("vault")) throw new Error(`${def.id}: onEntry needs the "vault" permission`);

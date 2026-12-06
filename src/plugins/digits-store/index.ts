@@ -1,5 +1,6 @@
 import { definePlugin, type Json, type Kit } from "../../sdk";
 import { copy, HIDDEN, HISTORY_WORDS, LIST_WORDS, REMOVE_OPTIONS, SAME_OPTIONS, REMOVE_REACTIONS, REMOVE_WORDS, SAVED, UNDO_WORDS, type Line } from "./copy";
+import { earn, heard, isMute, kept as keptLesson, LESSONS, learned, morning, mute } from "./lessons";
 import { dateOf, saysDate, directMatch, LOCKED, masked, overlap, readNumbers, readValue, remindOf, sameLabel, sameWord, sayDate, secretOf, shapeWords, tidyLabel, wordsOf, type DateParts, type Secret, type Shape, type Value } from "./read";
 
 /**
@@ -30,6 +31,8 @@ import { dateOf, saysDate, directMatch, LOCKED, masked, overlap, readNumbers, re
  *   state    key: "last"             data: Last: what the last message kept, for undo and a photo after it
  *   state    key: "aliases"          data: { word: [words] }: names the person said are one ("amma" and "mom")
  *   state    key: "asked:<a>|<b>"    data: 1 once whether two names are one was asked
+ *   state    key: "teach"            data: Teach (lessons.ts): which lessons went, and when
+ *   state    key: "resetTaught"      data: 1 once "gym 0" was said with a count
  *   state    key: "told:<label>:<day>:<when>"  data: 1 once a date's reminder went
  *
  * Locked values (a card number, a PIN, a CVV, an OTP; the owner, 2026-11-26: "certain messages lock
@@ -283,9 +286,12 @@ async function answer(kit: Kit, found: Row<Label>[]): Promise<void> {
     const text = copy.recall({ line: lineOf(kit, l.data) }) + extra;
     const photo = l.data.current?.photo;
     kit.send(text, { ref: j({ k: "l", id: l.key } satisfies LabelRef), ...(photo ? { photo } : {}) });
+    // The first time they ask for a number: a number can change (a primary lesson).
+    await earn(kit, "update", l.data.name);
     return;
   }
   kit.send(copy.recallMany({ lines: live.slice(0, LISTED).map((l) => lineOf(kit, l.data)) }) + extra);
+  await earn(kit, "update", null);
 }
 
 async function list(kit: Kit): Promise<void> {
@@ -365,6 +371,7 @@ async function keepAll(kit: Kit, pieces: { label: string; value: Value }[], day:
   let full = false;
   let grown: Label | null = null;
   let counting: string | null = null;
+  let changed = false;
   for (const [i, p] of pieces.slice(0, MAX_PIECES).entries()) {
     const label = await labelFor(kit, all, p.label);
     if (!label) {
@@ -386,6 +393,7 @@ async function keepAll(kit: Kit, pieces: { label: string; value: Value }[], day:
       jump ??= { name: label.data.name, value: p.value.text, before: faceOf(before) };
     }
     if (label.data.count === 2) grown ??= label.data;
+    if (label.data.count >= 2) changed = true;
     // Added to one at a time, twice in a row (12, 13, 14): from now on its name alone counts it up.
     // One step is not enough: a waist can go from 30 to 31.
     if (label.data.counter === undefined && label.data.count >= 3 && p.value.shape === "number" && !p.value.unit && (await countsUp(kit, label.key))) {
@@ -418,10 +426,6 @@ async function keepAll(kit: Kit, pieces: { label: string; value: Value }[], day:
     for (const d of dates) said.push(copy.keptDate({ name: d.name, date: d.date, remind: d.remind?.kind ?? null }));
   } else if (counting) said.push(copy.nowCounting({ name: counting }));
   else if (jump) said.push(copy.jump(jump));
-  else if (grown && firstDay < kit.today && !(await kit.store.get("state", "page"))) {
-    await kit.store.put("state", "page", 1);
-    said.push(copy.keptWithPage({ name: grown.name, count: grown.count }));
-  }
   // A hidden value is marked 🔒 on the person's message, every time; the words come with the first one only
   // (the owner, 2026-11-26). An Aadhaar number isn't hidden, so its offer is said each time.
   const hidden = !!secret && LOCKED.includes(secret);
@@ -433,6 +437,15 @@ async function keepAll(kit: Kit, pieces: { label: string; value: Value }[], day:
   // Otherwise a reaction or a reply, never both (docs/plugin-ui-styleguide.md, section 10).
   if (said.length) kit.send(said.join("\n\n"));
   else if (!hidden) kit.react(SAVED);
+
+  // What they just did teaches its own lesson, so that lesson is not sent.
+  if (dates.length) await learned(kit, "dates");
+  if (changed) await learned(kit, "update");
+  // A second value under one word on a later day: the graph, as a card (a primary lesson). Once it was
+  // taught, by this or by the clock, a second value gets the 👍 alone.
+  if (grown && firstDay < kit.today && (await earn(kit, "graph", null, { name: grown.name, count: grown.count }))) await kit.store.put("state", "page", 1);
+  const named = await kit.store.get<Label>("labels", ids[0].split(":")[0]);
+  await keptLesson(kit, named?.name ?? null);
 }
 
 async function undo(kit: Kit, ids: string[] | null, ref: Json | null): Promise<void> {
@@ -515,18 +528,24 @@ async function countUp(kit: Kit, label: Row<Label>): Promise<void> {
   const ref: MessageRef = { k: "m", ids: [key] };
   kit.mark(j(ref));
   await kit.store.put("state", "last", j({ ids: [key], at: kit.now, ref } satisfies Last));
-  kit.send(copy.counted({ name: label.data.name, count: n }));
+  // The first count by name says, once, how to start again (a secondary lesson: only to someone counting).
+  if (await kit.store.get("state", "resetTaught")) kit.send(copy.counted({ name: label.data.name, count: n }));
+  else {
+    await kit.store.put("state", "resetTaught", 1);
+    kit.send(copy.countedFirst({ name: label.data.name, count: n }));
+  }
+  await keptLesson(kit, label.data.name);
 }
 
 export default definePlugin({
   id: "digits-store",
-  version: "1.6.0",
+  version: "1.7.0",
   sdk: "1",
   name: "NumberKeeper",
   icon: "🔢",
   tagline: "Any number you want kept, with a word for what it is. Ask for it back any time.",
   description:
-    "Send a number with a word for what it is: \"Amma ring size 14\", \"weight 72.4\", \"car service 45,200 km\". Each one is kept with its day, and the one before is kept too, so you can ask for the latest, see every one, or look at a graph on the page. A photo sent with a number is kept with it. Nothing is asked for and nothing is judged.",
+    "Send a number with a word for what it is: \"weight 90\", \"car MH 12 AB 1234\", \"car service 45,200 km\". Each one is kept with its day, and the one before is kept too, so you can ask for the latest, see every one, or look at a graph on the page. A photo sent with a number is kept with it. Nothing is asked for and nothing is judged.",
   groupName: copy.groupName(),
   price: 0,
   // Tier 1: a few rows per message, no schedules, and the sorting model only when our own matching finds nothing.
@@ -541,11 +560,23 @@ export default definePlugin({
     h1: "Send me a number once. Ask for it back whenever you like.",
   },
   welcome: copy.welcome(),
+  groupInfo: copy.groupInfo(),
   help: copy.help(),
-  // The morning a date is due (the owner, 2026-11-26: "only nudges are birthdays and future dates").
-  schedules: [{ id: "dates", hour: 9 }],
+  // The primary lessons' picture cards (lessons.ts), drawn by Zelfred.
+  cards: [...LESSONS],
+  // The morning a date is due (the owner, 2026-11-26: "only nudges are birthdays and future dates"), and the
+  // morning a lesson comes by the clock (lessons.ts).
+  schedules: [
+    { id: "dates", hour: 9 },
+    { id: "lessons", hour: 10 },
+  ],
 
   async onSchedule(event, kit) {
+    if (event.id === "lessons") {
+      const all = (await labels(kit)).filter((l) => l.data.current).sort((a, b) => b.data.touched - a.data.touched);
+      const two = [...all].sort((a, b) => b.data.count - a.data.count)[0];
+      return morning(kit, (await kit.store.get<string>("state", "firstDay")) ?? null, all[0]?.data.name ?? null, two && two.data.count >= 2 ? { name: two.data.name, count: two.data.count } : null);
+    }
     if (event.id !== "dates") return;
     const soon = kit.time.shiftDay(kit.today, BEFORE_DAYS);
     for (const l of await labels(kit)) {
@@ -565,6 +596,8 @@ export default definePlugin({
 
   async onMessage(event, kit) {
     const text = event.text.replace(/\s+/g, " ").trim();
+    // They wrote: a lesson they left unanswered is answered now (lessons.ts).
+    await heard(kit);
     let photos = (event.photos ?? []).map((p) => p.id);
     const quoted = event.quotedRef;
 
@@ -656,6 +689,15 @@ export default definePlugin({
     // A counting label's name alone adds one. Anything asked about it gives the count.
     const counter = await countOf(kit, text);
     if (counter) return countUp(kit, counter);
+    // A word that asks for quiet ends the teaching here: a 👍 on it and no words (the owner, 2026-11-27).
+    // Never when the words name something kept.
+    if (isMute(text)) {
+      const all = (await labels(kit)).filter((l) => l.data.current);
+      if (!directMatch(wordsOf(text), all.map((l) => ({ ...l, id: l.key, words: l.data.words }))).length) {
+        await mute(kit);
+        return kit.react(SAVED);
+      }
+    }
     // Otherwise it is a question: what is kept under these words?
     const words = text.replace(/\?+$/, "").trim();
     return recall(kit, words, (found) => answer(kit, found));
@@ -663,8 +705,10 @@ export default definePlugin({
 
   /** ❌ on the person's own message takes its numbers out, and my 👍 comes off it. */
   async onReaction(event, kit) {
+    if (event.emoji) await heard(kit);
     if (!isMessageRef(event.ref) || !event.emoji) return;
     if (!REMOVE_REACTIONS.some((r) => r.replace(/️/g, "") === event.emoji!.replace(/️/g, ""))) return;
+    await learned(kit, "reactions");
     await undo(kit, event.ref.ids, event.ref);
   },
 

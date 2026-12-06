@@ -28,11 +28,13 @@ const entries = (t: T, name?: string) =>
   Object.entries(t.dump())
     .filter(([k]) => k.startsWith("entries/") && (!name || k.slice(8).startsWith(`${label(t, name).id}:`)))
     .map(([k, v]) => ({ key: k.slice(8), ...(v as unknown as Entry) }));
-const last = (t: T) => t.sent.at(-1)!.text;
+/** The last thing said that is not a lesson's card (lessons have tests of their own). */
+const said = (t: T) => t.sent.filter((s) => !s.card).at(-1)!;
+const last = (t: T) => said(t).text;
 
 describe("the welcome and help", () => {
   it("asks for nothing and names one thing to send", () => {
-    expect(digits.welcome).toContain("Amma ring size 14");
+    expect(digits.welcome).toContain("car MH 12 AB 1234");
     expect(digits.welcome).not.toContain("?");
   });
   it("is unlisted while it is tried", () => {
@@ -203,7 +205,7 @@ describe("asking for a number back", () => {
     const t = taught();
     await t.message(digits, "meter 4512", null, null, undefined, undefined, { photos: [photo("p1")] });
     await t.message(digits, "meter?");
-    expect(t.sent.at(-1)!.photo).toBe("p1");
+    expect(said(t).photo).toBe("p1");
   });
 
   it("lists everything, newest first", async () => {
@@ -230,7 +232,7 @@ describe("asking for a number back", () => {
     const t = taught();
     await t.message(digits, "weight 80");
     await t.message(digits, "weight?");
-    await t.message(digits, "79", t.sent.at(-1)!.ref);
+    await t.message(digits, "79", said(t).ref);
     expect(label(t, "weight").count).toBe(2);
   });
 });
@@ -238,7 +240,7 @@ describe("asking for a number back", () => {
 /** Ask, and return what was sent. */
 async function recall(t: T, text: string) {
   await t.message(digits, text);
-  return t.sent.at(-1)!;
+  return said(t);
 }
 
 describe("the page, named once after the first day", () => {
@@ -254,15 +256,16 @@ describe("the page, named once after the first day", () => {
     expect(last(t)).not.toContain(PAGE);
   });
 
-  it("is named in place of the 👍 when a label gets its second value on a later day", async () => {
+  it("comes as the graph card, after the 👍, when a label gets its second value on a later day", async () => {
     const t = fresh();
     await t.message(digits, "weight 80");
     t.setToday(MON);
     await t.message(digits, "weight 79");
-    expect(last(t)).toBe(copy.keptWithPage({ name: "weight", count: 2 }));
+    expect(t.sent.at(-1)).toMatchObject({ text: copy.lessonGraph({ name: "weight", count: 2 }), card: "graph" });
     await t.message(digits, "waist 30");
     await t.message(digits, "waist 32");
-    expect(t.reactions).toEqual(["👍", "👍"]);
+    expect(t.reactions).toEqual(["👍", "👍", "👍"]);
+    expect(t.sent.filter((s) => s.card === "graph")).toHaveLength(1);
   });
 });
 
@@ -594,7 +597,9 @@ describe("counting up by name", () => {
     await t.message(digits, "gym 12");
     await t.message(digits, "gym 13");
     await t.message(digits, "gym");
-    expect(last(t)).toBe(copy.counted({ name: "gym", count: 14 }));
+    // The first count by name says, once, how to start again; later ones only the count.
+    expect(last(t)).toBe(copy.countedFirst({ name: "gym", count: 14 }));
+    expect(last(t)).toBe('*Gym*: 14 now. To start again, send "gym 0".');
     await t.message(digits, "Gym today");
     expect(last(t)).toBe(copy.counted({ name: "gym", count: 15 }));
     expect(label(t, "gym")).toMatchObject({ count: 5, current: { text: "15" } });

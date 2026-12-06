@@ -4,19 +4,32 @@ exports[`digits copy 1`] = `
 {
   "askRemove": "Remove weight, all 6 kept?",
   "counted": "*Gym*: 14 now.",
-  "description": "Send a number with a word for what it is: "Amma ring size 14", "weight 72.4", "car service 45,200 km". Each one is kept with its day, and the one before is kept too, so you can ask for the latest, see every one, or look at a graph on the page. A photo sent with a number is kept with it. Nothing is asked for and nothing is judged.",
+  "countedFirst": "*Gym*: 15 now. To start again, send "gym 0".",
+  "description": "Send a number with a word for what it is: "weight 90", "car MH 12 AB 1234", "car service 45,200 km". Each one is kept with its day, and the one before is kept too, so you can ask for the latest, see every one, or look at a graph on the page. A photo sent with a number is kept with it. Nothing is asked for and nothing is judged.",
   "firstKept": "Kept: weight, 72.4. Ask me "weight?" today or next year, and you have it back. From now on a 👍 means kept.",
   "full": "Sorry, 300 different things is as many as I can keep here for now. Remove one and send this again.",
   "fullOne": "Sorry, 2,000 is as many as I can keep under one name for now. Remove some on the page and send this again.",
+  "groupInfo": "A number with a word for what it is: car MH 12 AB 1234
+Ask with the word and a question mark: car?
+A date with a word: car insurance 3 June
+Once a number goes up one at a time: gym adds one, gym 0 starts again
+
+👍 from Zelfred: kept
+🔒 from Zelfred: kept, and hidden
+❌ from you on a message: taken out
+
+Words: list, undo, history weight, remove weight, help",
   "groupName": "🔢 NumberKeeper",
   "help": "*NumberKeeper*
 
 Send a number with a word for what it is, in your own words. A few ready-made ones:
 
-• _Amma ring size 14_: kept
-• _weight 72.4_: kept, with the ones before it
+• _weight 90_: kept
+• _weight 89.5_: kept, with the ones before it
 • _waist 34 hips 39_: 2 kept at once
 • _weight?_: the latest, with the first
+• _car insurance 3 June_: a date, said on the day
+• _gym_, once gym goes up one at a time: adds one. _gym 0_ starts again
 • _history weight_: every one, newest first
 • _list_: everything I keep
 • _undo_: takes the last one out
@@ -35,7 +48,13 @@ Every number has a page with its graph: app.zelfred.com/plugins/digits-store",
   "keptDatePast": "Kept: joined office, 1 June 2019.",
   "keptDateYearly": "Kept: Riya birthday, 12 March. I'll say so on the day, every year.",
   "keptLabel": "No problem. Weight stays.",
-  "keptWithPage": "Kept. That's 2 for weight, and they make a graph now: app.zelfred.com/plugins/digits-store",
+  "lessonDates": "I keep dates as well. Send one with a word for what it is, like Riya birthday 12 March, and I say so on the day, every year.",
+  "lessonGraph": "That's 2 for weight, and 2 make a line. This is what it becomes as you send more: app.zelfred.com/plugins/digits-store",
+  "lessonGraphAhead": "Send a second number under a word you have used and I draw the 2 as a line. This is what it becomes: app.zelfred.com/plugins/digits-store",
+  "lessonReactions": "A 👍 from me means kept. A ❌ from you on a message takes it out. The rest is in this group's description.",
+  "lessonUpdate": "If car ever changes, send the new one under the same word. I keep the old one behind it.",
+  "lessonUpdateNoWord": "If a number ever changes, send the new one under the same word. I keep the old one behind it.",
+  "lessonWho": "Your page opens only to you. This chat shows what you keep to whoever is in it, so anyone you add to the group sees it too. Delete a message for everyone and I forget what it kept.",
   "list": "What I keep for you:
 
 *Weight*: 72.4 kg, kept today.
@@ -50,7 +69,7 @@ And 3 more on the page: app.zelfred.com/plugins/digits-store",
   "lockedPin": "Kept, and hidden: I'll only ever show it as dots, here and on the page. It still sits in your message above, so you may want to delete that one for everyone.",
   "notFound": "Nothing kept as "shoe size". Send _list_ to see what I keep.",
   "nothingToUndo": "Nothing to take out.",
-  "nothingYet": "Nothing kept yet. Send a number with a word for what it is, like _Amma ring size 14_.",
+  "nothingYet": "Nothing kept yet. Send a number with a word for what it is, like _car MH 12 AB 1234_.",
   "nowCounting": "Kept. Gym goes up one at a time, so from now on send "gym" and I'll add one. To see it without adding, send "gym?".",
   "page": "Everything I keep for you is on one page too, and a number that changes gets its graph: app.zelfred.com/plugins/digits-store",
   "photoAlone": "Sorry, I can't read a number off a photo yet. Not my proudest skill.
@@ -72,7 +91,7 @@ What number is it?",
   "tagline": "Any number you want kept, with a word for what it is. Ask for it back any time.",
   "takenOut": "Taken out: weight, 79.",
   "takenOutCount": "Taken out. Gym: 13.",
-  "welcome": "Send me a number with a word for what it is, like _Amma ring size 14_. I keep it, and hand it back when you ask.
+  "welcome": "Send me a number with a word for what it is, like _car MH 12 AB 1234_. I keep it, and hand it back when you ask.
 
 You may stop scrolling up for it.",
   "whatIsIt": "What is 72.4?",

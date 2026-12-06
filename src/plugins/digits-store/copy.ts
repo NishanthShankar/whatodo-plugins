@@ -11,9 +11,12 @@ import type { Secret } from "./read";
 
 // ── Words the parser in index.ts reads back, and the examples shown to people. ──
 
-/** The first example a new person sees: not about the body (the owner, 2026-11-26: "weight as second thing atleast"). */
-export const EXAMPLE = fixed("Amma ring size 14");
-export const EXAMPLE_WEIGHT = fixed("weight 72.4");
+/** The first thing a new person is asked to send: a number people look up again and again (the owner, 2026-11-27: "lets start with car number"). */
+export const EXAMPLE_OPEN = fixed("car MH 12 AB 1234");
+/** Help's first example (the owner, 2026-12-06: "I dont want amma ring size 14. move it to weight 90"). */
+export const EXAMPLE = fixed("weight 90");
+export const EXAMPLE_WEIGHT = fixed("weight 89.5");
+export const EXAMPLE_DATE = fixed("car insurance 3 June");
 export const EXAMPLE_SEVERAL = fixed("waist 34 hips 39");
 export const EXAMPLE_ASK = fixed("weight?");
 export const LIST = fixed("list");
@@ -72,7 +75,28 @@ export const copy = {
 
   // A welcome that asks for nothing (docs/plugin-onboarding.md), and names one thing to send.
   // Picked by the owner, 2026-11-26, from og-copy-bot's two, with its aside as a line of its own.
-  welcome: msg([`Send me a number with a word for what it is, like _${EXAMPLE}_. I keep it, and hand it back when you ask.\n\nYou may stop scrolling up for it.`]),
+  // In words alone, with no picture (the owner, 2026-11-27: "start with simplicity (no pics)"); the car number as the example.
+  welcome: msg([`Send me a number with a word for what it is, like _${EXAMPLE_OPEN}_. I keep it, and hand it back when you ask.\n\nYou may stop scrolling up for it.`]),
+
+  /**
+   * The group's description in WhatsApp: what to send and which reactions mean what, so nothing in the chat
+   * has to list them (the owner, 2026-11-27: "Use group description for known reactions and known keywords").
+   * Zelfred adds its own last line. Every word here is one the app acts on.
+   */
+  groupInfo: msg([
+    [
+      `A number with a word for what it is: ${EXAMPLE_OPEN}`,
+      "Ask with the word and a question mark: car?",
+      `A date with a word: ${EXAMPLE_DATE}`,
+      "Once a number goes up one at a time: gym adds one, gym 0 starts again",
+      "",
+      "👍 from Zelfred: kept",
+      "🔒 from Zelfred: kept, and hidden",
+      "❌ from you on a message: taken out",
+      "",
+      "Words: list, undo, history weight, remove weight, help",
+    ].join("\n"),
+  ]),
 
   help: msg([
     [
@@ -84,6 +108,8 @@ export const copy = {
       `• _${EXAMPLE_WEIGHT}_: kept, with the ones before it`,
       `• _${EXAMPLE_SEVERAL}_: 2 kept at once`,
       `• _${EXAMPLE_ASK}_: the latest, with the first`,
+      `• _${EXAMPLE_DATE}_: a date, said on the day`,
+      "• _gym_, once gym goes up one at a time: adds one. _gym 0_ starts again",
       `• _${HISTORY_EXAMPLE}_: every one, newest first`,
       `• _${LIST}_: everything I keep`,
       `• _${UNDO}_: takes the last one out`,
@@ -135,11 +161,26 @@ export const copy = {
   nowCounting: msg<{ name: string }>([({ name }) => `Kept. ${shown(name)} goes up one at a time, so from now on send "${name}" and I'll add one. To see it without adding, send "${name}?".`]),
   /** A counting label's name alone: one added, and the new count said. */
   counted: msg<{ name: string; count: number }>([({ name, count }) => `*${shown(name)}*: ${count} now.`]),
+  /** The first count by name, once: how to start again (a secondary lesson, said only to someone counting; z-copy-bot's line). */
+  countedFirst: msg<{ name: string; count: number }>([({ name, count }) => `*${shown(name)}*: ${count} now. To start again, send "${name} 0".`]),
   /** A count taken back by undo or ❌, with where it stands after. */
   takenOutCount: msg<{ name: string; count: string }>([({ name, count }) => `Taken out. ${shown(name)}: ${count}.`]),
 
-  /** A later day, a second value under a label: kept, and the page named once, in place of the 👍. */
-  keptWithPage: msg<{ name: string; count: number }>([({ name, count }) => `Kept. That's ${count} for ${name}, and they make a graph now: ${PAGE}`]),
+
+  // ── Lessons (lessons.ts). Each is a picture card's caption, and must make sense with no picture above it. ──
+
+  /** A number can change. `word` is one they kept; none, and it speaks of any number. */
+  lessonUpdate: msg<{ word: string | null }>([
+    ({ word }) => `If ${word ?? "a number"} ever changes, send the new one under the same word. I keep the old one behind it.`,
+  ]),
+  lessonDates: msg(["I keep dates as well. Send one with a word for what it is, like Riya birthday 12 March, and I say so on the day, every year."]),
+  /** Who can see what is kept. Plain, with no wit: a security line (docs/teaching-framework.md). */
+  lessonWho: msg([`Your page opens only to you. This chat shows what you keep to whoever is in it, so anyone you add to the group sees it too. Delete a message for everyone and I forget what it kept.`]),
+  /** The graph, earned: a second value under one word on a later day. */
+  lessonGraph: msg<{ name: string; count: number }>([({ name, count }) => `That's ${count} for ${name}, and ${count} make a line. This is what it becomes as you send more: ${PAGE}`]),
+  /** The graph by the clock, to someone with no second value yet (z-copy-bot's). */
+  lessonGraphAhead: msg([`Send a second number under a word you have used and I draw the 2 as a line. This is what it becomes: ${PAGE}`]),
+  lessonReactions: msg(["A 👍 from me means kept. A ❌ from you on a message takes it out. The rest is in this group's description."]),
 
   // ── Answers ──
 
@@ -163,7 +204,7 @@ export const copy = {
   notFound: msg<{ words: string }>([({ words }) => `Nothing kept as "${words}". Send _${LIST}_ to see what I keep.`]),
 
   /** Words, and nothing kept yet to look them up in. */
-  nothingYet: msg([`Nothing kept yet. Send a number with a word for what it is, like _${EXAMPLE}_.`]),
+  nothingYet: msg([`Nothing kept yet. Send a number with a word for what it is, like _${EXAMPLE_OPEN}_.`]),
 
   /** Once, the first time the person comes back on a later day: the page, after the first real day. */
   page: msg([`Everything I keep for you is on one page too, and a number that changes gets its graph: ${PAGE}`]),
