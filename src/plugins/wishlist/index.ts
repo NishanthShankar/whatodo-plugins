@@ -715,7 +715,7 @@ function card(item: Item, notes: boolean, mine: string): SharedItem {
 
 export default definePlugin({
   id: "wishlist",
-  version: "1.3.1",
+  version: "1.3.2",
   sdk: "1",
   name: "Wishlist",
   icon: "🎁",
