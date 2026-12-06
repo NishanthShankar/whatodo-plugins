@@ -2,6 +2,119 @@
 
 All notable changes to this plugin. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.19.3] - 2026-12-03
+
+### Changed
+- A reimbursement (any spelling: REIMB, REIMBURSEMENT, REIMBURESMENT, expense claim) is never a payout or a salary skip, even to a payee marked as one: it stays under "Without a bill", since the employee's bill may still be needed (the owner, 2026-12-03).
+
+## [1.19.2] - 2026-12-03
+
+### Added
+- "Kept N payments" in WhatsApp ends with a link that opens the page on Statements.
+
+## [1.19.1] - 2026-12-03
+
+### Added
+- Mark as payout for many payments picked together: one name and role for all, each way the bank spells the payee remembered.
+
+## [1.19.0] - 2026-12-03
+
+### Added
+- Skips learnt, built and switched off (`LEARN_SKIPS`; the owner: "turn this memory off for now ... for now i'll use mark as payout"). When on, "No bill needed" remembers the payee; their open and later payments skip on their own, description kept, under "No bill needed" on the page. "Needs a bill" opens one for good; "Stop skipping" forgets the payee. A bulk pick by amount or search teaches nothing; picked as recipients like one payee, it does.
+- Salaries, wages and stipends paid skip on their own.
+- Mark as payout (the owner: "record their name and any info that will let you highlight these are employees or consultants"): the person's name and whether an employee or a consultant. Their payments, now and in later statements, and salary lines, show under Payouts.
+
+## [1.18.2] - 2026-12-03
+
+### Fixed
+- A statement's payments are in rupees unless the statement says otherwise, never the person's own currency (the owner: "currency is wrong"). Matching against rupee bills works for a person whose currency was learnt as dollars.
+
+## [1.18.1] - 2026-12-03
+
+### Added
+- Statements held for an answer: a last-chance line on the 6th day (the owner, 2026-12-03: "remind on 6th day that it is their last chance"); dropped the morning after the 7th, with the question.
+
+## [1.18.0] - 2026-11-30
+
+### Added
+- A statement's CSV sent in BillKeeper's WhatsApp group (SDK 1.42.0, the "statements" permission; the owner: "delete it from whatsapp after reading"). Zelfred reads it on its server in memory, only from the account's own person, and hands over masked payments only; then deletes the message from the chat, every time, and says so, or says it couldn't.
+- The first one is read and deleted from the chat like any other; its masked payments are held while one message and a poll ask whether to keep statements sent there (the owner, 2026-12-03: never sent again). Yes keeps every held one and is recorded with its date and the words shown; no deletes them and later files are neither read nor deleted; unanswered, they go after 7 days and the poll is closed. At most 5 statements wait on one answer.
+
+### Data
+- `state.statementsYesChat` (the yes for WhatsApp, with its words). Statements may have `source` "whatsapp".
+
+## [1.17.0] - 2026-11-30
+
+### Added
+- Statements (the owner), built to z-research-bot's review (docs/billkeeper-statements-research.md in whatodo): a bank or card statement's CSV is read in the browser and only its spends are sent. Credits are never taken.
+- What is kept of a spend: its date, amount and description, with every long number (6 digits or more, even when spaced like an account or Aadhaar number) and the part of an email before the @ masked, in the browser and again here. No balance, no account number. The same spend uploaded twice is kept once, by a key the browser makes from the raw row.
+- Matching in BillKeeper's own code, never jev. A tie made alone needs the amount exact (to the paisa, or the same rupee), a narrow window (a receipt 3 days either side; a bill with a due date, its date to 7 days past due), and the name found, or an amount that is not round and seen once. Wider (10 days before to 45 after), fee-sized gaps and dollar bills against rupees are suggestions only, showing the difference.
+- The bank's own lines (charges, interest, GST on fees, cash, EMI, SIP, own-account and card payments) are tagged and kept out of "No bill".
+- A statement's account folder files its tied bills that are in no folder; removing a statement undoes its matches and leaves the bills.
+- "No bill needed" drops the description at once; for one payee (whole words, asked first), all at once.
+- Asked once, at the first upload, whether the lines may be kept readable (the owner): the yes is kept with its date and the words shown. Nothing is kept without it.
+- The file's name is masked like a line. A tagged line still matches a bill that names it at the same amount, and the person can take a tag off. Removing a bill unties its line.
+- Nothing is removed by age yet: the owner wants a warning the day before, which isn't built.
+
+### Data
+- New collections `statements` and `lines` (statements.ts). `tagged.how` may be "statement".
+
+## [1.16.0] - 2026-11-28
+
+### Added
+- A PDF sent in BillKeeper's WhatsApp group is a bill, like a photo (SDK 1.41.0): its caption is read the same way, Zelfred reads the PDF right after and fills what it says, files it by GST number or seller, and sets a non-bill aside. Its file name is kept for the small line under the title.
+
+### Data
+- `bills.fileName`.
+
+## [1.15.0] - 2026-11-28
+
+### Added
+- "Remove all bills" in Settings, to start afresh (the owner): every bill and its file goes; folders, GST numbers and +label ties stay. The page asks first.
+
+## [1.14.0] - 2026-11-27
+
+### Fixed
+- The nightly catch-up retried a bill whose reading failed, so it spent the day's reads on the same bills. Only a real reading by an older reader earns another try.
+
+### Changed
+- The catch-up reads at most 10 a day, and none once 10 reads are spent, so the person's own "Read again" always has some.
+- Past the day's limit Zelfred says so (SDK 1.40.0, state "limit"): the bill shows "try tomorrow" and keeps what it said before. Reads asked are counted per day for the catch-up's share.
+
+### Data
+- `state.reads` ({ day, n }); `bills.unread` may be "limit".
+
+## [1.13.0] - 2026-11-27
+
+### Added
+- An invoice and its receipt in one mail, with the same amount and the same invoice number, are one bill (the owner): the receipt is its second file, so the payment counts once. A file named like a receipt is the receipt. Bills kept apart before are joined once on upgrade, unless the receipt has a name, a note or another folder of the person's own.
+
+### Data
+- `bills.files[].role`: "receipt".
+
+## [1.12.0] - 2026-11-27
+
+### Added
+- A mailed bill keeps when its mail was sent (SDK 1.39.0, `sent`; for a forward, the original's date), so the page orders bills as a mailbox would.
+
+### Changed
+- A bill with a GST number whose currency the reader didn't find is in rupees (an Indian printer's bill showed as dollars).
+- Filing by the Gmail account a forward came through needs 3 bills, all filed to one folder, not 2: one personal Gmail carries many folders' bills.
+
+### Data
+- `bills`: `mail.sent`.
+
+## [1.11.0] - 2026-11-27
+
+### Added
+- Filed by the address a bill came through, first of all (the owner: "which email it came from ... thats a important what to auto file"):
+  1. Its +label ("maker+nverse@"): once the person files one bill sent to a label, that label's bills go to the same folder unasked. Settings shows each label's folder with Stop.
+  2. The Gmail account a forward came through, when at least 2 of its filed bills all went to one folder.
+  3. Then the GST number, the sender, the seller's name and jev's guess, as before.
+
+### Data
+- New collection `labels` (label to folder). `tagged.how` may be "label" or "mailbox".
+
 ## [1.10.1] - 2026-11-27
 
 ### Fixed

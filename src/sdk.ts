@@ -16,7 +16,7 @@
  * The SDK's own version. Plugins are written against a major version; Zelfred refuses a
  * plugin whose `sdk` major differs from the one it runs.
  */
-export const SDK_VERSION = "1.39.0";
+export const SDK_VERSION = "1.48.0";
 
 /**
  * How much a plugin costs the platform to run (not its price): 1 = no or low cost,
@@ -83,8 +83,8 @@ export type Tier = 1 | 2 | 3;
  *   health apps never get it. Since SDK 1.33.0.
  * Since SDK 1.6.0.
  */
-export type Permission = "hooks" | "groups" | "replies" | "lock-members" | "members" | "links" | "api" | "vault" | "share" | "photos" | "location" | "parcels" | "sort" | "mail";
-export const PERMISSIONS: Permission[] = ["hooks", "groups", "replies", "lock-members", "members", "links", "api", "vault", "share", "photos", "location", "parcels", "sort", "mail"];
+export type Permission = "hooks" | "groups" | "replies" | "lock-members" | "members" | "links" | "api" | "vault" | "share" | "photos" | "location" | "parcels" | "sort" | "mail" | "statements" | "guests";
+export const PERMISSIONS: Permission[] = ["hooks", "groups", "replies", "lock-members", "members", "links", "api", "vault", "share", "photos", "location", "parcels", "sort", "mail", "statements", "guests"];
 
 /** Anything JSON can hold. */
 export type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
@@ -164,11 +164,11 @@ export interface Kit {
    * message later (they come back with the same ref). With `group`, post in one of the
    * install's extra groups (`kit.groups.open`); until that group exists the message goes to
    * the main group. While handling a message or reaction from an extra group, the default is
-   * that group. With `photo` (the id of one of this install's photos; needs the "photos"
+   * that group; `group: null` names the main group from anywhere (since SDK 1.45.0). With `photo` (the id of one of this install's photos; needs the "photos"
    * permission), the picture is sent and `text` is its caption, up to 1000 characters; an
    * empty text sends the picture alone. Since SDK 1.25.0.
    */
-  send(text: string, opts?: { ref?: Json; group?: string; photo?: string }): void;
+  send(text: string, opts?: { ref?: Json; group?: string | null; photo?: string }): void;
   /**
    * Ask for a choice between options. Use it whenever the plugin needs a structured answer,
    * a plain yes or no included. Zelfred sends a WhatsApp poll (the question with a numbered
@@ -208,7 +208,7 @@ export interface Kit {
    * and `removed`. Taking every tick away arrives too, with `choices` empty. Since SDK 1.23.0.
    * Since SDK 1.9.0.
    */
-  ask(question: string, options: string[], opts?: { ref?: Json; group?: string; confirm?: string | false; keep?: boolean; multiple?: boolean; intro?: string; mention?: string }): void;
+  ask(question: string, options: string[], opts?: { ref?: Json; group?: string | null; confirm?: string | false; keep?: boolean; multiple?: boolean; intro?: string; mention?: string }): void;
   /**
    * The question asked with `ref` is settled: its polls are deleted (left in place for a
    * question asked with `keep`) and no more answers are taken. Call it when a message that wasn't one of the options answered the question ("3
@@ -294,8 +294,13 @@ export interface Kit {
    * (a form, a project). Making a group takes a little while. Since SDK 1.6.0.
    */
   groups: {
-    /** Ask for a group for `key` (lowercase letters, digits and dashes). Does nothing if it exists. `hello` is posted in it once it's made. */
-    open(key: string, opts: { name: string; hello?: string }): Promise<void>;
+    /**
+     * Ask for a group for `key` (lowercase letters, digits and dashes). Does nothing if it exists.
+     * `hello` is posted in it once it's made. `lockInfo`: only the group's admins (the person and
+     * Zelfred) may change its name and description, for a group whose description people may act
+     * on; members can then not rename it. Set when the group is made. Since SDK 1.44.0.
+     */
+    open(key: string, opts: { name: string; hello?: string; lockInfo?: boolean }): Promise<void>;
     /** Stop using the group for `key`. Zelfred stops listening and posting there; the chat itself stays on the person's phone. */
     close(key: string): Promise<void>;
     /**
@@ -305,6 +310,51 @@ export interface Kit {
      * Since SDK 1.22.0.
      */
     rename(key: string, name: string): Promise<void>;
+    /**
+     * Whether the group for `key` is there on WhatsApp now: made, or handed over by the person.
+     * False while it is still being made or waits for tomorrow (Zelfred makes only a few new
+     * groups a day), and once it is closed. Until it is made, `kit.send` to it goes to the main
+     * group, so a plugin that must not say there what was meant for the group asks this first.
+     * Not on page loads. Since SDK 1.43.0.
+     */
+    made(key: string): Promise<boolean>;
+  };
+  /**
+   * Guests: other people who have this same app of their own and are in one of this person's
+   * groups, sending into it from their side. Needs the "guests" permission. Since SDK 1.46.0.
+   *
+   * Two sides. As a guest, this install finds the groups of others it is in (`offers`), takes
+   * the person's yes for each (`answer`), lists where it may send (`list`) and hands a line to
+   * Zelfred (`send`). Zelfred checks the group is still that app's, the yes still stands and
+   * the person is still in the WhatsApp group, then hands the line to the owner's install in
+   * `onGuestLine`. What became of it comes back in `onGuestDone`. As an owner, this install
+   * hears of guests in `onGuest`, lists them (`of`) and takes one off (`remove`).
+   *
+   * A guest's `ref` is Zelfred's name for one group of someone else's; it means nothing to
+   * another install. A guest's `id` is the one their messages carry as a sender.
+   */
+  guests: {
+    /** As a guest: the groups of others this person is in that have not been offered before (or that they left and came back to). */
+    offers(): Promise<GuestGroup[]>;
+    /** As a guest: the person's tick (`on`), or its absence, for one group from `offers` or `list`. A group its owner took them off is not changed. */
+    answer(ref: string, on: boolean): Promise<void>;
+    /** As a guest: the groups this person may send to now. */
+    list(): Promise<GuestGroup[]>;
+    /**
+     * As a guest: hand a line to Zelfred for one group from `list`. `callId` comes back in
+     * `onGuestDone` with what became of it, usually within seconds. Not on page loads.
+     */
+    send(ref: string, line: GuestLine, callId: string): Promise<void>;
+    /** As an owner: the guests of the group for `key`. */
+    of(key: string): Promise<{ id: string; name: string | null; at: number }[]>;
+    /** As an owner: take a guest off the group for `key`. They are not offered it again. */
+    remove(key: string, guestId: string): Promise<void>;
+    /**
+     * As an owner: what else finds the group for `key` from a guest's side: its identifier and
+     * the names of the people in it, as the person typed them. Guests see them in `list` and
+     * may find the group by them. Since SDK 1.47.0.
+     */
+    describe(key: string, about: { short: string | null; members: string[] }): Promise<void>;
   };
   /**
    * Shared pages: addresses of this install that anyone can open in a browser without signing
@@ -363,10 +413,10 @@ export interface Kit {
      */
     get(id: string): Promise<{ id: string; type: string; size: number } | null>;
     /**
-     * Read one of this install's PDFs again with Zelfred's bill reader (as a mailed bill is read before `onMail`):
+     * Read one of this install's PDFs (mailed, uploaded on the page or sent in the group) again with Zelfred's bill reader (as a mailed bill is read before `onMail`):
      * a moment later `onFileRead` gets what the bill says and the `ref` given here. Every call is answered, with
-     * `read.state` "failed" when it could not be read. For a page button such as "Read again". At most 20 a day for a
-     * person. Needs the "mail" permission. Since SDK 1.36.0.
+     * `read.state` "failed" when it could not be read, or "limit" past the day's readings. For a page button such as
+     * "Read again". At most 20 a day for a person (more for the owners). Needs the "mail" permission. Since SDK 1.36.0.
      */
     read(id: string, ref: Json): Promise<void>;
   };
@@ -615,6 +665,13 @@ export interface MailEvent {
    * was not checked, so use it to name or sort, never to trust. Missing otherwise. Since SDK 1.37.0.
    */
   forwarded?: { domain: string };
+  /**
+   * When the mail was sent, in ms: for a mail the person forwarded from their own mailbox, the date in its one
+   * forwarded header block (when the original came), else the mail's own Date line. Use it to order mail as a mailbox
+   * would, newest first; `at` is when it reached Zelfred, which for an old bill forwarded today is today. Written by
+   * the sender, so never trusted: missing when unreadable, more than a day ahead, or before 2000. Since SDK 1.39.0.
+   */
+  sent?: number;
 }
 
 /** What a plugin says about a mail it was told of. Since SDK 1.33.0. */
@@ -651,7 +708,23 @@ export interface MessageEvent {
    * carries the caption has a text. Only with the "photos" permission. Since SDK 1.25.0.
    */
   photos?: Photo[];
+  /**
+   * The PDF sent in the message, as a document, kept like a mailed one (`MailFile`, with no `read`). Zelfred reads it
+   * with the bill reader at once and `onFileRead` follows a moment later with `ref` null (or `read.state` "limit" past
+   * the day's readings). Show it with `kit.files.read` and the page's file link, as a mailed PDF. Only for apps that
+   * are given mail (the "mail" permission and `onMail`). Since SDK 1.41.0.
+   */
+  files?: MailFile[];
   /** The position shared in the message. Only with the "location" permission. Since SDK 1.25.0. */
+  /**
+   * A bank or card statement's CSV the account's own person sent in the app's group, for an app with the "statements"
+   * permission (BillKeeper). Zelfred reads it in memory and hands over only masked payments: debits only, every long
+   * number and email name hidden, each with a key made from its raw row. Never the file. The message is then deleted
+   * from the chat; `deleted` says whether that worked. `ask` is true before the person's recorded yes (the app's own
+   * `state/statementsYesChat`): the app holds the rows until they answer and drops them on a no. After a recorded no
+   * (`state/statementsNoChat`) the file is neither read nor deleted: `ask` is true and `rows` empty. Since SDK 1.42.0.
+   */
+  statement?: { ask: boolean; name: string | null; rows: { date: string; text: string; amount: number; dir: "debit"; key: string }[]; deleted: boolean };
   place?: Place;
   /** The key of the extra group it was sent in; null or unset for the main group. Since SDK 1.6.0. */
   group?: string | null;
@@ -685,6 +758,50 @@ export interface ReactionEvent {
  * A question asked with `keep` takes every change while it is open, each with `changed: true`.
  * Since SDK 1.9.0.
  */
+/** A group of someone else's, as a guest sees it. Since SDK 1.46.0. */
+export interface GuestGroup {
+  ref: string;
+  /** The group's name on WhatsApp, without Zelfred's ending. */
+  name: string;
+  /** Its owner's name, when Zelfred knows it. */
+  owner: string | null;
+  /** Its identifier, as its owner's install described it (`describe`). Since SDK 1.47.0. */
+  short?: string | null;
+  /** The people in it, as its owner typed them. Since SDK 1.47.0. */
+  members?: string[];
+}
+
+/** A line a guest's install hands over. The text is already in parts. Since SDK 1.46.0. */
+export interface GuestLine {
+  parts: string[];
+  /** The rest was left out, after the last part. */
+  leftOut: boolean;
+  /** Secrets hidden in it by the guest's install. */
+  hidden: number;
+  urgent: boolean;
+  /** The name of the guest's machine, as they gave it. */
+  machine: string;
+}
+
+/** A guest's line arrives at the owner's install, for one of its groups. Since SDK 1.46.0. */
+export interface GuestLineEvent {
+  key: string;
+  guest: { id: string; name: string | null; /** The last four digits of their number, for telling two people with one name apart. */ tail: string };
+  line: GuestLine;
+}
+
+/** What became of a line handed over with `kit.guests.send`. Since SDK 1.46.0. */
+export interface GuestDoneEvent {
+  callId: string;
+  state: string;
+  say: string;
+}
+
+/** A guest came, was taken off or left: told to both sides. Since SDK 1.46.0. */
+export type GuestEvent =
+  | { side: "owner"; key: string; guest: { id: string; name: string | null; tail: string }; change: "added" | "stopped" | "removed" | "left" }
+  | { side: "guest"; ref: string; name: string; owner: string | null; change: "removed" | "left" | "gone" };
+
 export interface AnswerEvent {
   /** The ref given to `kit.ask`; null when there was none. */
   ref: Json | null;
@@ -822,10 +939,14 @@ export interface SortEvent {
 export interface FileReadEvent {
   /** The file's id, as given. */
   fileId: string;
-  /** The ref given to `kit.files.read`. */
+  /** The ref given to `kit.files.read`; null for a PDF sent in the group (`MessageEvent.files`). */
   ref: Json;
-  /** What the bill says, as `MailFile.read`; state "failed" when it could not be read or the day's limit was reached. */
-  read: MailRead;
+  /**
+   * What the bill says, as `MailFile.read`; state "failed" when it could not be read, and "limit" when it was not read
+   * because the person's readings for the day (UTC) are used up: say so ("try again tomorrow") and keep what you had.
+   * "limit" since SDK 1.40.0.
+   */
+  read: MailRead | { state: "limit" };
 }
 
 /** A person deleted, for everyone, a message of theirs that the plugin had marked. Since SDK 1.30.0. */
@@ -932,7 +1053,7 @@ export interface WebDef {
    * most and never twice. Without that the action does not run, so what it returns never leaves
    * the server. The plugin does nothing else: no check of its own, and no way to switch it off.
    * Use it for an action that hands back something kept hidden (a card number whole). Not for
-   * `load`, which runs with a login alone: keep what is hidden out of it. Since SDK 1.39.0.
+   * `load`, which runs with a login alone: keep what is hidden out of it. Since SDK 1.48.0.
    */
   locked?: string[];
   /**
@@ -1024,6 +1145,17 @@ export interface PluginDef {
    * store and `kit.send`); Zelfred has already answered the sender. Since SDK 1.5.0.
    */
   onHook?(event: HookEvent, kit: Kit): Promise<void>;
+  /**
+   * As an owner: a guest's line for one of this install's groups, already checked by Zelfred
+   * (the group is still this app's, the guest's yes stands, they are in the WhatsApp group).
+   * Post it with `kit.send` (sends go to that group by default) and return `{ state: "sent" }`,
+   * or return why not; `say` is passed to the guest's agent. Needs "guests". Since SDK 1.46.0.
+   */
+  onGuestLine?(event: GuestLineEvent, kit: Kit): Promise<{ state: string; say: string }>;
+  /** As a guest: what became of a line handed over with `kit.guests.send`. Needs "guests". Since SDK 1.46.0. */
+  onGuestDone?(event: GuestDoneEvent, kit: Kit): Promise<void>;
+  /** A guest came, stopped, was taken off or left, on either side. Needs "guests". Since SDK 1.46.0. */
+  onGuest?(event: GuestEvent, kit: Kit): Promise<void>;
   /** Read endpoints and events for the person's other systems. Needs the "api" permission. Since SDK 1.19.0. */
   api?: ApiDef;
   /**
@@ -1138,6 +1270,9 @@ export function definePlugin(def: PluginDef): PluginDef {
   if (def.onSorted && !def.permissions?.includes("sort")) throw new Error(`${def.id}: onSorted needs the "sort" permission`);
   if (def.permissions?.includes("sort") && !def.onSorted) throw new Error(`${def.id}: the "sort" permission needs onSorted (where the answer arrives)`);
   if (def.permissions?.includes("sort") && def.permissions.includes("vault")) throw new Error(`${def.id}: "sort" can't be combined with "vault" (nothing written there is read)`);
+  if ((def.onGuestLine || def.onGuestDone || def.onGuest) && !def.permissions?.includes("guests")) throw new Error(`${def.id}: onGuestLine, onGuestDone and onGuest need the "guests" permission`);
+  if (def.permissions?.includes("guests") && (!def.onGuestLine || !def.onGuestDone)) throw new Error(`${def.id}: the "guests" permission needs onGuestLine and onGuestDone (where lines and their outcomes arrive)`);
+  if (def.permissions?.includes("guests") && def.permissions.includes("vault")) throw new Error(`${def.id}: "guests" and "vault" can't be used together`);
   if (def.onMail && !def.permissions?.includes("mail")) throw new Error(`${def.id}: onMail needs the "mail" permission`);
   if (def.permissions?.includes("mail") && !def.onMail) throw new Error(`${def.id}: the "mail" permission needs onMail (where mail arrives)`);
   if (def.permissions?.includes("mail") && def.permissions.includes("vault")) throw new Error(`${def.id}: "mail" can't be combined with "vault"`);

@@ -2,12 +2,60 @@
 
 Changes to the plugin SDK (`src/sdk.ts`) and the test kit (`src/testing.ts`). Each plugin has its own CHANGELOG in its folder. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions: [Semantic Versioning](https://semver.org/). The package version and `SDK_VERSION` are the same number.
 
-## [1.39.0] - 2026-11-27
+## [1.48.0] - 2026-12-06
 
 ### Added
 
 - `web.locked`: the names of web actions that need the person's lock (their passkey, passphrase or recovery key, one lock across Zelfred). Zelfred runs such an action only when the call is signed by that lock for this plugin, this action and these arguments, within ten minutes and never twice. A plugin only lists the names; the check is Zelfred's. `definePlugin` refuses a name that is not in `web.actions`, and a name listed twice.
 - Test kit: `t.act` runs a locked action like any other, as if the person had unlocked. Whether Zelfred lets a call through is tested in Zelfred.
+
+## [1.47.0] - 2026-12-04
+
+### Added
+- `kit.guests.describe(key, { short, members })`: an owner's install tells guests' side what else finds a group, its identifier and the people in it as the person typed them. `GuestGroup` carries `short` and `members`. The test kit keeps them in `t.guestDescribed`.
+
+## [1.46.0] - 2026-12-04
+
+### Added
+- `kit.guests` and the "guests" permission: other people who have the same app and are in one of this person's groups can send into it from their own install. As a guest: `offers`, `answer`, `list`, `send`. As an owner: `of`, `remove`. Handlers: `onGuestLine` (owner, returns the outcome), `onGuestDone` (guest), `onGuest` (both sides: added, stopped, removed, left, gone). The test kit has `t.guestGroups`, `t.guestSent`, `t.guestsOf`, `t.guestLine`, `t.guestDone` and `t.guest`.
+
+## [1.45.0] - 2026-12-04
+
+### Added
+- `kit.send(text, { group: null })` and `kit.ask(..., { group: null })` post in the main group, also while handling something from an extra group. Leaving `group` out still means the group being handled.
+
+## [1.44.0] - 2026-12-04
+
+### Added
+- `kit.groups.open(key, { lockInfo: true })`: the group is made so only its admins (the person and Zelfred) may change its name and description.
+
+## [1.43.0] - 2026-12-04
+
+### Added
+- `kit.groups.made(key)`: whether a group the plugin asked for is there on WhatsApp yet, or was handed over. Until it is made, `kit.send` to it goes to the main group. The test kit's `t.groupsWaiting` holds a group back.
+
+## [1.42.0] - 2026-11-30
+
+### Added
+- The "statements" permission and `MessageEvent.statement`: a statement's CSV sent in the app's group by the account's own person, read by Zelfred in memory and handed over as masked payments only (never the file), after the person's recorded yes; the message is then deleted from the chat (docs/billkeeper-statements-paths.md in whatodo).
+
+## [1.41.0] - 2026-11-28
+
+### Added
+
+- `MessageEvent.files`: a PDF sent as a document in the group of an app given mail, kept like a mailed one. Zelfred reads it with the bill reader and `onFileRead` follows with `ref` null; it counts in the person's readings for the day. `kit.files.read` takes it too.
+
+## [1.40.0] - 2026-11-27
+
+### Added
+
+- `FileReadEvent.read` may be `{ state: "limit" }`: the file was not read because the person's readings for the day are used up, so an app can say so and keep what it had, instead of treating it as a failed reading.
+
+## [1.39.0] - 2026-11-27
+
+### Added
+
+- `MailEvent.sent`: when the mail was sent (for a forward from the person's own mailbox, when the original came), so an app can order mail as a mailbox would. Written by the sender, never trusted.
 
 ## [1.38.0] - 2026-11-27
 

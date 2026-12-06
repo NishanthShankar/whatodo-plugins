@@ -7,7 +7,7 @@
  *   await t.message(plugin, "add meditate");
  *   expect(t.reactions).toEqual(["👍"]);
  */
-import { checkAsk, type EntryEvent, type HookFile, type Json, type Kit, type Link, type MailAnswer, type MailEvent, type MailRead, type Parcel, type Photo, type Place, type PluginDef, type Sender, type SharedPage, type StoredItem } from "./sdk";
+import { checkAsk, type EntryEvent, type GuestDoneEvent, type GuestEvent, type GuestGroup, type GuestLine, type GuestLineEvent, type HookFile, type Json, type Kit, type Link, type MailAnswer, type MailEvent, type MailFile, type MailRead, type MessageEvent, type Parcel, type Photo, type Place, type PluginDef, type Sender, type SharedPage, type StoredItem } from "./sdk";
 
 export interface TestKitOptions {
   /** Today in the person's zone, "YYYY-MM-DD". Default "2026-11-15". */
@@ -132,7 +132,9 @@ export function createTestKit(opts: TestKitOptions = {}) {
   /** What the plugin told the person's other systems with kit.emit(), in order. */
   const emitted: { event: string; data: Json; group?: string | null | (string | null)[] }[] = [];
   /** Extra groups that are open, by key. */
-  const groups = new Map<string, { name: string; hello: string | null }>();
+  const groups = new Map<string, { name: string; hello: string | null; lockInfo?: boolean }>();
+  /** Keys of open groups Zelfred has not made yet (the day's new groups are used up). Add a key to hold one back. */
+  const groupsWaiting = new Set<string>();
   /** The extra group the event being handled came from: kit.send defaults to it. */
   let here: string | null = null;
   /**
@@ -151,7 +153,18 @@ export function createTestKit(opts: TestKitOptions = {}) {
   let current: PluginDef | null = null;
   /** Photos Zelfred holds for this install: the ones handed over with a message, and any added with `t.addFile()`. */
   const files = new Map<string, { type: string; size: number }>();
-  const need = (permission: "hooks" | "groups" | "share" | "links" | "photos" | "parcels" | "sort" | "mail", what: string) => {
+  /**
+   * Guests, as Zelfred would hold them. `guestGroups`: groups of others this person is in, each
+   * with where it stands (unset: never offered). `guestSent`: what `kit.guests.send` handed over.
+   * `guestsOf`: the guests of each of this install's own groups.
+   */
+  const guestGroups: (GuestGroup & { state?: "allowed" | "unticked" | "removed" | "left" })[] = [];
+  const guestSent: { ref: string; line: GuestLine; callId: string }[] = [];
+  const guestsOf = new Map<string, { id: string; name: string | null; at: number }[]>();
+  const pub = (g: GuestGroup): GuestGroup => ({ ref: g.ref, name: g.name, owner: g.owner, short: g.short ?? null, members: [...(g.members ?? [])] });
+  /** What each of this install's own groups told guests it answers to (`kit.guests.describe`). */
+  const guestDescribed = new Map<string, { short: string | null; members: string[] }>();
+  const need = (permission: "hooks" | "groups" | "share" | "links" | "photos" | "parcels" | "sort" | "mail" | "guests", what: string) => {
     if (current && !current.permissions?.includes(permission)) throw new Error(`${current.id}: ${what} needs the "${permission}" permission`);
   };
 
@@ -209,7 +222,7 @@ export function createTestKit(opts: TestKitOptions = {}) {
         if (typeof text !== "string" || text.length > 1000) throw new Error("kit.send: a photo's caption is up to 1000 characters");
       } else if (typeof text !== "string" || !text.trim()) throw new Error("kit.send: empty message");
       if (text.length > MAX_TEXT) throw new Error(`kit.send: message longer than ${MAX_TEXT} characters`);
-      sent.push({ text, ref: o?.ref === undefined ? null : clone(o.ref), group: o?.group ?? here, ...(o?.photo !== undefined ? { photo: o.photo } : {}) });
+      sent.push({ text, ref: o?.ref === undefined ? null : clone(o.ref), group: o?.group === null ? null : (o?.group ?? here), ...(o?.photo !== undefined ? { photo: o.photo } : {}) });
     },
     ask(question, options, o) {
       checkAsk(question, options, o);
@@ -217,7 +230,7 @@ export function createTestKit(opts: TestKitOptions = {}) {
       const ref = o?.ref === undefined ? null : clone(o.ref);
       // Asking again with the same ref replaces the earlier question.
       if (ref !== null) for (const a of asked) if (a.open && JSON.stringify(a.ref) === JSON.stringify(ref)) a.open = false;
-      asked.push({ question, options: [...options], ref, group: o?.group ?? here, confirm: o?.confirm ?? "{{question}}: {{option}}", keep: o?.keep === true || o?.multiple === true, multiple: o?.multiple === true, intro: o?.intro ?? null, mention: o?.mention ?? null, open: true });
+      asked.push({ question, options: [...options], ref, group: o?.group === null ? null : (o?.group ?? here), confirm: o?.confirm ?? "{{question}}: {{option}}", keep: o?.keep === true || o?.multiple === true, multiple: o?.multiple === true, intro: o?.intro ?? null, mention: o?.mention ?? null, open: true });
     },
     close(ref) {
       for (const a of asked) if (a.open && JSON.stringify(a.ref) === JSON.stringify(ref)) a.open = false;
@@ -331,16 +344,52 @@ export function createTestKit(opts: TestKitOptions = {}) {
         need("groups", "kit.groups.open");
         if (!/^[a-z0-9][a-z0-9-]{0,39}$/.test(key)) throw new Error(`kit.groups.open: "${key}" must be lowercase letters, digits and dashes`);
         if (!o?.name?.trim() || o.name.length > 25) throw new Error("kit.groups.open: give the group a name of 1-25 characters");
-        if (!groups.has(key)) groups.set(key, { name: o.name, hello: o.hello ?? null });
+        if (!groups.has(key)) groups.set(key, { name: o.name, hello: o.hello ?? null, ...(o.lockInfo ? { lockInfo: true } : {}) });
       },
       async close(key) {
         groups.delete(key);
+      },
+      async made(key) {
+        return groups.has(key) && !groupsWaiting.has(key);
       },
       async rename(key, name) {
         need("groups", "kit.groups.rename");
         if (!name?.trim() || name.length > 25) throw new Error("kit.groups.rename: give the group a name of 1-25 characters");
         const g = groups.get(key);
         if (g) g.name = name;
+      },
+    },
+    guests: {
+      async offers() {
+        need("guests", "kit.guests.offers");
+        return guestGroups.filter((g) => g.state === undefined || g.state === "left").map(pub);
+      },
+      async answer(ref, on) {
+        need("guests", "kit.guests.answer");
+        const g = guestGroups.find((x) => x.ref === ref);
+        if (!g) throw new Error(`kit.guests.answer: no group "${ref}" to answer for`);
+        if (g.state !== "removed") g.state = on ? "allowed" : "unticked";
+      },
+      async list() {
+        need("guests", "kit.guests.list");
+        return guestGroups.filter((g) => g.state === "allowed").map(pub);
+      },
+      async send(ref, line, callId) {
+        need("guests", "kit.guests.send");
+        if (!guestGroups.some((g) => g.ref === ref && g.state === "allowed")) throw new Error(`kit.guests.send: "${ref}" is not a group this person may send to`);
+        guestSent.push({ ref, line: JSON.parse(JSON.stringify(line)), callId });
+      },
+      async of(key) {
+        need("guests", "kit.guests.of");
+        return (guestsOf.get(key) ?? []).map((g) => ({ ...g }));
+      },
+      async remove(key, guestId) {
+        need("guests", "kit.guests.remove");
+        guestsOf.set(key, (guestsOf.get(key) ?? []).filter((g) => g.id !== guestId));
+      },
+      async describe(key, about) {
+        need("guests", "kit.guests.describe");
+        guestDescribed.set(key, { short: about.short ?? null, members: [...about.members] });
       },
     },
     time: {
@@ -390,6 +439,16 @@ export function createTestKit(opts: TestKitOptions = {}) {
     hooks,
     /** Extra groups that are open: key -> { name, hello }. */
     groups,
+    /** Open groups not made yet: add a key and `kit.groups.made` says false for it. */
+    groupsWaiting,
+    /** Groups of others this person is in, for `kit.guests` (see above). Push to offer one. */
+    guestGroups,
+    /** What `kit.guests.send` handed over, in order. */
+    guestSent,
+    /** The guests of this install's own groups, by key. */
+    guestsOf,
+    /** What each own group told guests it answers to, by key. */
+    guestDescribed,
     removedFiles,
     /** A photo added on the plugin's page: Zelfred holds it and the page passes its id to an action. */
     addFile(id: string, found: { type?: string; size?: number } = {}) {
@@ -428,27 +487,35 @@ export function createTestKit(opts: TestKitOptions = {}) {
      * another member of the group, which needs the "members" permission.
      * `links`: what Zelfred read from the links in the message (build each with `link()`),
      * which needs the "links" permission.
-     * `more`: the photo in the message (`photos`, built with `photo()`; needs "photos") and the
+     * `more`: the photo in the message (`photos`, built with `photo()`; needs "photos"), a PDF sent as a document
+     * (`files`, as `MailFile` with no `read`; needs "mail" and onMail; answer its reading with `t.fileRead`), the
      * position shared in it (`place`; needs "location"), and the people tagged in it
      * (`mentions`, each a name or a part of a Sender, as `from` is; needs "members"). With any
      * of them, `text` may be empty.
      */
-    async message(plugin: PluginDef, text: string, quotedRef: Json | null = null, group: string | null = null, from?: string | Partial<Sender>, links?: Link[], more?: { photos?: Photo[]; place?: Place; mentions?: (string | Partial<Sender>)[] }) {
+    async message(plugin: PluginDef, text: string, quotedRef: Json | null = null, group: string | null = null, from?: string | Partial<Sender>, links?: Link[], more?: { photos?: Photo[]; files?: MailFile[]; place?: Place; mentions?: (string | Partial<Sender>)[]; statement?: NonNullable<MessageEvent["statement"]> }) {
       withDefaults(plugin);
       const sender = senderOf(plugin, from);
       if (!sender.owner) crowded.add(group);
       if (links && !plugin.permissions?.includes("links")) throw new Error(`${plugin.id}: link details need the "links" permission (Zelfred wouldn't read them)`);
       if (more?.photos && !plugin.permissions?.includes("photos")) throw new Error(`${plugin.id}: photos need the "photos" permission (Zelfred wouldn't pass them on)`);
+      if (more?.files && !(plugin.permissions?.includes("mail") && plugin.onMail)) throw new Error(`${plugin.id}: a PDF in the group needs the "mail" permission and onMail (Zelfred wouldn't keep it)`);
+      if (more?.statement && !plugin.permissions?.includes("statements")) throw new Error(`${plugin.id}: a statement needs the "statements" permission (Zelfred wouldn't read it)`);
       if (more?.place && !plugin.permissions?.includes("location")) throw new Error(`${plugin.id}: a position needs the "location" permission (Zelfred wouldn't pass it on)`);
       if (more?.mentions?.length && !plugin.permissions?.includes("members")) throw new Error(`${plugin.id}: who was tagged needs the "members" permission (Zelfred wouldn't pass it on)`);
-      if (!text.trim() && !more?.photos?.length && !more?.place && !more?.mentions?.length) throw new Error("t.message: an empty message never reaches a plugin");
+      if (!text.trim() && !more?.photos?.length && !more?.files?.length && !more?.place && !more?.statement && !more?.mentions?.length) throw new Error("t.message: an empty message never reaches a plugin");
       for (const p of more?.photos ?? []) files.set(p.id, { type: p.type, size: p.size });
+      // Zelfred reads a PDF sent in the group at once: answer it with t.fileRead(plugin, id, read).
+      for (const f of more?.files ?? []) {
+        files.set(f.id, { type: f.type, size: f.size });
+        if (plugin.onFileRead) fileReads.push({ id: f.id, ref: null });
+      }
       here = group;
       try {
         // A vault plugin never hears a message: in Zelfred it arrives locked, as an entry.
         if (plugin.permissions?.includes("vault")) throw new Error(`${plugin.id}: a "vault" plugin gets entries, not messages. Use t.entry().`);
         if (/^(help|\?|menu|commands)$/i.test(text.trim())) return kit.send(plugin.help);
-        await plugin.onMessage?.({ text, quotedRef, group, sender, ...(links ? { links: links.map((l) => ({ ...l })) } : {}), ...(more?.photos ? { photos: more.photos.map((p) => ({ ...p })) } : {}), ...(more?.place ? { place: { ...more.place } } : {}), ...(more?.mentions?.length ? { mentions: more.mentions.map((m) => senderOf(plugin, m)) } : {}) }, kit);
+        await plugin.onMessage?.({ text, quotedRef, group, sender, ...(links ? { links: links.map((l) => ({ ...l })) } : {}), ...(more?.photos ? { photos: more.photos.map((p) => ({ ...p })) } : {}), ...(more?.files ? { files: more.files.map((f) => ({ ...f })) } : {}), ...(more?.place ? { place: { ...more.place } } : {}), ...(more?.statement ? { statement: JSON.parse(JSON.stringify(more.statement)) } : {}), ...(more?.mentions?.length ? { mentions: more.mentions.map((m) => senderOf(plugin, m)) } : {}) }, kit);
       } finally {
         here = null;
       }
@@ -585,6 +652,29 @@ export function createTestKit(opts: TestKitOptions = {}) {
       if (!hooks.has(key)) throw new Error(`${plugin.id}: hook "${key}" isn't open`);
       if (!plugin.onHook) throw new Error(`${plugin.id} has no onHook`);
       await plugin.onHook({ key, fields: { ...fields }, files: files.map((f) => ({ ...f })), origin }, kit);
+    },
+    /** As an owner: a guest's line for the group `event.key`, as Zelfred hands it over after its checks. Returns what the plugin said. */
+    async guestLine(plugin: PluginDef, event: GuestLineEvent) {
+      withDefaults(plugin);
+      if (!plugin.onGuestLine) throw new Error(`${plugin.id} has no onGuestLine`);
+      here = event.key;
+      try {
+        return await plugin.onGuestLine(JSON.parse(JSON.stringify(event)), kit);
+      } finally {
+        here = null;
+      }
+    },
+    /** As a guest: what became of a line handed over with `kit.guests.send`. */
+    async guestDone(plugin: PluginDef, event: GuestDoneEvent) {
+      withDefaults(plugin);
+      if (!plugin.onGuestDone) throw new Error(`${plugin.id} has no onGuestDone`);
+      await plugin.onGuestDone({ ...event }, kit);
+    },
+    /** A guest came, stopped, was taken off or left, on either side. */
+    async guest(plugin: PluginDef, event: GuestEvent) {
+      withDefaults(plugin);
+      if (!plugin.onGuest) throw new Error(`${plugin.id} has no onGuest`);
+      await plugin.onGuest(JSON.parse(JSON.stringify(event)), kit);
     },
     /**
      * The person hands the plugin a WhatsApp group they already had (`"joined"`), or takes it
