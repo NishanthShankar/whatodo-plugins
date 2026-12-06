@@ -1030,7 +1030,7 @@ async function page(kit: Kit, args: Record<string, Json>): Promise<Json> {
 
 export default definePlugin({
   id: "expense-tracker",
-  version: "1.10.0",
+  version: "1.10.1",
   sdk: "1",
   name: "TripExpenses",
   icon: "🧾",
