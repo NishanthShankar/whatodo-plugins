@@ -31,7 +31,14 @@ export const KEPT = fixed("👍");
 /** BillKeeper's page, opened on Statements (the owner, 2026-12-03: "add the link"). */
 const PAGE = "app.zelfred.com/plugins/invoice-holder";
 export const STATEMENTS_PAGE = "app.zelfred.com/plugins/invoice-holder?view=statements";
-const leftOut = (n: number) => (!n ? "" : n === 1 ? " 1 looks the same as one I already have, so I left it out." : ` ${n} look the same as ones I already have, so I left them out.`);
+/** How long payments that look the same as kept ones are set aside for the person to look at. */
+export const ASIDE_DAYS = 30;
+const leftOut = (n: number) =>
+  !n ? "" : n === 1 ? ` 1 more looks the same as one I already have, so I set it aside on your page for ${ASIDE_DAYS} days.` : ` ${n} more look the same as ones I already have, so I set them aside on your page for ${ASIDE_DAYS} days.`;
+/** Nothing new in a file, though nothing had the same key: all of it set aside. */
+const allAside = (n: number, where: string) =>
+  `${n === 1 ? `The payment in ${where}` : `Every payment in ${where}`} looks the same as one I already have, so I set ${n === 1 ? "it" : "them"} aside for ${ASIDE_DAYS} days.`;
+const notTheSame = (n: number) => (n === 1 ? "If it is not the same, you can keep it too, on your page: " : "If they are not the same, you can keep them too, on your page: ") + STATEMENTS_PAGE;
 
 /** The two answers to the yes for statements sent in WhatsApp, in this order (the vote is read by its place). */
 
@@ -115,20 +122,20 @@ export const copy = {
   statementsGone: msg(["Thank you. The payments I was holding are gone, so send that statement again and I'll keep its payments."]),
   statementAgainHeld: msg(["Thank you. I already had every payment in that statement."]),
   statementKeptHeld: msg<{ count: number; open: number; left: number }>([
-    ({ count, open, left }) => `Thank you. Kept ${count} ${count === 1 ? "payment" : "payments"}${open ? `; ${open} ${open === 1 ? "has" : "have"} no bill yet` : ", each with its bill or needing none"}.${leftOut(left)} See them: ${STATEMENTS_PAGE}`,
+    ({ count, open, left }) => `Thank you. Kept ${count} ${count === 1 ? "payment" : "payments"}${open ? `; ${open} ${open === 1 ? "has" : "have"} no bill yet` : ", each with its bill or needing none"}.${leftOut(left)} See them${left ? " all" : ""}: ${STATEMENTS_PAGE}`,
   ]),
   statementsStillNo: msg(["You asked me not to read statements sent here, so I haven't. You can change that on your page, in Settings."]),
   /** Nothing had the same key, but every payment looks like one already kept: shown on the page. */
-  statementAlike: msg<{ deleting: boolean }>([
-    ({ deleting }) => `Every payment in that file looks the same as one I already have, so I added nothing. ${deleting ? "I'm deleting the file from this chat." : "Please delete your message yourself."} If I'm wrong, keep them on your page: ${STATEMENTS_PAGE}`,
+  statementAlike: msg<{ count: number; deleting: boolean }>([
+    ({ count, deleting }) => `${allAside(count, "that file")} ${deleting ? "I'm deleting the file from this chat." : "Please delete your message yourself."} ${notTheSame(count)}`,
   ]),
-  statementAlikeHeld: msg([`Thank you. Every payment in what you sent looks the same as one I already have, so I added nothing. If I'm wrong, keep them on your page: ${STATEMENTS_PAGE}`]),
+  statementAlikeHeld: msg<{ count: number }>([({ count }) => `Thank you. ${allAside(count, "what you sent")} ${notTheSame(count)}`]),
   statementAgain: msg<{ deleting: boolean }>([
     ({ deleting }) => `I had every payment in that file already. ${deleting ? "I'm deleting the file from this chat." : "Please delete your message yourself."}`,
   ]),
   statementKept: msg<{ count: number; open: number; left: number; deleting: boolean }>([
     ({ count, open, left, deleting }) =>
-      `Kept ${count} ${count === 1 ? "payment" : "payments"}${open ? `; ${open} ${open === 1 ? "has" : "have"} no bill yet` : ", each with its bill or needing none"}.${leftOut(left)} ${deleting ? "I'm deleting the file from this chat." : "Please delete your message yourself."} See them: ${STATEMENTS_PAGE}`,
+      `Kept ${count} ${count === 1 ? "payment" : "payments"}${open ? `; ${open} ${open === 1 ? "has" : "have"} no bill yet` : ", each with its bill or needing none"}.${leftOut(left)} ${deleting ? "I'm deleting the file from this chat." : "Please delete your message yourself."} See them${left ? " all" : ""}: ${STATEMENTS_PAGE}`,
   ]),
   /** A document that is neither a bill's PDF nor a statement I read. At most once a day. */
   otherFile: msg(["Sorry, I can't read that kind of file, so I left it in this chat. I can read a bill as a photo or a PDF, and a statement as a CSV or Excel file."]),

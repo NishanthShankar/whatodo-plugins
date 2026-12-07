@@ -1839,14 +1839,27 @@ describe("invoice-holder: one payment from two files", () => {
     await add(t, month(100));
     const send = (rows: P[]) => t.message(plugin, "", null, null, undefined, undefined, { statement: { ask: false, name: null, rows, deleting: true } });
     await send([...month(100, 11, "POS"), pay(15, "NEW", 7)]);
-    expect(t.sent.at(-1)!.text).toMatch(/Kept 1 payment; 1 has no bill yet\. 20 look the same as ones I already have, so I left them out\. I'm deleting/);
+    expect(t.sent.at(-1)!.text).toMatch(/Kept 1 payment; 1 has no bill yet\. 20 more look the same as ones I already have, so I set them aside on your page for 30 days\. I'm deleting.*See them all/);
     await send(month(100, 11, "NEFT"));
-    expect(t.sent.at(-1)!.text).toMatch(/Every payment in that file looks the same.*added nothing.*keep them on your page/);
+    expect(t.sent.at(-1)!.text).toMatch(/Every payment in that file looks the same.*set them aside for 30 days.*you can keep them too, on your page/);
     expect((await page(t)).alike).toHaveLength(2);
     await t.consent(plugin, "whatsapp", "no", { kept: "remove" });
     await t.soon(plugin);
     expect((await page(t)).alike).toEqual([]);
     expect((await page(t)).lines).toHaveLength(20);
+  });
+
+  it("set aside for 30 days, then let go, and only those", async () => {
+    const t = await start();
+    await add(t, month(100));
+    await add(t, month(100, 11, "POS"));
+    t.setToday("2027-01-28");
+    await t.schedule(plugin, "statements");
+    expect((await page(t)).alike).toHaveLength(1);
+    t.setToday("2027-01-30");
+    await t.schedule(plugin, "statements");
+    const p = await page(t);
+    expect([p.alike.length, p.lines.length]).toEqual([0, 20]);
   });
 
   it("several waiting on one yes are compared with each other, past the first 1,000 too", async () => {
@@ -1857,6 +1870,6 @@ describe("invoice-holder: one payment from two files", () => {
     await t.soon(plugin);
     expect((await page(t)).alike).toMatchObject([{ count: 1500 }]);
     expect(Object.keys(t.dump()).filter((x) => x.startsWith("lines/"))).toHaveLength(1500);
-    expect(t.sent.at(-1)!.text).toMatch(/Kept 1500 payments.*1500 look the same/);
+    expect(t.sent.at(-1)!.text).toMatch(/Kept 1500 payments.*1500 more look the same/);
   });
 });

@@ -1,5 +1,5 @@
 import { definePlugin, type Json, type Kit, type MailEvent, type Photo, type Sender } from "../../sdk";
-import { BOOK_EMOJI, BOOKS, BOOKS_TOO, MAIL_SUMMARY_MANY, MAIL_SUMMARY_ONE, NO_NOTE, copy, KEPT, money, NEVER_A_BOOK, type BookLine } from "./copy";
+import { ASIDE_DAYS, BOOK_EMOJI, BOOKS, BOOKS_TOO, MAIL_SUMMARY_MANY, MAIL_SUMMARY_ONE, NO_NOTE, copy, KEPT, money, NEVER_A_BOOK, type BookLine } from "./copy";
 import { compareFiles, type Days, fit, leaveOut, lineOf, mask, names, notRound, payeeWord, refuse, REIMBURSEMENT, RULE, SALARY, sureOf, type BillForMatch, type Line, type Role, type Skip, type Statement } from "./statements";
 import { bare, cleanGst, cleanName, CURRENCIES, MAX_NAME, MAX_NOTE, oneEmoji, readWords, type Currency } from "./words";
 
@@ -538,8 +538,8 @@ interface Promised {
 }
 
 /**
- * Payments left out of a file because they look the same as ones already kept, in records of PART: shown on the page,
- * to keep after all or let go. `statement` is the file's, or null when nothing else of it was kept.
+ * Payments set aside from a file because they look the same as ones already kept, in records of PART: shown on the
+ * page, to keep after all or let go, and let go after ASIDE_DAYS. `statement` is the file's, or null when nothing else of it was kept.
  */
 interface Alike {
   batch: string;
@@ -985,9 +985,9 @@ async function addRest(kit: Kit, s: Extract<Soon, { kind: "rest" }>) {
 
 /** Payments left out as the same as ones kept, by file: how many, and the first 20. */
 async function alikeView(kit: Kit) {
-  const out = new Map<string, { id: string; name: string | null; count: number; lines: { date: string; text: string; amount: number; currency: string | null }[] }>();
+  const out = new Map<string, { id: string; name: string | null; count: number; until: number; lines: { date: string; text: string; amount: number; currency: string | null }[] }>();
   for (const r of await kit.store.list<Alike>("alike")) {
-    const a = out.get(r.data.batch) ?? { id: r.data.batch, name: r.data.name, count: 0, lines: [] };
+    const a = out.get(r.data.batch) ?? { id: r.data.batch, name: r.data.name, count: 0, until: r.data.at + ASIDE_DAYS * 86_400_000, lines: [] };
     a.count += r.data.lines.length;
     for (const l of r.data.lines.slice(0, 20 - a.lines.length)) a.lines.push({ date: l.date, text: l.text, amount: l.amount, currency: l.currency });
     out.set(r.data.batch, a);
@@ -1408,7 +1408,7 @@ export default definePlugin({
       }
       const r = await keepStatement(kit, "whatsapp", event.statement.name, event.statement.rows);
       if (!r) return notFound(kit);
-      if (!r.kept && r.left) return kit.send(copy.statementAlike({ deleting: event.statement.deleting }));
+      if (!r.kept && r.left) return kit.send(copy.statementAlike({ count: r.left, deleting: event.statement.deleting }));
       if (!r.kept) return kit.send(copy.statementAgain({ deleting: event.statement.deleting }));
       if (r.more) return;
       return kit.send(copy.statementKept({ count: r.kept, open: r.open, left: r.left, deleting: event.statement.deleting }));
@@ -1526,6 +1526,8 @@ export default definePlugin({
       return kit.send(copy.waiting({ count }));
     }
     if (event.id === "statements") {
+      // Set aside as the same as kept ones, and not asked for in the days we said: let go.
+      for (const r of await kit.store.list<Alike>("alike")) if (kit.now - r.data.at >= ASIDE_DAYS * 86_400_000) await kit.store.delete("alike", r.key);
       // Work in parts that stopped half way (a deploy, a fault) is picked up again, so nothing waits for ever.
       for (const r of (await kit.store.list<Promised>("promised")).slice(0, 5)) soon(kit, { kind: "rest", promise: r.key });
       for (const r of (await kit.store.list<Statement>("statements")).filter((x) => x.data.removing).slice(0, 5)) soon(kit, { kind: "remove", id: r.key });
@@ -1680,7 +1682,7 @@ export default definePlugin({
     const r = await keepHeld(kit, polled);
     if (!polled) return;
     if (!r) return kit.send(copy.statementsGone());
-    if (!r.kept && r.left) return kit.send(copy.statementAlikeHeld());
+    if (!r.kept && r.left) return kit.send(copy.statementAlikeHeld({ count: r.left }));
     if (!r.kept) return kit.send(copy.statementAgainHeld());
     // A large one is still being added: the line with its counts follows when it is done.
     if (r.more) return;
