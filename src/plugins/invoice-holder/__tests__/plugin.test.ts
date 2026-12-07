@@ -1591,4 +1591,19 @@ describe("invoice-holder: statements switched off and on, on the page", () => {
     expect(Object.keys(t.dump()).filter((k) => k.startsWith("lines/"))).toHaveLength(2);
     expect(Object.keys(t.dump()).filter((k) => k.startsWith("statements/"))).toHaveLength(1);
   });
+
+  it("a page load reads each payment once", async () => {
+    const t = createTestKit({ today: "2026-11-30", hour: 10 });
+    await t.consent(plugin, "page", "yes");
+    await t.act(plugin, "addStatement", { name: "H", rows: Array.from({ length: 300 }, (_, i) => pay(i)) });
+    const list = t.kit.store.list;
+    let read = 0;
+    t.kit.store.list = (async (c: string, o?: object) => {
+      const got = await list(c, o);
+      if (c === "lines") read += got.length;
+      return got;
+    }) as typeof list;
+    expect(await counts(t)).toEqual({ page: 300, whatsapp: 0, held: 0 });
+    expect(read).toBe(300);
+  });
 });

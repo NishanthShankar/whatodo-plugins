@@ -873,10 +873,11 @@ async function removeFrom(kit: Kit, way: "page" | "whatsapp") {
   if (going.length) soon(kit, { kind: "remove", id: going[0].key });
 }
 
-async function countsByWay(kit: Kit) {
-  const from = new Map((await kit.store.list<Statement>("statements")).filter((r) => !r.data.removing).map((r) => [r.key, r.data.source]));
+/** Payments kept by way in, and those waiting for a yes. From the page's own lists: each payment is read once a load. */
+async function countsByWay(kit: Kit, statements: { key: string; data: Statement }[], lines: Row[]) {
+  const from = new Map(statements.map((r) => [r.key, r.data.source]));
   const n = { page: 0, whatsapp: 0, held: 0 };
-  for (const l of await kit.store.list<Line>("lines")) {
+  for (const l of lines) {
     const way = from.get(l.data.statement);
     if (way === "page" || way === "whatsapp") n[way]++;
   }
@@ -910,7 +911,7 @@ async function addRest(kit: Kit, s: Extract<Soon, { kind: "rest" }>) {
 /** The statements and their lines for the page: each open debit line with up to 3 bills that could be the one. */
 async function statementsView(kit: Kit, bills: { key: string; data: Bill }[]) {
   const statements = (await kit.store.list<Statement>("statements")).filter((s) => !s.data.removing);
-  if (!statements.length) return { statements: [], lines: [], skips: [] };
+  if (!statements.length) return { statements: [], lines: [], skips: [], statementCounts: await countsByWay(kit, [], []) };
   const here = new Set(statements.map((s) => s.key));
   const own = (kit.person.currency ?? "INR") as string;
   const books = new Map((await allBooks(kit)).map((b) => [b.id, b.book]));
@@ -918,6 +919,8 @@ async function statementsView(kit: Kit, bills: { key: string; data: Bill }[]) {
   const tied = new Set(lines.map((l) => l.data.bill).filter(Boolean));
   const free = bills.filter((r) => !tied.has(r.key) && r.data.amount !== null && !r.data.aside).map((r) => forMatch(kit, r.key, r.data));
   return {
+    /** How many payments came each way and how many wait for a yes: what the switch in Settings is about. */
+    statementCounts: await countsByWay(kit, statements, lines),
     statements: statements.map((r) => ({ id: r.key, ...r.data })),
     lines: lines
       .sort((a, b) => (a.data.date < b.data.date ? 1 : a.data.date > b.data.date ? -1 : 0))
@@ -1564,8 +1567,6 @@ export default definePlugin({
         // Which +label files to which folder by itself, learnt from the person's own filing.
         labels: (await kit.store.list<{ book: string }>("labels")).map((r) => ({ label: r.key, book: r.data.book })),
         ...(await statementsView(kit, bills)),
-        // How many payments came each way and how many wait for a yes: what the switch in Settings is about.
-        statementCounts: await countsByWay(kit),
         // Per sender, whether a note is asked for when their bill comes: "auto", "yes" or "no".
         senders: Object.fromEntries((await kit.store.list<SenderPref>("senders")).map((r) => [r.key, r.data.ask])),
         total: bills.length,
