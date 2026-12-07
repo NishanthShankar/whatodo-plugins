@@ -2,6 +2,18 @@
 
 Changes to the plugin SDK (`src/sdk.ts`) and the test kit (`src/testing.ts`). Each plugin has its own CHANGELOG in its folder. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions: [Semantic Versioning](https://semver.org/). The package version and `SDK_VERSION` are the same number.
 
+## [1.50.0] - 2026-12-07
+
+### Added
+
+- `kit.leave()`: a statement's message stays in the chat, for an app that kept nothing of it. The test kit counts the calls in `t.left`.
+- `kit.soon(ref)` and `onSoon`: carry on with work too large for one call, in parts. Convex counts every read, insert, change and delete in a call and allows about 4,000. The test kit keeps the refs in `t.soons` and runs them with `t.soon(plugin)`.
+- `MailRead.statement`: the PDF has signs of a bank or card statement, so nothing from it may go to `kit.sort`.
+
+### Changed
+
+- `MessageEvent.statement.deleted` is now `deleting`. Zelfred deletes a statement's message after the app's handler has kept its payments, not before, so a statement that can't be kept is no longer lost. Say "I'm deleting it", never "I deleted it".
+
 ## [1.49.0] - 2026-12-06
 
 ### Added

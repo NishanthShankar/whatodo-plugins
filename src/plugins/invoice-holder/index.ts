@@ -1,6 +1,6 @@
 import { definePlugin, type Json, type Kit, type MailEvent, type Photo, type Sender } from "../../sdk";
 import { BOOK_EMOJI, BOOKS, BOOKS_TOO, STATEMENTS_NO_OPTION, STATEMENTS_YES_OPTION, MAIL_SUMMARY_MANY, MAIL_SUMMARY_ONE, NO_NOTE, copy, KEPT, money, NEVER_A_BOOK, type BookLine } from "./copy";
-import { fit, lineOf, mask, names, notRound, payeeWord, REIMBURSEMENT, SALARY, sureOf, type BillForMatch, type Line, type Role, type Skip, type Statement } from "./statements";
+import { fit, lineOf, mask, names, notRound, payeeWord, refuse, REIMBURSEMENT, SALARY, sureOf, type BillForMatch, type Line, type Role, type Skip, type Statement } from "./statements";
 import { bare, cleanGst, cleanName, CURRENCIES, MAX_NAME, MAX_NOTE, oneEmoji, readWords, type Currency } from "./words";
 
 /**
@@ -509,13 +509,39 @@ function forMatch(kit: Kit, id: string, b: Bill): BillForMatch {
   return { id, amount: b.amount, currency: b.currency ?? null, date: day, due: b.facts?.due ?? null, names, aside: !!b.aside };
 }
 
+/** A payment as listed. One list is read per call and changed in step with the store: Convex caps what a call may read. */
+type Row = { key: string; data: Line };
+
+/**
+ * One call may write about 4,000 rows, so statements are worked through in parts (kit.soon, SDK 1.50.0): this many
+ * payments added, changed or removed in a call, and this many bills matched, each of which writes a few rows more.
+ */
+const PART = 1000;
+const MATCHES = 150;
+
+/** A large statement's payments still to be added, checked and masked, in records of PART. */
+interface Rest {
+  statement: string;
+  lines: Line[];
+}
+
+/** What BillKeeper carries on with. */
+type Soon = { kind: "rest"; tell: "kept" | "held" | null; ids: string[]; kept: number } | { kind: "tidy" } | { kind: "remove"; id: string } | { kind: "quiet"; ids: string[] } | { kind: "quietPayee"; word: string } | { kind: "forget"; word: string } | { kind: "payouts"; ids: string[]; name: string | null; role: Role };
+const soon = (kit: Kit, s: Soon) => kit.soon(s as unknown as Json);
+
+/** Keeps a line and the list in step. */
+async function putLine(kit: Kit, row: Row, data: Line) {
+  row.data = data;
+  await kit.store.put("lines", row.key, data as unknown as Json);
+}
+
 /**
  * Ties statement lines to bills where Zelfred is sure (statements.ts, `sureOf`): the line has one such bill, and the
  * bill has no other such line. A tied bill in no folder goes to the statement's folder, when the person named one.
  * Run after a statement comes and whenever a bill gets its amount, so a new invoice finds its unpaid line.
  */
-async function autoMatch(kit: Kit) {
-  const lines = await kit.store.list<Line>("lines");
+async function autoMatch(kit: Kit, given?: Row[]) {
+  const lines = given ?? (await kit.store.list<Line>("lines"));
   if (!lines.length) return;
   const own = (kit.person.currency ?? "INR") as string;
   const books = new Map((await allBooks(kit)).map((b) => [b.id, b.book]));
@@ -525,15 +551,32 @@ async function autoMatch(kit: Kit) {
   const open = lines.filter((l) => !l.data.bill && !l.data.quiet).sort((a, b) => (a.data.date < b.data.date ? -1 : 1));
   const sure = new Map<string, string[]>();
   const pick = new Map<string, string>();
+  // A tie made alone needs the same amount, to the rupee, so only those bills are looked at: every payment against every
+  // bill runs past Convex's one second at about 10,000 payments.
+  const rupees = (currency: string, amount: number) => `${currency} ${Math.round(amount)}`;
+  const byAmount = new Map<string, typeof bills>();
+  for (const b of bills) {
+    const k = rupees(b.m.currency ?? own, b.m.amount!);
+    byAmount.set(k, [...(byAmount.get(k) ?? []), b]);
+  }
+  const paise = (amount: number) => Math.round(amount * 100);
+  const sameAmount = new Map<number, number[]>();
+  for (const o of open) {
+    const days = sameAmount.get(paise(o.data.amount));
+    if (days) days.push(Date.parse(o.data.date));
+    else sameAmount.set(paise(o.data.amount), [Date.parse(o.data.date)]);
+  }
   for (const l of open) {
-    const fits = bills
+    const near = [...new Set([...(byAmount.get(rupees(l.data.currency ?? "INR", l.data.amount)) ?? []), ...(l.data.fx ? (byAmount.get(rupees(l.data.fx.currency, l.data.fx.amount)) ?? []) : [])])];
+    if (!near.length) continue;
+    const fits = near
       .map((b) => {
         const f = fit(l.data, b.m, own);
         if (!f) return null;
         // An amount with no name counts only when it is not round and seen once among the spends around the bill.
         const unique =
           notRound(l.data.amount) &&
-          open.filter((o) => Math.abs(o.data.amount - l.data.amount) < 0.005 && Math.abs(Date.parse(o.data.date) - Date.parse(b.m.date)) <= 45 * 86_400_000).length === 1;
+          (sameAmount.get(paise(l.data.amount)) ?? []).filter((d) => Math.abs(d - Date.parse(b.m.date)) <= 45 * 86_400_000).length === 1;
         return sureOf(f, unique) ? b : null;
       })
       .filter((b): b is (typeof bills)[number] => !!b);
@@ -542,10 +585,14 @@ async function autoMatch(kit: Kit) {
     sure.set(fits[0].r.key, [...(sure.get(fits[0].r.key) ?? []), l.key]);
   }
   const statements = new Map((await kit.store.list<Statement>("statements")).map((r) => [r.key, r.data]));
+  const byKey = new Map(lines.map((l) => [l.key, l]));
+  let made = 0;
   for (const [lineId, billId] of pick) {
     if ((sure.get(billId) ?? []).length !== 1) continue;
-    const l = lines.find((x) => x.key === lineId)!.data;
-    await kit.store.put("lines", lineId, { ...l, bill: billId, how: "auto" } as unknown as Json);
+    if (++made > MATCHES) return soon(kit, { kind: "tidy" });
+    const row = byKey.get(lineId)!;
+    const l = row.data;
+    await putLine(kit, row, { ...l, bill: billId, how: "auto" });
     // Only a bill in no folder is filed by its account: a GST number, a label or the person's own choice wins.
     const book = statements.get(l.statement)?.book;
     const bill = bills.find((b) => b.r.key === billId)!.r.data;
@@ -553,13 +600,33 @@ async function autoMatch(kit: Kit) {
   }
 }
 
+/** Every payment kept, and the keys of those still waiting to be added; `room` is what this call may still add. */
+interface Kept {
+  have: Row[];
+  seen: Set<string>;
+  room: number;
+  more: boolean;
+}
+
+async function keptSoFar(kit: Kit): Promise<Kept> {
+  const going = new Set((await kit.store.list<Statement>("statements")).filter((s) => s.data.removing).map((s) => s.key));
+  const have = (await kit.store.list<Line>("lines")).filter((r) => !going.has(r.data.statement)).map((r) => ({ key: r.key, data: r.data }));
+  const rest = (await kit.store.list<Rest>("rest")).flatMap((r) => (going.has(r.data.statement) ? [] : r.data.lines));
+  return { have, seen: new Set([...have.map((l) => l.data.key), ...rest.map((l) => l.key)].filter((k): k is string => !!k)), room: PART, more: false };
+}
+
+/** Payments of these statements that still want a bill. */
+const openOf = (lines: Row[], ids: Set<string>) => lines.filter((l) => ids.has(l.data.statement) && !l.data.bill && !l.data.quiet && !l.data.kind).length;
+
 /**
  * Keeps a statement's payments, from the page or from WhatsApp: each row checked and masked again here, repeats (by the
  * key made from the raw row) kept once, then matched. Null when the file had no payments at all.
  */
-async function keepStatement(kit: Kit, source: Statement["source"], rawName: unknown, rows: unknown[]) {
+async function keepStatement(kit: Kit, source: Statement["source"], rawName: unknown, rows: unknown[], kept?: Kept) {
   const id = kit.id();
-  const seen = new Set((await kit.store.list<Line>("lines")).map((l) => l.data.key).filter(Boolean));
+  // Every payment kept so far, read once: the new ones join it, and matching and skipping work on it.
+  const all0 = kept ?? (await keptSoFar(kit));
+  const { have, seen } = all0;
   const all = rows.slice(0, 5000).map((r) => lineOf(r, id)).filter((l): l is Line => !!l);
   if (!all.length) return null;
   const lines = all.filter((l) => !l.key || !seen.has(l.key));
@@ -568,12 +635,26 @@ async function keepStatement(kit: Kit, source: Statement["source"], rawName: unk
   // A bank export is often named with the account number: masked like a line.
   const name = typeof rawName === "string" ? mask(rawName).slice(0, 80) || null : null;
   const st: Statement = { v: 1, source, name, at: kit.now, by: kit.person.id ?? null, book: null, from: dates[0], to: dates[dates.length - 1], count: lines.length };
+  for (const l of lines) if (l.key) seen.add(l.key);
+  // What fits in this call is added now; the rest waits in parts, and matching with it (onSoon).
+  const now = lines.slice(0, Math.max(0, all0.room));
+  const later = lines.slice(now.length);
+  all0.room -= now.length;
   await kit.store.put("statements", id, st as unknown as Json);
-  for (const l of lines) await kit.store.put("lines", kit.id(), l as unknown as Json);
-  await autoMatch(kit);
-  await applySkips(kit);
-  const open = (await kit.store.list<Line>("lines")).filter((l) => l.data.statement === id && !l.data.bill && !l.data.quiet && !l.data.kind).length;
-  return { id, kept: lines.length, again: all.length - lines.length, open };
+  for (const l of now) {
+    const row = { key: kit.id(), data: l };
+    have.push(row);
+    await putLine(kit, row, l);
+  }
+  for (let i = 0; i < later.length; i += PART) await kit.store.put("rest", `${id}-${String(i / PART).padStart(3, "0")}`, { statement: id, lines: later.slice(i, i + PART) } satisfies Rest as unknown as Json);
+  if (later.length) all0.more = true;
+  // Several statements at once (a yes to what was held) are matched together, by the caller.
+  if (!kept && !all0.more) {
+    await autoMatch(kit, have);
+    await applySkips(kit, have);
+  }
+  if (!kept && all0.more) soon(kit, { kind: "rest", tell: source === "whatsapp" ? "kept" : null, ids: [id], kept: lines.length });
+  return { id, kept: lines.length, again: all.length - lines.length, open: openOf(have, new Set([id])), more: all0.more };
 }
 
 /**
@@ -582,26 +663,34 @@ async function keepStatement(kit: Kit, source: Statement["source"], rawName: unk
  * no bill was matched to, and never one the person said needs a bill. Their descriptions stay, so the page can show
  * what was skipped and why, and each can be undone.
  */
-async function applySkips(kit: Kit) {
+async function applySkips(kit: Kit, given?: Row[]) {
   const rules = (await kit.store.list<Skip>("skips")).map((r) => r.data);
-  for (const { key, data: l } of await kit.store.list<Line>("lines")) {
+  let left = PART;
+  for (const row of given ?? (await kit.store.list<Line>("lines"))) {
+    if (left <= 0) return soon(kit, { kind: "tidy" });
+    const l = row.data;
     if (l.bill || l.kind || l.want) continue;
     // A payee marked as a payout takes their lines from anywhere: open, skipped as salary or as needing no bill.
     const rule = rules.find((r) => names(l.text, r.word));
     // A reimbursement stays open for its bill, and one marked as a payout before this rule goes back.
     if (REIMBURSEMENT.test(l.text)) {
-      if (l.skip?.why === "payout" || l.skip?.why === "salary") await kit.store.put("lines", key, { ...l, quiet: false, skip: null } as unknown as Json);
+      if (l.skip?.why === "payout" || l.skip?.why === "salary") {
+        await putLine(kit, row, { ...l, quiet: false, skip: null });
+        left--;
+      }
       continue;
     }
     if (rule?.as === "payout") {
       if (l.skip?.why === "payout" && l.skip.word === rule.word && l.skip.name === rule.name && l.skip.role === rule.role) continue;
       if (l.quiet && !l.skip) continue;
-      await kit.store.put("lines", key, { ...l, quiet: true, skip: { why: "payout", word: rule.word, name: rule.name ?? null, role: rule.role ?? null } } as unknown as Json);
+      await putLine(kit, row, { ...l, quiet: true, skip: { why: "payout", word: rule.word, name: rule.name ?? null, role: rule.role ?? null } });
+      left--;
       continue;
     }
     if (l.quiet) continue;
-    if (SALARY.test(l.text)) await kit.store.put("lines", key, { ...l, quiet: true, skip: { why: "salary", word: null } } as unknown as Json);
-    else if (rule) await kit.store.put("lines", key, { ...l, quiet: true, skip: { why: "payee", word: rule.word } } as unknown as Json);
+    if (SALARY.test(l.text) || rule) left--;
+    if (SALARY.test(l.text)) await putLine(kit, row, { ...l, quiet: true, skip: { why: "salary", word: null } });
+    else if (rule) await putLine(kit, row, { ...l, quiet: true, skip: { why: "payee", word: rule.word } });
   }
 }
 
@@ -630,6 +719,8 @@ interface Held {
 }
 const HELD_DAYS = 7;
 const HELD_MAX = 5;
+/** Payments held in all: what one yes can keep in one go. */
+const HELD_ROWS = 10_000;
 
 async function hold(kit: Kit, name: string | null, rows: unknown[]) {
   const batch = kit.id();
@@ -658,8 +749,9 @@ async function keepHeld(kit: Kit) {
   let kept = 0;
   let found = false;
   const ids = new Set<string>();
+  const all = await keptSoFar(kit);
   for (const b of batches.values()) {
-    const r = await keepStatement(kit, "whatsapp", b.name, b.rows);
+    const r = await keepStatement(kit, "whatsapp", b.name, b.rows, all);
     if (!r) continue;
     found = true;
     kept += r.kept;
@@ -667,17 +759,90 @@ async function keepHeld(kit: Kit) {
   }
   await dropHeld(kit);
   if (!found) return null;
-  const open = (await kit.store.list<Line>("lines")).filter((l) => ids.has(l.data.statement) && !l.data.bill && !l.data.quiet && !l.data.kind).length;
-  return { kept, open };
+  if (all.more) {
+    soon(kit, { kind: "rest", tell: "held", ids: [...ids], kept });
+    return { kept, open: 0, more: true };
+  }
+  await autoMatch(kit, all.have);
+  await applySkips(kit, all.have);
+  return { kept, open: openOf(all.have, ids), more: false };
+}
+
+/** "No bill needed" for these payments, what one call can do of them; the rest in a moment. Returns how many in all. */
+async function quietSome(kit: Kit, all: Row[], ids: string[]): Promise<number> {
+  const picked = new Set(ids);
+  const todo = all.filter((r) => picked.has(r.key) && !r.data.bill && !r.data.quiet);
+  for (const row of todo.slice(0, PART)) await putLine(kit, row, { ...row.data, quiet: true, skip: null, text: "" });
+  if (todo.length > PART) soon(kit, { kind: "quiet", ids: todo.slice(PART).map((r) => r.key) });
+  return todo.length;
+}
+
+async function quietNamed(kit: Kit, word: string) {
+  const todo = (await kit.store.list<Line>("lines")).filter((r) => !r.data.bill && !r.data.quiet && names(r.data.text, word));
+  for (const row of todo.slice(0, PART)) await putLine(kit, row, { ...row.data, quiet: true, text: "" });
+  if (todo.length > PART) soon(kit, { kind: "quietPayee", word });
+}
+
+/** Payments with no payee's word to go by, each marked as a payout by itself. */
+async function payoutSome(kit: Kit, all: Row[], ids: string[], name: string | null, role: Role) {
+  const byKey = new Map(all.map((r) => [r.key, r]));
+  for (const id of ids.slice(0, PART)) {
+    const row = byKey.get(id);
+    if (row && !row.data.bill) await putLine(kit, row, { ...row.data, quiet: true, skip: { why: "payout", word: null, name, role } });
+  }
+  if (ids.length > PART) soon(kit, { kind: "payouts", ids: ids.slice(PART), name, role });
+}
+
+/** A payee forgotten: the payments skipped for them open again. */
+async function openAgain(kit: Kit, word: string) {
+  const all = await kit.store.list<Line>("lines");
+  const todo = all.filter((r) => (r.data.skip?.why === "payee" || r.data.skip?.why === "payout") && r.data.skip.word === word);
+  for (const row of todo.slice(0, PART)) await putLine(kit, row, { ...row.data, quiet: false, skip: null });
+  if (todo.length > PART) return soon(kit, { kind: "forget", word });
+  await applySkips(kit, all);
+  await autoMatch(kit, all);
+}
+
+/** A removed statement's payments, deleted in parts, its matches undone; then the statement itself. */
+async function removeSome(kit: Kit, id: string) {
+  for (const r of await kit.store.list<Rest>("rest", { prefix: `${id}-` })) await kit.store.delete("rest", r.key);
+  const mine = (await kit.store.list<Line>("lines")).filter((r) => r.data.statement === id);
+  let matches = 0;
+  for (const { key, data } of mine.slice(0, PART)) {
+    if (data.bill && ++matches > MATCHES) break;
+    // Its matches undone: a bill it filed goes back to no folder; the bill itself stays.
+    const bill = data.bill ? await kit.store.get<Bill>("bills", data.bill) : null;
+    if (bill && data.bill && bill.tagged?.how === "statement") await file(kit, data.bill, null, "statement", kit.person.id ?? null);
+    await kit.store.delete("lines", key);
+  }
+  if (mine.length > PART || matches > MATCHES) return soon(kit, { kind: "remove", id });
+  await kit.store.delete("statements", id);
+}
+
+/** The next part of a large statement; after the last, matching, and the line WhatsApp was promised. */
+async function addRest(kit: Kit, s: Extract<Soon, { kind: "rest" }>) {
+  const parts = (await kit.store.list<Rest>("rest")).filter((r) => s.ids.includes(r.data.statement));
+  if (parts.length) {
+    const st = await kit.store.get<Statement>("statements", parts[0].data.statement);
+    if (st && !st.removing) for (const l of parts[0].data.lines) await kit.store.put("lines", kit.id(), l as unknown as Json);
+    await kit.store.delete("rest", parts[0].key);
+    return soon(kit, s);
+  }
+  const { have } = await keptSoFar(kit);
+  await autoMatch(kit, have);
+  await applySkips(kit, have);
+  if (s.tell === "kept") kit.send(copy.statementKept({ count: s.kept, open: openOf(have, new Set(s.ids)), deleting: true }));
+  if (s.tell === "held") kit.send(copy.statementKeptHeld({ count: s.kept, open: openOf(have, new Set(s.ids)) }));
 }
 
 /** The statements and their lines for the page: each open debit line with up to 3 bills that could be the one. */
 async function statementsView(kit: Kit, bills: { key: string; data: Bill }[]) {
-  const statements = await kit.store.list<Statement>("statements");
+  const statements = (await kit.store.list<Statement>("statements")).filter((s) => !s.data.removing);
   if (!statements.length) return { statements: [], lines: [], skips: [] };
+  const here = new Set(statements.map((s) => s.key));
   const own = (kit.person.currency ?? "INR") as string;
   const books = new Map((await allBooks(kit)).map((b) => [b.id, b.book]));
-  const lines = await kit.store.list<Line>("lines");
+  const lines = (await kit.store.list<Line>("lines")).filter((l) => here.has(l.data.statement));
   const tied = new Set(lines.map((l) => l.data.bill).filter(Boolean));
   const free = bills.filter((r) => !tied.has(r.key) && r.data.amount !== null && !r.data.aside).map((r) => forMatch(kit, r.key, r.data));
   return {
@@ -759,7 +924,8 @@ async function keepMail(kit: Kit, e: MailEvent): Promise<"took" | "not-for-me"> 
     await kit.store.put("bills", bid, bill as unknown as Json, e.at + i);
     if (aside) await countAside(kit, null, "reader");
     else asked.push(bid);
-    if (!to && !aside && facts?.seller) unfiled.push({ id: bid, seller: facts.seller });
+    // Never from a statement: nothing of one goes to jev (the privacy page).
+    if (!to && !aside && facts?.seller && !(f as { read?: { statement?: boolean } }).read?.statement) unfiled.push({ id: bid, seller: facts.seller });
   }
   // Last, and only when nothing else fitted: jev picks a folder from the seller's name alone, as a guess.
   if (unfiled.length && books.length > 1) {
@@ -903,13 +1069,13 @@ function shown(id: string, b: Bill) {
   };
 }
 
-async function removeBill(kit: Kit, id: string) {
+async function removeBill(kit: Kit, id: string, untie = true) {
   const bill = await kit.store.get<Bill>("bills", id);
   if (!bill) return;
   for (const f of bill.files) await kit.files.remove(f.id);
   await kit.store.delete("bills", id);
   // A statement line tied to this bill is untied, never left pointing at nothing (z-research-bot).
-  for (const { key, data } of await kit.store.list<Line>("lines")) if (data.bill === id) await kit.store.put("lines", key, { ...data, bill: null, how: null } as unknown as Json);
+  if (untie) for (const { key, data } of await kit.store.list<Line>("lines")) if (data.bill === id) await kit.store.put("lines", key, { ...data, bill: null, how: null } as unknown as Json);
 }
 
 /** An emoji the page offers for a book, checked: one emoji, never a "done" one, not another book's. */
@@ -996,16 +1162,21 @@ export default definePlugin({
         // They said no before: the file was not read; one short line, not the whole question again.
         if (await kit.store.get("state", "statementsNoChat")) return kit.send(copy.statementsStillNo());
         // Nothing to ask about when the file had no payments.
-        if (!st.rows.length) return kit.send(copy.statementEmpty({ deleted: st.deleted }));
+        if (!st.rows.length) return kit.send(copy.statementEmpty({ deleting: st.deleting }));
         // Read and held until the one question is answered: never sent again (the owner, 2026-12-03).
-        const held = new Set((await kit.store.list<Held>("held")).map((r) => r.data.batch));
-        // At most 5 statements wait on one answer (z-research-bot).
-        if (held.size >= HELD_MAX) return kit.send(copy.statementsAnswerFirst({ deleted: st.deleted }));
+        const parts = await kit.store.list<Held>("held");
+        const held = new Set(parts.map((r) => r.data.batch));
+        // At most 5 statements wait on one answer (z-research-bot), and no more payments than one yes can keep. This one
+        // isn't kept, so its message stays: the person sends it again after answering.
+        if (held.size >= HELD_MAX || parts.reduce((n, r) => n + r.data.rows.length, 0) + st.rows.length > HELD_ROWS) {
+          kit.leave();
+          return kit.send(copy.statementsAnswerFirst({ count: held.size }));
+        }
         const waiting = held.size > 0;
         await hold(kit, st.name, st.rows);
-        if (waiting) return kit.send(copy.statementsHeldToo({ deleted: st.deleted }));
+        if (waiting) return kit.send(copy.statementsHeldToo({ deleting: st.deleting }));
         // The words exactly as shown, so the yes is recorded with them.
-        const said = copy.statementsAsk({ count: st.rows.length, deleted: st.deleted });
+        const said = copy.statementsAsk({ count: st.rows.length, deleting: st.deleting });
         const poll = copy.statementsAskPoll();
         await kit.store.put("state", "statementsAskWords", `${said} ${poll}`);
         kit.send(said);
@@ -1013,9 +1184,10 @@ export default definePlugin({
         return;
       }
       const r = await keepStatement(kit, "whatsapp", event.statement.name, event.statement.rows);
-      if (!r) return kit.send(copy.statementEmpty({ deleted: event.statement.deleted }));
-      if (!r.kept) return kit.send(copy.statementAgain({ deleted: event.statement.deleted }));
-      return kit.send(copy.statementKept({ count: r.kept, open: r.open, deleted: event.statement.deleted }));
+      if (!r) return kit.send(copy.statementEmpty({ deleting: event.statement.deleting }));
+      if (!r.kept) return kit.send(copy.statementAgain({ deleting: event.statement.deleting }));
+      if (r.more) return;
+      return kit.send(copy.statementKept({ count: r.kept, open: r.open, deleting: event.statement.deleting }));
     }
     const text = event.text.trim().replace(/\s+/g, " ");
     // A PDF sent in the group (SDK 1.41.0) is a bill like a photo; Zelfred reads it right after and answers onFileRead.
@@ -1130,6 +1302,10 @@ export default definePlugin({
       return kit.send(copy.waiting({ count }));
     }
     if (event.id === "statements") {
+      // Work in parts that stopped half way (a deploy, a fault) is picked up again, so nothing waits for ever.
+      const stuck = [...new Set((await kit.store.list<Rest>("rest")).map((r) => r.data.statement))];
+      if (stuck.length) soon(kit, { kind: "rest", tell: null, ids: stuck, kept: 0 });
+      for (const r of (await kit.store.list<Statement>("statements")).filter((x) => x.data.removing).slice(0, 5)) soon(kit, { kind: "remove", id: r.key });
       // Off until the day-before warning exists (the owner: "delete it one at a time after warning the user a day ahead";
       // nothing removed silently). The 18 months are the owner's; the warning's words go through z-copy-bot.
       // What is dropped here is only what was never kept: a statement's payments held for a yes that didn't come.
@@ -1244,6 +1420,20 @@ export default definePlugin({
   },
 
   /** jev's pick for a mailed bill nothing else could place. Filed only if still unfiled, marked as a guess. */
+  /** Large statements, worked through in parts. Each part leaves less to do. */
+  async onSoon(event, kit) {
+    const s = event.ref as unknown as Soon;
+    if (s.kind === "rest") return addRest(kit, s);
+    if (s.kind === "remove") return removeSome(kit, s.id);
+    if (s.kind === "quietPayee") return quietNamed(kit, s.word);
+    if (s.kind === "forget") return openAgain(kit, s.word);
+    if (s.kind === "quiet") return void (await quietSome(kit, await kit.store.list<Line>("lines"), s.ids));
+    if (s.kind === "payouts") return payoutSome(kit, await kit.store.list<Line>("lines"), s.ids, s.name, s.role);
+    const { have } = await keptSoFar(kit);
+    await autoMatch(kit, have);
+    await applySkips(kit, have);
+  },
+
   async onSorted(event, kit) {
     const ref = event.ref as { kind?: string; bills?: unknown } | null;
     if (!ref || ref.kind !== "guess" || !Array.isArray(ref.bills) || !event.choice) return;
@@ -1272,6 +1462,8 @@ export default definePlugin({
       const r = await keepHeld(kit);
       if (!r) return kit.send(copy.statementsGone());
       if (!r.kept) return kit.send(copy.statementAgainHeld());
+      // A large one is still being added: the line with its counts follows when it is done.
+      if (r.more) return;
       return kit.send(copy.statementKeptHeld({ count: r.kept, open: r.open }));
     }
     if (!isWhichRef(event.ref)) return;
@@ -1322,7 +1514,7 @@ export default definePlugin({
        */
       async removeAll(kit, args) {
         if (args.sure !== "remove all bills") throw new Error("Not removed: the page must ask first.");
-        for (const { key } of await kit.store.list<Bill>("bills")) await removeBill(kit, key);
+        for (const { key } of await kit.store.list<Bill>("bills")) await removeBill(kit, key, false);
         for (const { key, data } of await kit.store.list<Line>("lines")) if (data.bill) await kit.store.put("lines", key, { ...data, bill: null, how: null } as unknown as Json);
         for (const k of ["noteOpen", "notBills", "weekly", "month"]) await kit.store.delete("state", k);
       },
@@ -1361,8 +1553,11 @@ export default definePlugin({
         if (!l) throw new Error("That line isn't here any more.");
         const bill = typeof args.bill === "string" && args.bill ? args.bill : null;
         if (bill && !(await kit.store.get("bills", bill))) throw new Error("That bill isn't here any more.");
-        if (bill) for (const o of await kit.store.list<Line>("lines")) if (o.key !== id && o.data.bill === bill) await kit.store.put("lines", o.key, { ...o.data, bill: null, how: null } as unknown as Json);
-        await kit.store.put("lines", id, { ...l, bill, how: bill ? "person" : null, quiet: bill ? false : l.quiet } as unknown as Json);
+        if (bill) for (const o of await kit.store.list<Line>("lines")) if (o.key !== id && o.data.bill === bill) await kit.store.put("lines", o.key, refuse(o.data) as unknown as Json);
+        // A match undone, or moved to another bill, is never made again by Zelfred; tying it by hand takes that back.
+        const was = l.bill && l.bill !== bill ? refuse(l) : l;
+        const not = (was.not ?? []).filter((b) => b !== bill);
+        await kit.store.put("lines", id, { ...was, bill, how: bill ? "person" : null, quiet: bill ? false : l.quiet, not } as unknown as Json);
         const st = await kit.store.get<Statement>("statements", l.statement);
         const b = bill ? await kit.store.get<Bill>("bills", bill) : null;
         if (bill && b && !b.book && st?.book) await file(kit, bill, st.book, "statement", kit.person.id ?? null);
@@ -1396,40 +1591,40 @@ export default definePlugin({
         const role: Role = args.role === "employee" || args.role === "consultant" ? args.role : null;
         const words = new Set<string>();
         let unnamed = 0;
+        const all = await kit.store.list<Line>("lines");
+        const byKey = new Map(all.map((r) => [r.key, r]));
+        const alone: string[] = [];
         for (const id of ids) {
-          const l = await kit.store.get<Line>("lines", id);
-          if (!l || l.bill) continue;
+          const row = byKey.get(id);
+          const l = row?.data;
+          if (!row || !l || l.bill) continue;
           const word = (ids.length === 1 ? given : null) ?? l.skip?.word ?? payeeWord(l.text);
           if (word) words.add(word);
           // Picked with the rest, a reimbursement still isn't a payout: its payee is remembered, the line stays open.
           else if (REIMBURSEMENT.test(l.text)) continue;
           else {
             // No word to know them by: this payment alone is the payout.
-            await kit.store.put("lines", id, { ...l, quiet: true, skip: { why: "payout", word: null, name, role } } as unknown as Json);
+            alone.push(id);
             unnamed++;
           }
         }
         if (!words.size && !unnamed) throw new Error("I can't tell who this was paid to.");
+        await payoutSome(kit, all, alone, name, role);
         for (const word of words) await kit.store.put("skips", word, { word, at: kit.now, as: "payout", name, role } satisfies Skip as unknown as Json);
-        await applySkips(kit);
+        await applySkips(kit, all);
       },
       /** Stop skipping a payee: forgotten, and its skipped spends open again. */
       async forgetSkip(kit, args) {
         const word = String(args.word ?? "");
         await kit.store.delete("skips", word);
-        for (const { key, data } of await kit.store.list<Line>("lines"))
-          if ((data.skip?.why === "payee" || data.skip?.why === "payout") && data.skip.word === word) await kit.store.put("lines", key, { ...data, quiet: false, skip: null } as unknown as Json);
-        await applySkips(kit);
-        await autoMatch(kit);
+        await openAgain(kit, word);
       },
       /** "No bill needed" for every open spend whose description has this word (one payee: a person, a landlord). */
       async quietPayee(kit, args) {
         const word = typeof args.word === "string" ? args.word.toLowerCase().trim() : "";
         if (word.length < 4 || !/^[a-z]+$/.test(word)) throw new Error("That name is too short to go by.");
         // Whole words only, so "ravi" never takes "ravindra"; the page shows the count and asks first.
-        const re = new RegExp(`(^|[^a-z])${word}([^a-z]|$)`);
-        for (const { key, data } of await kit.store.list<Line>("lines"))
-          if (!data.bill && !data.quiet && re.test(data.text.toLowerCase())) await kit.store.put("lines", key, { ...data, quiet: true, text: "" } as unknown as Json);
+        await quietNamed(kit, word);
         await learnSkip(kit, word);
       },
       /**
@@ -1438,16 +1633,11 @@ export default definePlugin({
        */
       async quietLines(kit, args) {
         const ids = Array.isArray(args.ids) ? args.ids.filter((x): x is string => typeof x === "string").slice(0, 5000) : [];
-        let n = 0;
-        for (const id of ids) {
-          const l = await kit.store.get<Line>("lines", id);
-          if (!l || l.bill || l.quiet) continue;
-          await kit.store.put("lines", id, { ...l, quiet: true, skip: null, text: "" } as unknown as Json);
-          n++;
-        }
+        const all = await kit.store.list<Line>("lines");
+        const n = await quietSome(kit, all, ids);
         // Picked as recipients like one payee: that payee is remembered. A sweep by amount or search teaches nothing.
         if (typeof args.word === "string") await learnSkip(kit, args.word.toLowerCase());
-        await applySkips(kit);
+        await applySkips(kit, all);
         return { n } as unknown as Json;
       },
       /** Take the bank's tag off a line ("this is a real payment"), so it shows and matches like any other. */
@@ -1461,14 +1651,11 @@ export default definePlugin({
       /** Remove a statement and all its lines; its bills stay. The page asks first. */
       async removeStatement(kit, args) {
         const id = String(args.id ?? "");
-        for (const { key, data } of await kit.store.list<Line>("lines")) {
-          if (data.statement !== id) continue;
-          // Its matches undone: a bill it filed goes back to no folder; the bill itself stays.
-          const bill = data.bill ? await kit.store.get<Bill>("bills", data.bill) : null;
-          if (bill && data.bill && bill.tagged?.how === "statement") await file(kit, data.bill, null, "statement", kit.person.id ?? null);
-          await kit.store.delete("lines", key);
-        }
-        await kit.store.delete("statements", id);
+        const st = await kit.store.get<Statement>("statements", id);
+        if (!st) return;
+        // Gone from the page at once, whatever its size; its payments go in parts.
+        await kit.store.put("statements", id, { ...st, removing: true } as unknown as Json);
+        await removeSome(kit, id);
       },
       /** Stop filing a +label's bills by itself. */
       async unlinkLabel(kit, args) {
