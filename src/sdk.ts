@@ -16,7 +16,7 @@
  * The SDK's own version. Plugins are written against a major version; Zelfred refuses a
  * plugin whose `sdk` major differs from the one it runs.
  */
-export const SDK_VERSION = "1.50.0";
+export const SDK_VERSION = "1.51.0";
 
 /**
  * How much a plugin costs the platform to run (not its price): 1 = no or low cost,
@@ -1050,6 +1050,12 @@ export interface ApiEndpoint {
 export interface ApiScope {
   /** The groups it is limited to, by key (null: the main group). null: no limit. */
   groups: (string | null)[] | null;
+  /**
+   * Only what the person themself sent or wrote, never what others in a shared group did, and not what can't be told
+   * apart. The handler must keep to it in what it returns, counts and searches. Zelfred sets it when an AI assistant the
+   * person connected is asking. Since SDK 1.51.0.
+   */
+  own?: boolean;
 }
 
 export interface WebDef {

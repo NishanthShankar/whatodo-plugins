@@ -1,4 +1,4 @@
-import { definePlugin, type ApiDef, type Json, type Kit, type Link, type Sender } from "../../sdk";
+import { definePlugin, type ApiDef, type ApiScope, type Json, type Kit, type Link, type Sender } from "../../sdk";
 import { copy, DONE, MAIN_NAME, OLD_MAIN_NAME, SAVED, STAY, type Row } from "./copy";
 import { rank, type Searchable } from "./search";
 
@@ -27,8 +27,10 @@ export interface Item {
   /** The picture's address, never the picture. */
   image: string | null;
   seconds: number | null;
-  /** The person's own words about it. */
+  /** Someone's own words about it. */
   note: string | null;
+  /** The note is the owner's: anyone in a shared group can write one. Unset before 1.8.0, when that wasn't kept. */
+  noteOwner?: boolean;
   /** The key of the group it was saved in or moved to; null for the main one. */
   group: string | null;
   at: number;
@@ -176,6 +178,13 @@ const yes = (v: string | undefined) => v === "true" || v === "1" || v === "yes";
 /** May a key limited to `groups` (null: no limit) see what is in this group? */
 const within = (groups: (string | null)[] | null, group: string | null | undefined) => groups === null || groups.includes(group ?? null);
 
+/** For a caller that may see only the owner's own (scope.own): links they sent, and a note only when they wrote it. */
+function seenBy(scope: ApiScope, item: Item): Item | null {
+  if (!within(scope.groups, item.group)) return null;
+  if (!scope.own) return item;
+  return item.by?.owner ? { ...item, note: item.noteOwner ? item.note : null } : null;
+}
+
 const api: ApiDef = {
   get: {
     links: {
@@ -194,7 +203,10 @@ const api: ApiDef = {
         const groups = await kit.store.list<Category>("groups");
         for (const g of groups) names.set(g.key, g.data.name);
         // A key limited to some groups never sees past them, whatever it asks for.
-        let rows = (await all(kit)).reverse().filter((r) => within(scope.groups, r.item.group));
+        let rows = (await all(kit)).reverse().flatMap((r) => {
+          const item = seenBy(scope, r.item);
+          return item ? [{ ...r, item }] : [];
+        });
         if (p.group !== undefined && p.group !== "") {
           const keys = new Set<string | null>();
           for (const one of p.group.split(",")) {
@@ -211,7 +223,7 @@ const api: ApiDef = {
           const since = /^\d+$/.test(p.since) ? Number(p.since) : Date.parse(p.since);
           if (!Number.isNaN(since)) rows = rows.filter((r) => r.item.at > since);
         }
-        if (p.q?.trim()) rows = rank(await searchable(kit, rows), p.q.replace(/\s+/g, " ").trim().slice(0, 200));
+        if (p.q?.trim()) rows = rank(await searchable(kit, rows, !scope.own), p.q.replace(/\s+/g, " ").trim().slice(0, 200));
         const total = rows.length;
         if (p.after) {
           const at = rows.findIndex((r) => r.id === p.after);
@@ -229,13 +241,14 @@ const api: ApiDef = {
       params: { id: "The link's id." },
       async run(kit, p, scope) {
         const item = p.id ? await kit.store.get<Item>("links", p.id) : null;
-        return { link: item && within(scope.groups, item.group) ? await publicLink(kit, p.id, item) : null };
+        const seen = item && seenBy(scope, item);
+        return { link: seen ? await publicLink(kit, p.id, seen) : null };
       },
     },
     groups: {
       about: "The groups links are kept in, with how many links each holds.",
       async run(kit, _p, scope) {
-        const rows = await all(kit);
+        const rows = (await all(kit)).filter((r) => seenBy(scope, r.item));
         const groups = (await kit.store.list<Category>("groups")).filter((g) => within(scope.groups, g.key));
         return {
           // null when the key is limited to other groups.
@@ -290,7 +303,8 @@ function show(kit: Kit, say: (list: { rows: Row[]; more: number }) => string, ro
   kit.send(text.slice(0, 3900), ref ? { ref: ref as unknown as Json } : undefined);
 }
 
-async function searchable(kit: Kit, rows: { id: string; item: Item }[]): Promise<({ id: string; item: Item } & Searchable)[]> {
+/** `named`: a group's name counts too. Not for a caller that sees only the owner's own words: others may have named it. */
+async function searchable(kit: Kit, rows: { id: string; item: Item }[], named = true): Promise<({ id: string; item: Item } & Searchable)[]> {
   const names = new Map<string, string>();
   for (const g of await kit.store.list<Category>("groups")) names.set(g.key, g.data.name);
   return rows.map((r) => ({
@@ -299,7 +313,7 @@ async function searchable(kit: Kit, rows: { id: string; item: Item }[]): Promise
     note: r.item.note,
     title: r.item.title,
     author: r.item.author,
-    where: `${r.item.site} ${r.item.kind} ${r.item.group ? (names.get(r.item.group) ?? r.item.group) : ""}`,
+    where: `${r.item.site} ${r.item.kind} ${named && r.item.group ? (names.get(r.item.group) ?? r.item.group) : ""}`,
     description: r.item.description,
   }));
 }
@@ -405,7 +419,7 @@ async function keep(kit: Kit, links: Link[], note: string | null, group: string 
       const fresh = l.found
         ? { found: true, title: l.title, description: clip(l.description, KEEP_CHARS), author: l.author, image: l.image, seconds: l.seconds, site: l.site, kind: l.kind }
         : {};
-      await save(kit, same.id, { ...same.item, ...fresh, note: note ?? same.item.note });
+      await save(kit, same.id, { ...same.item, ...fresh, ...(note === null ? {} : { note, noteOwner: !!by?.owner }) });
       if (!ids.includes(same.id)) ids.push(same.id);
       continue;
     }
@@ -426,6 +440,7 @@ async function keep(kit: Kit, links: Link[], note: string | null, group: string 
       image: l.image,
       seconds: l.seconds,
       note,
+      ...(note === null ? {} : { noteOwner: !!by?.owner }),
       group,
       at: kit.now + ids.length,
       ...(by ? { by } : {}),
@@ -574,14 +589,14 @@ async function onReply(kit: Kit, ids: string[], text: string, lower: string, sen
   if (MOVE.test(lower)) return askMove(kit, rows, sender, here);
   const move = lower.match(/^(?:move|put)(?:\s+(?:it|this))?\s+(?:to|in|into|under)\s+(.+)$/);
   if (move) {
-    const main = /^(main|none|no group|mediastore)$/.test(move[1]);
+    const main = /^(main|none|no group|mediakeeper|mediastore)$/.test(move[1]);
     const key = main ? null : await keyFor(kit, move[1]);
     const category = key ? await kit.store.get<Category>("groups", key) : null;
     if (key && !category) return kit.send(copy.noGroupToMoveTo({ name: move[1] }));
     return each((i) => ({ ...i, group: key }));
   }
   // Anything else is their own note about it.
-  return each((i) => ({ ...i, note: text.slice(0, NOTE_CHARS) }));
+  return each((i) => ({ ...i, note: text.slice(0, NOTE_CHARS), noteOwner: !!sender?.owner }));
 }
 
 export default definePlugin({
@@ -765,7 +780,7 @@ export default definePlugin({
       async setNote(kit, { id, note }) {
         const item = await kit.store.get<Item>("links", String(id));
         const clean = String(note ?? "").trim().slice(0, NOTE_CHARS);
-        if (item) await save(kit, String(id), { ...item, note: clean || null });
+        if (item) await save(kit, String(id), { ...item, note: clean || null, noteOwner: clean === item.note ? item.noteOwner : true });
       },
       /**
        * A link's picture address stopped working (Instagram's do after a few days) and the

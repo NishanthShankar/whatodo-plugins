@@ -732,7 +732,7 @@ export function createTestKit(opts: TestKitOptions = {}) {
       }
     },
     /** One of the person's other systems calls a read endpoint, as Zelfred would after checking its key. */
-    async api(plugin: PluginDef, name: string, params: Record<string, string> = {}, scope: { groups: (string | null)[] | null } = { groups: null }) {
+    async api(plugin: PluginDef, name: string, params: Record<string, string> = {}, scope: { groups: (string | null)[] | null; own?: boolean } = { groups: null }) {
       withDefaults(plugin);
       const endpoint = plugin.api?.get[name];
       if (!endpoint) throw new Error(`${plugin.id} has no api endpoint ${name}`);

@@ -6,6 +6,14 @@ Called MediaStore until 1.8.0. The id is still `mediastore`.
 
 ### Changed
 - The app is called MediaKeeper. Everything you saved, its groups and every command stay as they were. New groups are called "🎬 MediaKeeper".
+- `move to mediakeeper` puts a link back in the main group, as `move to mediastore` still does.
+
+### Added
+- Whose a note is, from now on: in a shared group anyone can write one.
+- The read endpoints can be asked for only what you sent yourself (`scope.own`, SDK 1.51.0): your links, with a note only when you wrote it. It is for an AI assistant you connect to Zelfred.
+
+### Data
+- `links` gain `noteOwner`. Older links have none, and their notes are left out where only your own words may go.
 
 ## [1.7.2] - 2026-11-25
 

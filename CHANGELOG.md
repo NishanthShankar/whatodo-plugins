@@ -2,6 +2,12 @@
 
 Changes to the plugin SDK (`src/sdk.ts`) and the test kit (`src/testing.ts`). Each plugin has its own CHANGELOG in its folder. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions: [Semantic Versioning](https://semver.org/). The package version and `SDK_VERSION` are the same number.
 
+## [1.51.0] - 2026-12-07
+
+### Added
+
+- `ApiScope.own`: a read endpoint is asked for only what the person themself sent or wrote. Zelfred sets it when an AI assistant the person connected is asking. `t.api` takes it too.
+
 ## [1.50.0] - 2026-12-07
 
 ### Added

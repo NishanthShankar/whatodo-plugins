@@ -114,3 +114,30 @@ describe("limited to some groups", () => {
     expect(t.emitted[2].data).toMatchObject({ from: null, link: { group: { key: "recipes" } } });
   });
 });
+
+describe("only the owner's own (scope.own)", () => {
+  const me = { id: "me", name: "Neo", owner: true, profile: true };
+  const ravi = { id: "ravi", name: "Ravi", owner: false, profile: true };
+  const OWN = { groups: null, own: true };
+  const link = (n: string, title: string) => ({ url: `https://x.test/${n}`, canonical: `https://x.test/${n}`, site: "x.test", kind: "page" as const, found: true, title, description: null, author: null, image: null, seconds: null });
+
+  it("gives links they sent, a note only when they wrote it, and finds nothing by anyone else's words", async () => {
+    const t = createTestKit();
+    const [a, b] = [link("a", "Mine"), link("b", "His")];
+    await t.message(plugin, `${a.url} for the kitchen`, null, null, me, [a]);
+    await t.message(plugin, `${b.url} ravi likes it`, null, null, ravi, [b]);
+    const own = async (p: Record<string, string> = {}) => (await t.api(plugin, "links", p, OWN)) as unknown as { total: number; links: { id: string; title: string; note: string | null }[] };
+    expect((await own()).links.map((l) => [l.title, l.note])).toEqual([["Mine", "for the kitchen"]]);
+    expect((await own({ q: "his" })).total).toBe(0);
+    const all = (await t.api(plugin, "links")) as unknown as { links: { id: string; title: string }[] };
+    expect(all.links).toHaveLength(2);
+    expect(await t.api(plugin, "link", { id: all.links.find((l) => l.title === "His")!.id }, OWN)).toEqual({ link: null });
+    expect(await t.api(plugin, "groups", {}, OWN)).toMatchObject({ main: { links: 1 } });
+    // Ravi replies to the owner's link: the note is his now.
+    await t.message(plugin, "ravi was here", t.marks[0], null, ravi);
+    expect((await own()).links[0].note).toBeNull();
+    expect((await own({ q: "ravi" })).total).toBe(0);
+    await t.message(plugin, "mine again", t.marks[0], null, me);
+    expect((await own()).links[0].note).toBe("mine again");
+  });
+});
