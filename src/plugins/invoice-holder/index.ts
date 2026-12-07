@@ -1,6 +1,6 @@
 import { definePlugin, type Json, type Kit, type MailEvent, type Photo, type Sender } from "../../sdk";
 import { BOOK_EMOJI, BOOKS, BOOKS_TOO, MAIL_SUMMARY_MANY, MAIL_SUMMARY_ONE, NO_NOTE, copy, KEPT, money, NEVER_A_BOOK, type BookLine } from "./copy";
-import { fit, lineOf, mask, names, notRound, payeeWord, refuse, REIMBURSEMENT, RULE, SALARY, sureOf, type BillForMatch, type Line, type Role, type Skip, type Statement } from "./statements";
+import { compareFiles, type Days, fit, leaveOut, lineOf, mask, names, notRound, payeeWord, refuse, REIMBURSEMENT, RULE, SALARY, sureOf, type BillForMatch, type Line, type Role, type Skip, type Statement } from "./statements";
 import { bare, cleanGst, cleanName, CURRENCIES, MAX_NAME, MAX_NOTE, oneEmoji, readWords, type Currency } from "./words";
 
 /**
@@ -533,6 +533,22 @@ interface Promised {
   tell: "kept" | "held" | null;
   ids: string[];
   kept: number;
+  /** Payments left out as the same as ones kept. */
+  left?: number;
+}
+
+/**
+ * Payments left out of a file because they look the same as ones already kept, in records of PART: shown on the page,
+ * to keep after all or let go. `statement` is the file's, or null when nothing else of it was kept.
+ */
+interface Alike {
+  batch: string;
+  statement: string | null;
+  source: Statement["source"];
+  name: string | null;
+  account: string | null;
+  at: number;
+  lines: Line[];
 }
 
 /** What BillKeeper carries on with. */
@@ -640,13 +656,26 @@ interface Kept {
   seen: Set<string>;
   room: number;
   more: boolean;
+  /** Payments kept but still waiting to be added, and the statements, so a file is compared with all there is. */
+  coming: Line[];
+  statements: { key: string; data: Statement }[];
 }
 
 async function keptSoFar(kit: Kit): Promise<Kept> {
-  const going = new Set((await kit.store.list<Statement>("statements")).filter((s) => s.data.removing).map((s) => s.key));
+  const every = await kit.store.list<Statement>("statements");
+  const going = new Set(every.filter((s) => s.data.removing).map((s) => s.key));
   const have = (await kit.store.list<Line>("lines")).filter((r) => !going.has(r.data.statement)).map((r) => ({ key: r.key, data: r.data }));
   const rest = (await kit.store.list<Rest>("rest")).filter((r) => !going.has(r.data.statement)).flatMap((r) => r.data.lines);
-  return { have, seen: new Set([...have.map((l) => l.data.key), ...rest.map((l) => l.key)].filter((k): k is string => !!k)), room: PART, more: rest.length > 0 };
+  // Left out and not decided on yet: the same file again brings them no second time.
+  const alike = (await kit.store.list<Alike>("alike")).flatMap((r) => r.data.lines);
+  return {
+    have,
+    seen: new Set([...have.map((l) => l.data.key), ...rest.map((l) => l.key), ...alike.map((l) => l.key)].filter((k): k is string => !!k)),
+    room: PART,
+    more: rest.length > 0,
+    coming: rest,
+    statements: every.filter((s) => !s.data.removing).map((s) => ({ key: s.key, data: s.data })),
+  };
 }
 
 /** Statements to finish in a moment, with the line owed about them. */
@@ -654,6 +683,33 @@ async function promise(kit: Kit, p: Promised) {
   const id = kit.id();
   await kit.store.put("promised", id, p as unknown as Json);
   soon(kit, { kind: "rest", promise: id });
+}
+
+/**
+ * Which of a file's new payments to keep. Compared with each account kept so far: if one is this file's own, the payments
+ * that agree with it are left out; if none can be told, those the same in date, amount and text as any kept one, leaving
+ * out accounts that are surely others.
+ */
+function sift(all: Kept, file: Line[], fresh: Line[]) {
+  const accountOf = new Map(all.statements.map((s) => [s.key, s.data.account ?? s.key]));
+  const accounts = new Map<string, { days: Days; lines: Line[] }>();
+  for (const s of all.statements) {
+    const a = accounts.get(accountOf.get(s.key)!) ?? { days: [], lines: [] };
+    const [from, to] = [s.data.first ?? s.data.from, s.data.last ?? s.data.to];
+    if (from && to) a.days.push({ from, to });
+    accounts.set(accountOf.get(s.key)!, a);
+  }
+  for (const l of [...all.have.map((r) => r.data), ...all.coming]) accounts.get(accountOf.get(l.statement) ?? "")?.lines.push(l);
+  let own: { id: string; score: number } | null = null;
+  const unsure: Line[] = [];
+  for (const [id, a] of accounts) {
+    const c = compareFiles(file, a.lines, a.days);
+    if (c.verdict === "same" && c.score > (own?.score ?? 0)) own = { id, score: c.score };
+    if (c.verdict === "unsure") for (const l of a.lines) unsure.push(l);
+  }
+  const isNew = new Set(fresh);
+  const repeats = file.filter((l) => !isNew.has(l));
+  return { account: own?.id ?? null, ...leaveOut(fresh, repeats, own ? accounts.get(own.id)!.lines : unsure, !!own) };
 }
 
 /** Payments of these statements that still want a bill. */
@@ -670,13 +726,20 @@ async function keepStatement(kit: Kit, source: Statement["source"], rawName: unk
   const { have, seen } = all0;
   const all = rows.slice(0, 5000).map((r) => lineOf(r, id)).filter((l): l is Line => !!l);
   if (!all.length) return null;
-  const lines = all.filter((l) => !l.key || !seen.has(l.key));
-  if (!lines.length) return { id: null, kept: 0, again: all.length, open: 0 };
-  const dates = lines.map((l) => l.date).sort();
+  const fresh = all.filter((l) => !l.key || !seen.has(l.key));
+  if (!fresh.length) return { id: null, kept: 0, again: all.length, left: 0, open: 0, more: false };
+  const { account, keep: lines, alike } = sift(all0, all, fresh);
+  for (const l of fresh) if (l.key) seen.add(l.key);
+  const again = all.length - fresh.length;
   // A bank export is often named with the account number: masked like a line.
   const name = typeof rawName === "string" ? mask(rawName).slice(0, 80) || null : null;
-  const st: Statement = { v: 1, source, name, at: kit.now, by: kit.person.id ?? null, book: null, from: dates[0], to: dates[dates.length - 1], count: lines.length };
-  for (const l of lines) if (l.key) seen.add(l.key);
+  const aside = { batch: id, statement: lines.length ? id : null, source, name, account, at: kit.now };
+  for (let i = 0; i < alike.length; i += PART) await kit.store.put("alike", `${id}-${i / PART}`, { ...aside, lines: alike.slice(i, i + PART) } satisfies Alike as unknown as Json);
+  if (!lines.length) return { id: null, kept: 0, again, left: alike.length, open: 0, more: false };
+  const dates = lines.map((l) => l.date).sort();
+  const days = all.map((l) => l.date).sort();
+  const st: Statement = { v: 1, source, name, at: kit.now, by: kit.person.id ?? null, book: null, from: dates[0], to: dates[dates.length - 1], count: lines.length, first: days[0], last: days[days.length - 1], ...(account ? { account } : {}) };
+  all0.statements.push({ key: id, data: st });
   // What fits in this call is added now; the rest waits in parts, and matching with it (onSoon).
   const now = lines.slice(0, Math.max(0, all0.room));
   const later = lines.slice(now.length);
@@ -689,10 +752,11 @@ async function keepStatement(kit: Kit, source: Statement["source"], rawName: unk
   }
   for (let i = 0; i < later.length; i += PART) await kit.store.put("rest", `${id}-${String(i / PART).padStart(3, "0")}`, { statement: id, lines: later.slice(i, i + PART) } satisfies Rest as unknown as Json);
   if (later.length) all0.more = true;
+  for (const l of later) all0.coming.push(l);
   // Several statements at once (a yes to what was held) are matched together, by the caller.
   const more = !kept && !(await settle(kit, all0));
-  if (more) await promise(kit, { tell: source === "whatsapp" ? "kept" : null, ids: [id], kept: lines.length });
-  return { id, kept: lines.length, again: all.length - lines.length, open: openOf(have, new Set([id])), more };
+  if (more) await promise(kit, { tell: source === "whatsapp" ? "kept" : null, ids: [id], kept: lines.length, left: alike.length });
+  return { id, kept: lines.length, again, left: alike.length, open: openOf(have, new Set([id])), more };
 }
 
 /**
@@ -793,6 +857,7 @@ async function keepHeld(kit: Kit, tell = true) {
     batches.set(p.data.batch, b);
   }
   let kept = 0;
+  let left = 0;
   let found = false;
   const ids = new Set<string>();
   const all = await keptSoFar(kit);
@@ -801,17 +866,18 @@ async function keepHeld(kit: Kit, tell = true) {
     if (!r) continue;
     found = true;
     kept += r.kept;
+    left += r.left;
     if (r.id) ids.add(r.id);
   }
   await dropHeld(kit);
   if (!found) return null;
   // Nothing new in any of them: nothing to finish, and the caller says so.
-  if (!ids.size) return { kept, open: 0, more: false };
+  if (!ids.size) return { kept, left, open: 0, more: false };
   if (!(await settle(kit, all))) {
-    await promise(kit, { tell: tell ? "held" : null, ids: [...ids], kept });
-    return { kept, open: 0, more: true };
+    await promise(kit, { tell: tell ? "held" : null, ids: [...ids], kept, left });
+    return { kept, left, open: 0, more: true };
   }
-  return { kept, open: openOf(all.have, ids), more: false };
+  return { kept, left, open: openOf(all.have, ids), more: false };
 }
 
 /** "No bill needed" for these payments, what one call can do of them; the rest in a moment. Returns how many in all. */
@@ -851,6 +917,7 @@ async function openAgain(kit: Kit, word: string) {
 /** A removed statement's payments, deleted in parts, its matches undone; then the statement itself. */
 async function removeSome(kit: Kit, id: string) {
   for (const r of await kit.store.list<Rest>("rest", { prefix: `${id}-` })) await kit.store.delete("rest", r.key);
+  for (const r of await kit.store.list<Alike>("alike")) if (r.data.statement === id) await kit.store.delete("alike", r.key);
   const mine = (await kit.store.list<Line>("lines")).filter((r) => r.data.statement === id);
   let matches = 0;
   for (const { key, data } of mine.slice(0, PART)) {
@@ -877,6 +944,7 @@ function notFound(kit: Kit) {
 async function removeFrom(kit: Kit, way: "page" | "whatsapp") {
   const going = (await kit.store.list<Statement>("statements")).filter((r) => r.data.source === way && !r.data.removing);
   for (const r of going) await kit.store.put("statements", r.key, { ...r.data, removing: true } as unknown as Json);
+  for (const r of await kit.store.list<Alike>("alike")) if (r.data.source === way) await kit.store.delete("alike", r.key);
   if (going.length) soon(kit, { kind: "remove", id: going[0].key });
 }
 
@@ -911,8 +979,20 @@ async function addRest(kit: Kit, s: Extract<Soon, { kind: "rest" }>) {
   const here = new Set((await kit.store.list<Statement>("statements")).filter((r) => !r.data.removing).map((r) => r.key));
   if (!owed.ids.some((id) => here.has(id))) return;
   const open = openOf(all.have, new Set(owed.ids));
-  if (owed.tell === "kept") kit.send(copy.statementKept({ count: owed.kept, open, deleting: true }));
-  if (owed.tell === "held") kit.send(copy.statementKeptHeld({ count: owed.kept, open }));
+  if (owed.tell === "kept") kit.send(copy.statementKept({ count: owed.kept, open, left: owed.left ?? 0, deleting: true }));
+  if (owed.tell === "held") kit.send(copy.statementKeptHeld({ count: owed.kept, open, left: owed.left ?? 0 }));
+}
+
+/** Payments left out as the same as ones kept, by file: how many, and the first 20. */
+async function alikeView(kit: Kit) {
+  const out = new Map<string, { id: string; name: string | null; count: number; lines: { date: string; text: string; amount: number; currency: string | null }[] }>();
+  for (const r of await kit.store.list<Alike>("alike")) {
+    const a = out.get(r.data.batch) ?? { id: r.data.batch, name: r.data.name, count: 0, lines: [] };
+    a.count += r.data.lines.length;
+    for (const l of r.data.lines.slice(0, 20 - a.lines.length)) a.lines.push({ date: l.date, text: l.text, amount: l.amount, currency: l.currency });
+    out.set(r.data.batch, a);
+  }
+  return [...out.values()];
 }
 
 /** The 3 bills most likely paid by this spend, best first: what the page offers, and how `tieLine` knows what it offered. */
@@ -960,7 +1040,7 @@ async function tieWasWrong(kit: Kit, l: Line) {
 /** The statements and their lines for the page: each open debit line with up to 3 bills that could be the one. */
 async function statementsView(kit: Kit, bills: { key: string; data: Bill }[]) {
   const statements = (await kit.store.list<Statement>("statements")).filter((s) => !s.data.removing);
-  if (!statements.length) return { statements: [], lines: [], skips: [], statementCounts: await countsByWay(kit, [], []) };
+  if (!statements.length) return { statements: [], lines: [], skips: [], alike: await alikeView(kit), statementCounts: await countsByWay(kit, [], []) };
   const here = new Set(statements.map((s) => s.key));
   const own = (kit.person.currency ?? "INR") as string;
   const books = new Map((await allBooks(kit)).map((b) => [b.id, b.book]));
@@ -980,6 +1060,7 @@ async function statementsView(kit: Kit, bills: { key: string; data: Bill }[]) {
         ...r.data,
         maybe: r.data.bill ? [] : suggest(r.data, free, own),
       })),
+    alike: await alikeView(kit),
     /** For the Makers: ties to say right or wrong to, newest first, and the count so far. */
     check: {
       ...(await checksNow(kit)),
@@ -1327,9 +1408,10 @@ export default definePlugin({
       }
       const r = await keepStatement(kit, "whatsapp", event.statement.name, event.statement.rows);
       if (!r) return notFound(kit);
+      if (!r.kept && r.left) return kit.send(copy.statementAlike({ deleting: event.statement.deleting }));
       if (!r.kept) return kit.send(copy.statementAgain({ deleting: event.statement.deleting }));
       if (r.more) return;
-      return kit.send(copy.statementKept({ count: r.kept, open: r.open, deleting: event.statement.deleting }));
+      return kit.send(copy.statementKept({ count: r.kept, open: r.open, left: r.left, deleting: event.statement.deleting }));
     }
     const text = event.text.trim().replace(/\s+/g, " ");
     // A PDF sent in the group (SDK 1.41.0) is a bill like a photo; Zelfred reads it right after and answers onFileRead.
@@ -1598,10 +1680,11 @@ export default definePlugin({
     const r = await keepHeld(kit, polled);
     if (!polled) return;
     if (!r) return kit.send(copy.statementsGone());
+    if (!r.kept && r.left) return kit.send(copy.statementAlikeHeld());
     if (!r.kept) return kit.send(copy.statementAgainHeld());
     // A large one is still being added: the line with its counts follows when it is done.
     if (r.more) return;
-    return kit.send(copy.statementKeptHeld({ count: r.kept, open: r.open }));
+    return kit.send(copy.statementKeptHeld({ count: r.kept, open: r.open, left: r.left }));
   },
 
   async onAnswer(event, kit) {
@@ -1662,7 +1745,30 @@ export default definePlugin({
         if ((await kit.consents.get("page"))?.answer !== "yes") throw new Error("Not kept: the page must ask first.");
         const r = await keepStatement(kit, "page", args.name, Array.isArray(args.rows) ? args.rows : []);
         if (!r) throw new Error("I couldn't find any payments in that file.");
-        return { id: r.id, kept: r.kept, again: r.again } as unknown as Json;
+        return { id: r.id, kept: r.kept, again: r.again, left: r.left } as unknown as Json;
+      },
+      /** Payments left out as the same as ones kept: the person says they are their own, so they are kept too. */
+      async keepAlike(kit, args) {
+        const parts = (await kit.store.list<Alike>("alike")).filter((r) => r.data.batch === args.id);
+        if (!parts.length) return;
+        const a = parts[0].data;
+        const lines = parts.flatMap((r) => r.data.lines);
+        const was = a.statement ? await kit.store.get<Statement>("statements", a.statement) : null;
+        const id = was && !was.removing ? a.statement! : kit.id();
+        const days = [...lines.map((l) => l.date), ...(was && !was.removing ? [was.from, was.to] : [])].filter((d): d is string => !!d).sort();
+        const [from, to] = [days[0], days[days.length - 1]];
+        // Kept after all, so it is not the account they were taken for.
+        const { account: _account, ...st } = was && !was.removing ? was : ({ v: 1, source: a.source, name: a.name, at: kit.now, by: kit.person.id ?? null, book: null, count: 0, from, to, first: from, last: to } as Statement);
+        await kit.store.put("statements", id, { ...st, from, to, count: st.count + lines.length } as unknown as Json);
+        for (const r of parts) {
+          await kit.store.put("rest", `${id}-again-${r.key}`, { statement: id, lines: r.data.lines.map((l) => ({ ...l, statement: id })) } satisfies Rest as unknown as Json);
+          await kit.store.delete("alike", r.key);
+        }
+        await promise(kit, { tell: null, ids: [id], kept: lines.length });
+      },
+      /** They are the same: let go. */
+      async dropAlike(kit, args) {
+        for (const r of await kit.store.list<Alike>("alike")) if (r.data.batch === args.id) await kit.store.delete("alike", r.key);
       },
       /** Which folder a statement's account belongs to: its tied bills in no folder go there. */
       async setStatementBook(kit, args) {

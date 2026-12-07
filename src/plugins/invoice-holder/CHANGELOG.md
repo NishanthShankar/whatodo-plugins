@@ -5,6 +5,7 @@ All notable changes to this plugin. The format follows [Keep a Changelog](https:
 ## [Unreleased]
 
 ### Added
+- One payment from two files (a CSV and a PDF of one month) is kept once, also in WhatsApp. A file is compared with each account kept so far by date and amount over the days both cover, with no account number kept. What looks the same is left out and shown on the page, to keep after all or let go.
 - How well payments are matched is counted, in numbers alone, and the Makers can say right or wrong to each match made alone. A name in a payment counts only from the start of a word.
 - A file that can't be read gets a reason in WhatsApp and stays in the chat: an Excel file locked with a password, one over 5 MB, one that never arrived, and, once a day, any other kind of file. Statements named .txt or .tsv are read.
 - The yes or no to keeping statements is Zelfred's own record now, one for the page and one for WhatsApp, and can be changed in Settings. Turned off, payments waiting for an answer are dropped, and the ones already kept stay or go, as the person picks.

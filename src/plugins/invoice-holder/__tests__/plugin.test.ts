@@ -1754,3 +1754,109 @@ describe("invoice-holder: how well payments are matched", () => {
     ]).toEqual([2, "sure", "sure", "sure", "offer", "sure", "offer", "offer", "sure", "offer", "offer", "no", "no", "no", "offer", "no"]);
   });
 });
+
+describe("invoice-holder: one payment from two files", () => {
+  let k = 0;
+  type P = { date: string; text: string; amount: number; dir: "debit"; key: string };
+  const pay = (day: number, text: string, amount: number, month = 11): P => ({ date: `2026-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`, text, amount, dir: "debit", key: (++k).toString(16).padStart(64, "0") });
+  /** A month of one account; the same month as another kind of file has other keys and other words. */
+  const month = (n: number, month = 11, words = "UPI") => Array.from({ length: 20 }, (_, i) => pay(i + 1, `${words} ${i}`, n + i * 3.1, month));
+  type T = ReturnType<typeof createTestKit>;
+  const add = async (t: T, rows: P[], name = "F") => (await t.act(plugin, "addStatement", { name, rows })) as { id: string | null; kept: number; again: number; left: number };
+  const page = async (t: T) => (await t.load(plugin)) as unknown as { alike: { id: string; count: number; lines: { amount: number }[] }[]; statements: { id: string; count: number }[]; lines: { id: string; amount: number }[] };
+  async function start() {
+    const t = createTestKit({ today: "2026-12-30", hour: 10 });
+    await t.consent(plugin, "page", "yes");
+    await t.consent(plugin, "whatsapp", "yes");
+    return t;
+  }
+
+  it("the same month as another kind of file: only what is new is kept, whatever the words, marked or not", async () => {
+    const t = await start();
+    await add(t, month(100));
+    await t.act(plugin, "quietLine", { line: (await page(t)).lines[0].id });
+    expect(await add(t, [...month(100, 11, "POS"), pay(15, "NEW", 7)])).toMatchObject({ kept: 1, left: 20 });
+    const p = await page(t);
+    expect(p.lines).toHaveLength(21);
+    expect(p.alike).toMatchObject([{ count: 20 }]);
+  });
+
+  it("another account with a few equal payments: all of it is kept", async () => {
+    const t = await start();
+    await add(t, month(100));
+    const other = month(5000);
+    expect(await add(t, [...other, pay(3, "UPI 2", 106.2)])).toMatchObject({ kept: 21, left: 0 });
+  });
+
+  it("too few to tell: only the same date, amount and words are left out, one for one", async () => {
+    const t = await start();
+    await add(t, [pay(1, "CHAI", 20), pay(2, "BUS", 50)]);
+    expect(await add(t, [pay(1, "CHAI", 20), pay(1, "CHAI", 20), pay(2, "METRO", 50)])).toMatchObject({ kept: 2, left: 1 });
+  });
+
+  it("files of one account join up: a quarter's file is compared with every month of it", async () => {
+    const t = await start();
+    const [oct, nov] = [month(100, 10), month(300, 11)];
+    await add(t, oct);
+    // October again and November, from the bank's own export: October is known by its keys.
+    expect(await add(t, [...oct, ...nov])).toMatchObject({ kept: 20, again: 20, left: 0 });
+    expect(await add(t, [...month(100, 10, "POS"), ...month(300, 11, "POS"), ...month(700, 12, "POS")])).toMatchObject({ kept: 20, left: 40 });
+  });
+
+  it("two equal payments in a file, one of them kept by its key: the other is new", async () => {
+    const t = await start();
+    const rows = month(100);
+    await add(t, rows);
+    expect(await add(t, [...rows, pay(1, "UPI 0", 100)])).toMatchObject({ kept: 1, again: 20, left: 0 });
+  });
+
+  it("kept after all joins its file, let go is gone, and the same file again brings nothing a second time", async () => {
+    const t = await start();
+    await add(t, month(100));
+    const again = [...month(100, 11, "POS"), pay(15, "NEW", 7)];
+    await add(t, again);
+    expect(await add(t, again)).toMatchObject({ kept: 0, again: 21, left: 0 });
+    const [a] = (await page(t)).alike;
+    await t.act(plugin, "keepAlike", { id: a.id });
+    // A second press finds nothing left to keep.
+    await t.act(plugin, "keepAlike", { id: a.id });
+    await t.soon(plugin);
+    let p = await page(t);
+    expect(p.alike).toEqual([]);
+    expect(p.statements.map((x) => x.count).sort()).toEqual([20, 21]);
+    expect(p.lines).toHaveLength(41);
+    // All of a file left out, then let go.
+    const u = await start();
+    await add(u, month(100));
+    expect(await add(u, month(100, 11, "POS"))).toMatchObject({ id: null, kept: 0, left: 20 });
+    await u.act(plugin, "dropAlike", { id: (await page(u)).alike[0].id });
+    p = await page(u);
+    expect([p.alike.length, p.statements.length, p.lines.length]).toEqual([0, 1, 20]);
+  });
+
+  it("WhatsApp checks too, says how many, and turning it off with remove takes them along", async () => {
+    const t = await start();
+    await add(t, month(100));
+    const send = (rows: P[]) => t.message(plugin, "", null, null, undefined, undefined, { statement: { ask: false, name: null, rows, deleting: true } });
+    await send([...month(100, 11, "POS"), pay(15, "NEW", 7)]);
+    expect(t.sent.at(-1)!.text).toMatch(/Kept 1 payment; 1 has no bill yet\. 20 look the same as ones I already have, so I left them out\. I'm deleting/);
+    await send(month(100, 11, "NEFT"));
+    expect(t.sent.at(-1)!.text).toMatch(/Every payment in that file looks the same.*added nothing.*keep them on your page/);
+    expect((await page(t)).alike).toHaveLength(2);
+    await t.consent(plugin, "whatsapp", "no", { kept: "remove" });
+    await t.soon(plugin);
+    expect((await page(t)).alike).toEqual([]);
+    expect((await page(t)).lines).toHaveLength(20);
+  });
+
+  it("several waiting on one yes are compared with each other, past the first 1,000 too", async () => {
+    const t = createTestKit({ today: "2026-12-30", hour: 10 });
+    const big = (words: string) => Array.from({ length: 1500 }, (_, i) => pay((i % 28) + 1, `${words} ${i}`, 100 + i));
+    for (const rows of [big("UPI"), big("POS")]) await t.message(plugin, "", null, null, undefined, undefined, { statement: { ask: true, name: null, rows, deleting: true } });
+    await t.consent(plugin, "whatsapp", "yes", { from: "poll" });
+    await t.soon(plugin);
+    expect((await page(t)).alike).toMatchObject([{ count: 1500 }]);
+    expect(Object.keys(t.dump()).filter((x) => x.startsWith("lines/"))).toHaveLength(1500);
+    expect(t.sent.at(-1)!.text).toMatch(/Kept 1500 payments.*1500 look the same/);
+  });
+});

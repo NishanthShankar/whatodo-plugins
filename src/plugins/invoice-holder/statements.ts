@@ -24,6 +24,11 @@ export interface Statement {
   from: string | null;
   to: string | null;
   count: number;
+  /** The file's own first and last payment, newly kept or not: the days it can speak for. Unset before 1.20.0. */
+  first?: string;
+  last?: string;
+  /** The first statement found to be of the same account (`compareFiles`), so a year of files is one account. */
+  account?: string;
   /** Being removed, in parts: shown nowhere, matched to nothing. */
   removing?: boolean;
 }
@@ -96,6 +101,58 @@ export function payeeWord(text: string): string | null {
 
 /** A line names this payee: the word whole, so "ravi" never takes "ravindra". */
 export const names = (text: string, word: string) => new RegExp(`(^|[^a-z])${word}([^a-z]|$)`).test(text.toLowerCase());
+
+type Paid = { date: string; amount: number };
+const paidKey = (l: Paid) => `${l.date}|${Math.round(l.amount * 100)}`;
+export function tally<T>(items: T[], key: (x: T) => string): Map<string, number> {
+  const m = new Map<string, number>();
+  for (const x of items) m.set(key(x), (m.get(key(x)) ?? 0) + 1);
+  return m;
+}
+
+/** The days a kept account's files cover. */
+export type Days = { from: string; to: string }[];
+/** Fewer payments than this on either side say nothing about whose account it is. */
+const ENOUGH = 5;
+
+/**
+ * Is this file of an account already kept? No account number is kept, nor a hash of one, so the payments say it: over
+ * the days both cover, the same account's agree by date and amount nearly all, both ways, and another's only by chance
+ * (z-research-bot, docs/billkeeper-statements-research.md, B9). `score` is the smaller of the two shares.
+ */
+export function compareFiles(file: Paid[], account: Paid[], days: Days): { verdict: "same" | "different" | "unsure"; score: number } {
+  if (!file.length) return { verdict: "unsure", score: 0 };
+  const dates = file.map((l) => l.date).sort();
+  const [first, last] = [dates[0], dates[dates.length - 1]];
+  const a = file.filter((l) => days.some((d) => d.from <= l.date && l.date <= d.to));
+  const b = account.filter((l) => first <= l.date && l.date <= last);
+  if (a.length < ENOUGH || b.length < ENOUGH) return { verdict: "unsure", score: 0 };
+  const theirs = tally(b, paidKey);
+  let agree = 0;
+  for (const [k, n] of tally(a, paidKey)) agree += Math.min(n, theirs.get(k) ?? 0);
+  const score = Math.min(agree / a.length, agree / b.length);
+  const most = Math.max(agree / a.length, agree / b.length);
+  return { verdict: score >= 0.8 ? "same" : most < 0.2 ? "different" : "unsure", score };
+}
+
+/**
+ * A file's new payments, split into those to keep and those that look the same as ones kept: one kept payment answers
+ * for one new one. `repeats` are the file's payments already kept by their key: each has its kept one, which answers for
+ * no other. By date and amount within one account; with the text too when the account isn't known.
+ */
+export function leaveOut(fresh: Line[], repeats: Line[], kept: Line[], known: boolean): { keep: Line[]; alike: Line[] } {
+  const key = (l: Line) => (known ? paidKey(l) : `${paidKey(l)}|${l.text}`);
+  const left = tally(known ? kept : kept.filter((l) => l.text), key);
+  for (const r of repeats) if (left.has(key(r))) left.set(key(r), left.get(key(r))! - 1);
+  const keep: Line[] = [];
+  const alike: Line[] = [];
+  for (const l of fresh) {
+    const n = left.get(key(l)) ?? 0;
+    if (n > 0) left.set(key(l), n - 1), alike.push(l);
+    else keep.push(l);
+  }
+  return { keep, alike };
+}
 
 /**
  * Long numbers hidden: any run of digits, alone or joined by spaces, hyphens, dots or slashes, that adds up to 6 or
