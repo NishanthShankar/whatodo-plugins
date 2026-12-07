@@ -102,10 +102,10 @@ export const copy = {
   ]),
   statementsAskPoll: msg(["Keep payments from statements sent here?"]),
   statementsHeldToo: msg<{ deleting: boolean }>([
-    ({ deleting }) => `I've read this one too${deleting ? ", and I'm deleting it from this chat" : ""}. I'll keep both once you answer the question above.${deleting ? "" : " Please delete your message yourself."}`,
+    ({ deleting }) => `I've read this one too${deleting ? ", and I'm deleting it from this chat" : ""}. Your one answer to the question above covers every statement waiting.${deleting ? "" : " Please delete your message yourself."}`,
   ]),
   statementsAnswerFirst: msg<{ count: number }>([
-    ({ count }) => `I'm already holding ${count} ${count === 1 ? "statement" : "statements"} for your answer, so I didn't keep this one and left it in this chat. Please answer the question above, then send it again.`,
+    ({ count }) => `I'm already holding ${count} ${count === 1 ? "statement" : "statements"} for your answer, so I didn't keep this one and left it in this chat. Please answer the question above. If it's a yes, send this one again after.`,
   ]),
   statementsLastChance: msg<{ count: number }>([
     ({ count }) => `Last chance: I'm still holding the payments from ${count === 1 ? "the statement" : `${count} statements`} you sent. Answer the question above by tomorrow, or I'll drop them.`,
@@ -118,15 +118,14 @@ export const copy = {
   ]),
   statementsStillNo: msg(["You asked me not to read statements sent here, so I haven't. Your page can still take one."]),
   statementAgain: msg<{ deleting: boolean }>([
-    ({ deleting }) => `I had every payment in that file already. ${deleting ? "I'm deleting it from this chat." : "Please delete your message yourself."}`,
+    ({ deleting }) => `I had every payment in that file already. ${deleting ? "I'm deleting the file from this chat." : "Please delete your message yourself."}`,
   ]),
   statementKept: msg<{ count: number; open: number; deleting: boolean }>([
     ({ count, open, deleting }) =>
       `Kept ${count} ${count === 1 ? "payment" : "payments"}${open ? `; ${open} ${open === 1 ? "has" : "have"} no bill yet` : ", each with its bill or needing none"}. ${deleting ? "I'm deleting the file from this chat." : "Please delete your message yourself."} See them: ${STATEMENTS_PAGE}`,
   ]),
-  statementEmpty: msg<{ deleting: boolean }>([
-    ({ deleting }) => `Sorry, I couldn't find any payments in that file. ${deleting ? "I'm deleting it from this chat." : "Please delete your message yourself."}`,
-  ]),
+  /** Nothing was kept, and it may be a good statement I couldn't read: its message stays (kit.leave). */
+  statementEmpty: msg(["Sorry, I couldn't find any payments in that file, so I left it in this chat."]),
   /** The person sent "books". */
   books: msg<{ books: BookLine[]; more: number }>([
     ({ books, more }) => `Your folders:\n\n${bookList(books)}${more ? `\n\n${more} more on your page, without an emoji.` : ""}`,

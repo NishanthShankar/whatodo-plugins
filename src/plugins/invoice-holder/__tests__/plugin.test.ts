@@ -1186,7 +1186,7 @@ describe("invoice-holder: 1.18.0, a statement sent in WhatsApp", () => {
     const asks = t.asked.length;
     await t.message(plugin, "", null, null, undefined, undefined, { statement: { ask: true, name: null, rows: [row("2026-11-04", "UPI BOOKS", 300)], deleting: true } });
     expect(t.asked.length).toBe(asks);
-    expect(t.sent.at(-1)!.text).toMatch(/keep both once you answer/);
+    expect(t.sent.at(-1)!.text).toMatch(/covers every statement waiting/);
     await t.answer(plugin, t.asked.at(-1)!.ref, 0);
     expect((t.dump()["state/statementsYesChat"] as { words: string }).words).toMatch(/Before I keep them, once.*Keep payments from statements sent here\?/);
     expect(Object.keys(t.dump()).filter((k) => k.startsWith("lines/"))).toHaveLength(3);
@@ -1238,16 +1238,18 @@ describe("invoice-holder: 1.18.0, a statement sent in WhatsApp", () => {
     const t = kit();
     await t.message(plugin, "", null, null, undefined, undefined, { statement: { ask: true, name: null, rows: [], deleting: true } });
     expect(t.asked).toHaveLength(0);
-    expect(t.sent.at(-1)!.text).toMatch(/couldn't find any payments/);
+    expect(t.sent.at(-1)!.text).toMatch(/couldn't find any payments.*left it in this chat/);
+    expect(t.left.count).toBe(1);
   });
 
-  it("keeps the payments, says how many and that the file is being deleted, or to delete it", async () => {
+  it("keeps the payments, says how many and that the file is being deleted; one with none stays in the chat", async () => {
     const t = kit();
     await t.message(plugin, "", null, null, undefined, undefined, { statement: { ask: false, name: "HDFC ••••", rows: [row("2026-11-02", "UPI SHOP", 120), row("2026-11-03", "UPI CAFE", 80)], deleting: true } });
     expect(Object.keys(t.dump()).filter((k) => k.startsWith("lines/"))).toHaveLength(2);
     expect(t.sent.at(-1)!.text).toMatch(/Kept 2 payments; 2 have no bill yet\. I'm deleting the file from this chat\./);
     await t.message(plugin, "", null, null, undefined, undefined, { statement: { ask: false, name: null, rows: [], deleting: false } });
-    expect(t.sent.at(-1)!.text).toMatch(/couldn't find any payments.*Please delete your message yourself/);
+    expect(t.sent.at(-1)!.text).toMatch(/couldn't find any payments.*left it in this chat/);
+    expect(t.left.count).toBe(1);
   });
 });
 

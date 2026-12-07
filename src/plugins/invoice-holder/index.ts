@@ -819,6 +819,12 @@ async function removeSome(kit: Kit, id: string) {
   await kit.store.delete("statements", id);
 }
 
+/** No payments found in a file sent in WhatsApp: nothing is kept, so the person's message is left where it is. */
+function notFound(kit: Kit) {
+  kit.leave();
+  kit.send(copy.statementEmpty());
+}
+
 /** The next part of a large statement; after the last, matching, and the line WhatsApp was promised. */
 async function addRest(kit: Kit, s: Extract<Soon, { kind: "rest" }>) {
   const parts = (await kit.store.list<Rest>("rest")).filter((r) => s.ids.includes(r.data.statement));
@@ -1162,7 +1168,7 @@ export default definePlugin({
         // They said no before: the file was not read; one short line, not the whole question again.
         if (await kit.store.get("state", "statementsNoChat")) return kit.send(copy.statementsStillNo());
         // Nothing to ask about when the file had no payments.
-        if (!st.rows.length) return kit.send(copy.statementEmpty({ deleting: st.deleting }));
+        if (!st.rows.length) return notFound(kit);
         // Read and held until the one question is answered: never sent again (the owner, 2026-12-03).
         const parts = await kit.store.list<Held>("held");
         const held = new Set(parts.map((r) => r.data.batch));
@@ -1184,7 +1190,7 @@ export default definePlugin({
         return;
       }
       const r = await keepStatement(kit, "whatsapp", event.statement.name, event.statement.rows);
-      if (!r) return kit.send(copy.statementEmpty({ deleting: event.statement.deleting }));
+      if (!r) return notFound(kit);
       if (!r.kept) return kit.send(copy.statementAgain({ deleting: event.statement.deleting }));
       if (r.more) return;
       return kit.send(copy.statementKept({ count: r.kept, open: r.open, deleting: event.statement.deleting }));
