@@ -24,6 +24,8 @@ export interface Statement {
   from: string | null;
   to: string | null;
   count: number;
+  /** Being removed, in parts: shown nowhere, matched to nothing. */
+  removing?: boolean;
 }
 
 export interface Line {
@@ -47,6 +49,8 @@ export interface Line {
   kind: "fee" | "own" | null;
   bill: string | null;
   how: "auto" | "person" | null;
+  /** Bills the person said this spend did not pay: never tied to it or suggested again, unless by hand. */
+  not?: string[];
   /** The person said this spend needs no bill. */
   quiet: boolean;
   /**
@@ -141,6 +145,9 @@ export function lineOf(raw: unknown, statement: string): Line | null {
   };
 }
 
+/** The line without its bill, which the person said it did not pay. The last 20 are remembered. */
+export const refuse = (l: Line): Line => ({ ...l, bill: null, how: null, ...(l.bill ? { not: [...(l.not ?? []).filter((b) => b !== l.bill), l.bill].slice(-20) } : {}) });
+
 const DAY = 86_400_000;
 const dayNum = (d: string) => Date.parse(`${d}T12:00:00Z`) / DAY;
 
@@ -193,7 +200,7 @@ export interface Fit {
 
 /** How well a spend fits a bill, or null when it can't be the one. Suggestions: 10 days before the bill to 45 after. */
 export function fit(line: Line, bill: BillForMatch, own: string | null): Fit | null {
-  if (line.quiet || bill.aside || bill.amount === null) return null;
+  if (line.quiet || bill.aside || bill.amount === null || line.not?.includes(bill.id)) return null;
   // A statement is in its bank's money, rupees unless it said otherwise: never the person's own currency, which may
   // be learnt from dollar bills (the owner, 2026-12-03: "currency is wrong").
   const lc = line.currency ?? "INR";

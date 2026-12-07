@@ -112,6 +112,10 @@ export function createTestKit(opts: TestKitOptions = {}) {
   const signedUp: string[] = [];
   /** Refs given to kit.mark(), in order: the person's messages the plugin asked to remember. */
   const marks: Json[] = [];
+  /** How often kit.leave() was called: statements whose message stays in the chat. */
+  const left = { count: 0 };
+  /** Refs given to kit.soon() and not yet carried on with; `t.soon(plugin)` does. */
+  const soons: Json[] = [];
   /** What was given to kit.reactTo(), in order: a reaction put on the person's messages marked with a ref. */
   const reactTos: { ref: Json; emoji: string }[] = [];
   /** Fallback texts from kit.unsure(), in order. In Zelfred these trigger intent understanding. */
@@ -242,6 +246,12 @@ export function createTestKit(opts: TestKitOptions = {}) {
     },
     react(emoji) {
       reactions.push(emoji);
+    },
+    soon(ref) {
+      if (!soons.some((r) => JSON.stringify(r) === JSON.stringify(ref ?? null))) soons.push(clone(ref ?? null));
+    },
+    leave() {
+      left.count++;
     },
     mark(ref) {
       if (ref === undefined) throw new Error("kit.mark: give a ref");
@@ -437,6 +447,19 @@ export function createTestKit(opts: TestKitOptions = {}) {
     asked,
     reactions,
     marks,
+    left,
+    soons,
+    /** Carry on with everything given to `kit.soon`, until nothing is left. Returns how many calls it took. */
+    async soon(plugin: PluginDef) {
+      withDefaults(plugin);
+      let n = 0;
+      while (soons.length) {
+        if (!plugin.onSoon) throw new Error(`${plugin.id} has no onSoon`);
+        if (++n > 100) throw new Error(`${plugin.id}: kit.soon never ends`);
+        await plugin.onSoon({ ref: soons.shift()! }, kit);
+      }
+      return n;
+    },
     reactTos,
     signedUp,
     unsures,

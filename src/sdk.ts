@@ -16,7 +16,7 @@
  * The SDK's own version. Plugins are written against a major version; Zelfred refuses a
  * plugin whose `sdk` major differs from the one it runs.
  */
-export const SDK_VERSION = "1.49.0";
+export const SDK_VERSION = "1.50.0";
 
 /**
  * How much a plugin costs the platform to run (not its price): 1 = no or low cost,
@@ -233,6 +233,18 @@ export interface Kit {
    * they saved, a photo of a receipt). Since SDK 1.10.0.
    */
   mark(ref: Json): void;
+  /**
+   * Leave the statement's message in the chat (onMessage with `event.statement` only): nothing of it was kept, so the
+   * person still needs their file. Without it, Zelfred deletes the message once the handler is done. Since SDK 1.50.0.
+   */
+  leave(): void;
+  /**
+   * Carry on with a piece of work in a moment, in a call of its own: `onSoon` gets `ref`. One call may read and write
+   * about 4,000 rows in all (every insert, change and delete counts), so do larger work in parts, each leaving less to
+   * do. The same ref twice in one call counts once; at most 10 a call, 200,000 characters each; a chain is cut after
+   * 100. What this call kept and the next part are saved together or not at all. Not on a page load. Since SDK 1.50.0.
+   */
+  soon(ref: Json): void;
   /**
    * React to the person's own messages you marked with this ref (`kit.mark`), from anywhere:
    * a call from the page, a schedule, another message. For showing in WhatsApp something that
@@ -630,6 +642,11 @@ export interface MailRead {
   kind?: "bill" | "not-bill" | "unsure";
   /** For what is not a bill (or may not be): what it seems to be. Since SDK 1.37.0. */
   sort?: "ticket" | "statement" | "insurance" | "papers" | "quote" | "proforma" | "pay" | "other";
+  /**
+   * It has signs of a bank or card statement. Hand nothing from it to `kit.sort`: the privacy page says nothing from a
+   * statement goes to any AI model. Since SDK 1.50.0.
+   */
+  statement?: boolean;
 }
 
 /**
@@ -722,12 +739,13 @@ export interface MessageEvent {
   /**
    * A bank or card statement's CSV the account's own person sent in the app's group, for an app with the "statements"
    * permission (BillKeeper). Zelfred reads it in memory and hands over only masked payments: debits only, every long
-   * number and email name hidden, each with a key made from its raw row. Never the file. The message is then deleted
-   * from the chat; `deleted` says whether that worked. `ask` is true before the person's recorded yes (the app's own
+   * number and email name hidden, each with a key made from its raw row. Never the file. `deleting` says the message will
+   * be deleted from the chat once this handler is done (unless it calls `kit.leave`, or fails); Zelfred speaks up itself
+   * if that doesn't work. Say "I'm deleting it", never "I deleted it". Before SDK 1.50.0 this was `deleted`. `ask` is true before the person's recorded yes (the app's own
    * `state/statementsYesChat`): the app holds the rows until they answer and drops them on a no. After a recorded no
    * (`state/statementsNoChat`) the file is neither read nor deleted: `ask` is true and `rows` empty. Since SDK 1.42.0.
    */
-  statement?: { ask: boolean; name: string | null; rows: { date: string; text: string; amount: number; dir: "debit"; key: string }[]; deleted: boolean };
+  statement?: { ask: boolean; name: string | null; rows: { date: string; text: string; amount: number; dir: "debit"; key: string }[]; deleting: boolean };
   place?: Place;
   /** The key of the extra group it was sent in; null or unset for the main group. Since SDK 1.6.0. */
   group?: string | null;
@@ -1196,6 +1214,8 @@ export interface PluginDef {
   onParcel?(event: ParcelEvent, kit: Kit): Promise<void>;
   /** A PDF given to `kit.files.read` was read. Needs the "mail" permission. Since SDK 1.36.0. */
   onFileRead?(event: FileReadEvent, kit: Kit): Promise<void>;
+  /** Work handed to `kit.soon`, to carry on with. Since SDK 1.50.0. */
+  onSoon?(event: { ref: Json }, kit: Kit): Promise<void>;
   /** Words given to `kit.sort` were sorted. Needs the "sort" permission. Since SDK 1.32.0. */
   onSorted?(event: SortEvent, kit: Kit): Promise<void>;
   /**

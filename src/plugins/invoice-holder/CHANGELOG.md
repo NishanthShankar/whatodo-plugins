@@ -2,6 +2,14 @@
 
 All notable changes to this plugin. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.20.0] - 2026-12-07
+
+### Fixed
+- A statement sent in WhatsApp is deleted from the chat only once its payments are kept or held. One that isn't kept, because no payments were found in it or too many wait for the one answer, stays in the chat.
+- Large statements are added, matched, marked and removed in parts (`kit.soon`), so 5,000 new payments on top of 10,000 kept go through. At most 10,000 payments wait for one answer.
+- A match undone, or moved to another bill, is not made or suggested again by Zelfred. Tying it by hand takes that back.
+- The folder guess never uses a seller's name from a PDF that looks like a statement.
+
 ## [1.19.3] - 2026-12-03
 
 ### Changed

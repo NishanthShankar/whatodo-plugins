@@ -742,6 +742,15 @@ describe("invoice-holder: 1.7.0, what the bill says", () => {
     await t.mail(plugin, mail({ id: "m2", at: t.kit.now, from: { ...monid, address: "x@y.com" }, files: [pdf("f2", { state: "read", amount: 5 })] }));
     expect(t.sorts).toHaveLength(0);
   });
+
+  it("no jev for a PDF that looks like a statement", async () => {
+    const t = kit();
+    await t.act(plugin, "addBook", { name: "NVerse" });
+    await t.act(plugin, "addBook", { name: "Home" });
+    await t.mail(plugin, mail({ id: "m1", at: t.kit.now, from: monid, files: [pdf("f1", { state: "read", amount: 900, seller: "Example Bank", statement: true })] }));
+    expect(bill(t, "m1").state).toBe("to-tag");
+    expect(t.sorts).toHaveLength(0);
+  });
 });
 
 describe("invoice-holder: 1.8.0, read again", () => {
@@ -1169,15 +1178,15 @@ describe("invoice-holder: 1.18.0, a statement sent in WhatsApp", () => {
 
   it("the first statement is read and held, one question asked, kept on the yes with its words, never sent again", async () => {
     const t = kit();
-    await t.message(plugin, "", null, null, undefined, undefined, { statement: { ask: true, name: "HDFC ••••", rows: [row("2026-11-02", "UPI SHOP", 120), row("2026-11-03", "UPI CAFE", 80)], deleted: true } });
-    expect(t.sent.at(-1)!.text).toMatch(/read 2 payments from this statement and deleted it from this chat/);
+    await t.message(plugin, "", null, null, undefined, undefined, { statement: { ask: true, name: "HDFC ••••", rows: [row("2026-11-02", "UPI SHOP", 120), row("2026-11-03", "UPI CAFE", 80)], deleting: true } });
+    expect(t.sent.at(-1)!.text).toMatch(/read 2 payments from this statement, and I'm deleting it from this chat/);
     expect(t.asked.at(-1)!.options).toEqual(["Yes, keep them", "No"]);
     expect(Object.keys(t.dump()).some((k) => k.startsWith("lines/"))).toBe(false);
     // A second one before the answer is held too, with no second question.
     const asks = t.asked.length;
-    await t.message(plugin, "", null, null, undefined, undefined, { statement: { ask: true, name: null, rows: [row("2026-11-04", "UPI BOOKS", 300)], deleted: true } });
+    await t.message(plugin, "", null, null, undefined, undefined, { statement: { ask: true, name: null, rows: [row("2026-11-04", "UPI BOOKS", 300)], deleting: true } });
     expect(t.asked.length).toBe(asks);
-    expect(t.sent.at(-1)!.text).toMatch(/keep both once you answer/);
+    expect(t.sent.at(-1)!.text).toMatch(/covers every statement waiting/);
     await t.answer(plugin, t.asked.at(-1)!.ref, 0);
     expect((t.dump()["state/statementsYesChat"] as { words: string }).words).toMatch(/Before I keep them, once.*Keep payments from statements sent here\?/);
     expect(Object.keys(t.dump()).filter((k) => k.startsWith("lines/"))).toHaveLength(3);
@@ -1188,13 +1197,13 @@ describe("invoice-holder: 1.18.0, a statement sent in WhatsApp", () => {
 
   it("a no drops what was held; unanswered, it goes after 7 days", async () => {
     const t = kit();
-    await t.message(plugin, "", null, null, undefined, undefined, { statement: { ask: true, name: null, rows: [row("2026-11-02", "UPI SHOP", 120)], deleted: true } });
+    await t.message(plugin, "", null, null, undefined, undefined, { statement: { ask: true, name: null, rows: [row("2026-11-02", "UPI SHOP", 120)], deleting: true } });
     await t.answer(plugin, t.asked.at(-1)!.ref, 1);
     expect(Object.keys(t.dump()).some((k) => k.startsWith("held/") || k.startsWith("lines/"))).toBe(false);
     expect(t.sent.at(-1)!.text).toMatch(/dropped those payments/);
 
     const u = kit();
-    await u.message(plugin, "", null, null, undefined, undefined, { statement: { ask: true, name: null, rows: [row("2026-11-02", "UPI SHOP", 120)], deleted: true } });
+    await u.message(plugin, "", null, null, undefined, undefined, { statement: { ask: true, name: null, rows: [row("2026-11-02", "UPI SHOP", 120)], deleting: true } });
     await u.schedule(plugin, "statements");
     await u.schedule(plugin, "held");
     expect(Object.keys(u.dump()).some((k) => k.startsWith("held/"))).toBe(true);
@@ -1217,39 +1226,43 @@ describe("invoice-holder: 1.18.0, a statement sent in WhatsApp", () => {
 
   it("holds at most 5 statements for one answer", async () => {
     const t = kit();
-    for (let i = 0; i < 6; i++) await t.message(plugin, "", null, null, undefined, undefined, { statement: { ask: true, name: null, rows: [row(`2026-11-0${i + 1}`, "UPI SHOP", 120 + i)], deleted: true } });
+    for (let i = 0; i < 6; i++) await t.message(plugin, "", null, null, undefined, undefined, { statement: { ask: true, name: null, rows: [row(`2026-11-0${i + 1}`, "UPI SHOP", 120 + i)], deleting: true } });
     expect(t.asked).toHaveLength(1);
     expect(new Set(Object.values(t.dump()).filter((v) => (v as { batch?: string })?.batch).map((v) => (v as { batch: string }).batch)).size).toBe(5);
-    expect(t.sent.at(-1)!.text).toMatch(/already holding 5 statements/);
+    expect(t.sent.at(-1)!.text).toMatch(/already holding 5 statements.*left it in this chat/);
+    // Only the one not kept stays in the chat.
+    expect(t.left.count).toBe(1);
   });
 
   it("a file with no payments asks nothing", async () => {
     const t = kit();
-    await t.message(plugin, "", null, null, undefined, undefined, { statement: { ask: true, name: null, rows: [], deleted: true } });
+    await t.message(plugin, "", null, null, undefined, undefined, { statement: { ask: true, name: null, rows: [], deleting: true } });
     expect(t.asked).toHaveLength(0);
-    expect(t.sent.at(-1)!.text).toMatch(/couldn't find any payments/);
+    expect(t.sent.at(-1)!.text).toMatch(/couldn't find any payments.*left it in this chat/);
+    expect(t.left.count).toBe(1);
   });
 
-  it("keeps the payments, says how many and that the file was deleted, or that it couldn't be", async () => {
+  it("keeps the payments, says how many and that the file is being deleted; one with none stays in the chat", async () => {
     const t = kit();
-    await t.message(plugin, "", null, null, undefined, undefined, { statement: { ask: false, name: "HDFC ••••", rows: [row("2026-11-02", "UPI SHOP", 120), row("2026-11-03", "UPI CAFE", 80)], deleted: true } });
+    await t.message(plugin, "", null, null, undefined, undefined, { statement: { ask: false, name: "HDFC ••••", rows: [row("2026-11-02", "UPI SHOP", 120), row("2026-11-03", "UPI CAFE", 80)], deleting: true } });
     expect(Object.keys(t.dump()).filter((k) => k.startsWith("lines/"))).toHaveLength(2);
-    expect(t.sent.at(-1)!.text).toMatch(/Kept 2 payments; 2 have no bill yet\. I deleted the file from this chat\./);
-    await t.message(plugin, "", null, null, undefined, undefined, { statement: { ask: false, name: null, rows: [], deleted: false } });
-    expect(t.sent.at(-1)!.text).toMatch(/couldn't find any payments.*please delete it yourself/);
+    expect(t.sent.at(-1)!.text).toMatch(/Kept 2 payments; 2 have no bill yet\. I'm deleting the file from this chat\./);
+    await t.message(plugin, "", null, null, undefined, undefined, { statement: { ask: false, name: null, rows: [], deleting: false } });
+    expect(t.sent.at(-1)!.text).toMatch(/couldn't find any payments.*left it in this chat/);
+    expect(t.left.count).toBe(1);
   });
 });
 
 describe("invoice-holder: 1.18.0, whose yes", () => {
   it("another member's vote changes nothing; a no is remembered", async () => {
     const t = createTestKit({ today: "2026-11-30", hour: 10 });
-    await t.message(plugin, "", null, null, undefined, undefined, { statement: { ask: true, name: null, rows: [{ date: "2026-11-02", text: "UPI SHOP", amount: 120, dir: "debit", key: "a".repeat(64) }], deleted: true } });
+    await t.message(plugin, "", null, null, undefined, undefined, { statement: { ask: true, name: null, rows: [{ date: "2026-11-02", text: "UPI SHOP", amount: 120, dir: "debit", key: "a".repeat(64) }], deleting: true } });
     const ref = t.asked.at(-1)!.ref;
     // Another member's vote never reaches an app without "members" (convex/asks.ts, ownerFor): the kit refuses it too.
     await expect(t.answer(plugin, ref, 0, { id: "friend", owner: false })).rejects.toThrow(/members/);
     expect(t.dump()["state/statementsYesChat"]).toBeUndefined();
     await t.answer(plugin, ref, 1);
-    await t.message(plugin, "", null, null, undefined, undefined, { statement: { ask: true, name: null, rows: [], deleted: false } });
+    await t.message(plugin, "", null, null, undefined, undefined, { statement: { ask: true, name: null, rows: [], deleting: false } });
     expect(t.sent.at(-1)!.text).toMatch(/asked me not to read/);
   });
 });
@@ -1395,5 +1408,122 @@ describe("invoice-holder: 1.19.3, reimbursements", () => {
     for (const l of ls().filter((l) => /REIMB/.test(l.text))) expect(l).toMatchObject({ quiet: false });
     await t.act(plugin, "addStatement", { consent: "I agree", rows: [{ date: "2026-12-02", text: "UPI-PRIYA-EXPENSE CLAIM", amount: 250, dir: "debit" }] });
     expect(ls().find((l) => l.text.includes("CLAIM"))!.quiet).toBe(false);
+  });
+});
+
+describe("invoice-holder: 1.20.0, faults found by z-research-bot", () => {
+  const key = (n: number) => n.toString(16).padStart(64, "0");
+  const pay = (n: number, date: string, text: string, amount: number) => ({ date, text, amount, dir: "debit" as const, key: key(n) });
+  type L = { bill: string | null; how: string | null; not?: string[] };
+  const linesOf = (t: ReturnType<typeof createTestKit>) => Object.entries(t.dump()).filter(([k]) => k.startsWith("lines/")).map(([k, v]) => ({ id: k.slice(6), ...(v as unknown as L) }));
+
+  async function matched() {
+    const t = createTestKit({ today: "2026-11-30", hour: 10 });
+    await t.message(plugin, "1179.82 airtel", null, null, undefined, undefined, { photos: [photo("p1")] });
+    const bill = Object.keys(t.dump()).find((k) => k.startsWith("bills/"))!.slice(6);
+    await t.act(plugin, "addStatement", { name: "HDFC", consent: "yes", rows: [pay(1, "2026-11-30", "UPI AIRTEL", 1179.82)] });
+    return { t, bill };
+  }
+
+  it("a match undone is not made again by the next statement, nor suggested; by hand it can be", async () => {
+    const { t, bill } = await matched();
+    const line = linesOf(t)[0];
+    expect(line).toMatchObject({ bill, how: "auto" });
+    await t.act(plugin, "tieLine", { line: line.id, bill: null });
+    await t.act(plugin, "addStatement", { name: "HDFC", rows: [pay(2, "2026-11-29", "UPI CAFE", 80)] });
+    expect(linesOf(t).find((l) => l.id === line.id)).toMatchObject({ bill: null, not: [bill] });
+    const page = (await t.load(plugin)) as unknown as { lines: { id: string; maybe: { id: string }[] }[] };
+    expect(page.lines.find((l) => l.id === line.id)!.maybe).toEqual([]);
+    await t.act(plugin, "tieLine", { line: line.id, bill });
+    expect(linesOf(t).find((l) => l.id === line.id)).toMatchObject({ bill, how: "person", not: [] });
+  });
+
+  it("holds no more payments than one yes can keep, and leaves the file it didn't keep in the chat", async () => {
+    const t = createTestKit({ today: "2026-11-30", hour: 10 });
+    const many = (from: number) => Array.from({ length: 5000 }, (_, i) => pay(from + i, "2026-11-02", "UPI SHOP", 100 + i));
+    for (const from of [0, 5000, 10_000]) await t.message(plugin, "", null, null, undefined, undefined, { statement: { ask: true, name: null, rows: many(from), deleting: true } });
+    expect(t.left.count).toBe(1);
+    expect(t.sent.at(-1)!.text).toMatch(/already holding 2 statements/);
+  });
+
+  const many = (from: number, n: number) => Array.from({ length: n }, (_, i) => pay(from + i, "2026-11-02", "UPI SHOP", 100 + from + i));
+
+  it("a large statement is added in parts; WhatsApp hears the counts once, when it is done", async () => {
+    const t = createTestKit({ today: "2026-11-30", hour: 10 });
+    await t.kit.store.put("state", "statementsYesChat", { at: 1, words: "yes" });
+    await t.message(plugin, "", null, null, undefined, undefined, { statement: { ask: false, name: null, rows: many(0, 2500), deleting: true } });
+    expect(linesOf(t)).toHaveLength(1000);
+    expect(t.sent).toHaveLength(0);
+    // The same file sent again while the first is still being added: nothing twice.
+    await t.message(plugin, "", null, null, undefined, undefined, { statement: { ask: false, name: null, rows: many(0, 2500), deleting: true } });
+    expect(t.sent.at(-1)!.text).toMatch(/had every payment/);
+    await t.soon(plugin);
+    expect(linesOf(t)).toHaveLength(2500);
+    expect(Object.keys(t.dump()).some((k) => k.startsWith("rest/"))).toBe(false);
+    expect(t.sent.filter((m) => /Kept 2500 payments; 2500 have no bill yet/.test(m.text))).toHaveLength(1);
+  });
+
+  it("a large statement removed half way leaves nothing, and is off the page at once", async () => {
+    const t = createTestKit({ today: "2026-11-30", hour: 10 });
+    const { id } = (await t.act(plugin, "addStatement", { name: "HDFC", consent: "yes", rows: many(0, 3000) })) as { id: string };
+    await t.act(plugin, "removeStatement", { id });
+    expect(((await t.load(plugin)) as unknown as { statements: unknown[] }).statements).toEqual([]);
+    await t.soon(plugin);
+    expect(Object.keys(t.dump()).filter((k) => /^(lines|rest|statements)\//.test(k))).toEqual([]);
+  });
+
+  it("No bill needed for thousands picked together reaches them all", async () => {
+    const t = createTestKit({ today: "2026-11-30", hour: 10 });
+    await t.act(plugin, "addStatement", { name: "HDFC", consent: "yes", rows: many(0, 2500) });
+    await t.soon(plugin);
+    const r = (await t.act(plugin, "quietLines", { ids: linesOf(t).map((l) => l.id) })) as { n: number };
+    await t.soon(plugin);
+    expect(r.n).toBe(2500);
+    expect(Object.entries(t.dump()).filter(([k, v]) => k.startsWith("lines/") && !(v as { quiet: boolean }).quiet)).toEqual([]);
+  });
+
+  it("a statement PDF sent in WhatsApp, or read again, gives jev nothing; a bill's seller still goes", async () => {
+    for (const [statement, sorts] of [[true, 0], [undefined, 1]] as const) {
+      const t = createTestKit({ today: "2026-11-30", hour: 10 });
+      await t.act(plugin, "addBook", { name: "NVerse" });
+      await t.act(plugin, "addBook", { name: "Home" });
+      await t.message(plugin, "", null, null, undefined, undefined, { files: [{ id: "f1", type: "application/pdf", size: 10, name: "x.pdf" }] });
+      await plugin.onFileRead!({ fileId: "f1", ref: null, read: { state: "read", amount: 900, seller: "Example Bank", ...(statement ? { statement } : {}) } }, t.kit);
+      expect(t.sorts).toHaveLength(sorts);
+    }
+  });
+
+  it("200 sure matches from a payout's payee: every one tied, none skipped before its turn, and the line said once", async () => {
+    const t = createTestKit({ today: "2026-11-30", hour: 10 });
+    for (let i = 0; i < 200; i++) await t.message(plugin, `${1001 + i}.37 airtel`, null, null, undefined, undefined, { photos: [photo(`p${i}`)] });
+    await t.kit.store.put("skips", "airtel", { word: "airtel", at: 1, as: "payout", name: "Airtel", role: null });
+    const said = t.sent.length;
+    await t.message(plugin, "", null, null, undefined, undefined, { statement: { ask: false, name: null, rows: Array.from({ length: 200 }, (_, i) => pay(i, "2026-11-30", "UPI AIRTEL", 1001 + i + 0.37)), deleting: true } });
+    await t.soon(plugin);
+    expect(linesOf(t).filter((l) => l.bill)).toHaveLength(200);
+    expect(t.sent.slice(said).map((m) => m.text)).toEqual([expect.stringMatching(/Kept 200 payments, each with its bill/)]);
+  });
+
+  it("nothing is matched while a statement is half added: an amount that comes twice is never taken as unique", async () => {
+    const t = createTestKit({ today: "2026-11-30", hour: 10 });
+    await t.act(plugin, "addStatement", { name: "H", consent: "yes", rows: [pay(90_001, "2026-11-30", "UPI SHOP", 1179.82), ...Array.from({ length: 1500 }, (_, i) => pay(i, "2026-11-02", "UPI X", 20_000 + i)), pay(90_002, "2026-11-29", "UPI OTHER", 1179.82)] });
+    await t.message(plugin, "1179.82 airtel", null, null, undefined, undefined, { photos: [photo("p1")] });
+    await t.act(plugin, "addStatement", { name: "Small", rows: [pay(90_003, "2026-11-01", "UPI CAFE", 80)] });
+    expect(linesOf(t).filter((l) => l.bill)).toHaveLength(0);
+    await t.soon(plugin);
+    expect(linesOf(t)).toHaveLength(1503);
+    expect(linesOf(t).filter((l) => l.bill)).toHaveLength(0);
+    expect(Object.keys(t.dump()).filter((k) => /^(rest|promised)\//.test(k))).toEqual([]);
+  });
+
+  it("a large statement that stopped half way is finished by the daily schedule, and its line still comes, once", async () => {
+    const t = createTestKit({ today: "2026-11-30", hour: 10 });
+    await t.message(plugin, "", null, null, undefined, undefined, { statement: { ask: false, name: null, rows: many(0, 2500), deleting: true } });
+    t.soons.length = 0;
+    await t.schedule(plugin, "statements");
+    await t.schedule(plugin, "statements");
+    await t.soon(plugin);
+    expect(linesOf(t)).toHaveLength(2500);
+    expect(t.sent.filter((m) => /Kept 2500 payments/.test(m.text))).toHaveLength(1);
   });
 });
