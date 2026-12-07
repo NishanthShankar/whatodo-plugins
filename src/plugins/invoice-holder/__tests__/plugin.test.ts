@@ -1481,4 +1481,49 @@ describe("invoice-holder: 1.20.0, faults found by z-research-bot", () => {
     expect(r.n).toBe(2500);
     expect(Object.entries(t.dump()).filter(([k, v]) => k.startsWith("lines/") && !(v as { quiet: boolean }).quiet)).toEqual([]);
   });
+
+  it("a statement PDF sent in WhatsApp, or read again, gives jev nothing; a bill's seller still goes", async () => {
+    for (const [statement, sorts] of [[true, 0], [undefined, 1]] as const) {
+      const t = createTestKit({ today: "2026-11-30", hour: 10 });
+      await t.act(plugin, "addBook", { name: "NVerse" });
+      await t.act(plugin, "addBook", { name: "Home" });
+      await t.message(plugin, "", null, null, undefined, undefined, { files: [{ id: "f1", type: "application/pdf", size: 10, name: "x.pdf" }] });
+      await plugin.onFileRead!({ fileId: "f1", ref: null, read: { state: "read", amount: 900, seller: "Example Bank", ...(statement ? { statement } : {}) } }, t.kit);
+      expect(t.sorts).toHaveLength(sorts);
+    }
+  });
+
+  it("200 sure matches from a payout's payee: every one tied, none skipped before its turn, and the line said once", async () => {
+    const t = createTestKit({ today: "2026-11-30", hour: 10 });
+    for (let i = 0; i < 200; i++) await t.message(plugin, `${1001 + i}.37 airtel`, null, null, undefined, undefined, { photos: [photo(`p${i}`)] });
+    await t.kit.store.put("skips", "airtel", { word: "airtel", at: 1, as: "payout", name: "Airtel", role: null });
+    const said = t.sent.length;
+    await t.message(plugin, "", null, null, undefined, undefined, { statement: { ask: false, name: null, rows: Array.from({ length: 200 }, (_, i) => pay(i, "2026-11-30", "UPI AIRTEL", 1001 + i + 0.37)), deleting: true } });
+    await t.soon(plugin);
+    expect(linesOf(t).filter((l) => l.bill)).toHaveLength(200);
+    expect(t.sent.slice(said).map((m) => m.text)).toEqual([expect.stringMatching(/Kept 200 payments, each with its bill/)]);
+  });
+
+  it("nothing is matched while a statement is half added: an amount that comes twice is never taken as unique", async () => {
+    const t = createTestKit({ today: "2026-11-30", hour: 10 });
+    await t.act(plugin, "addStatement", { name: "H", consent: "yes", rows: [pay(90_001, "2026-11-30", "UPI SHOP", 1179.82), ...Array.from({ length: 1500 }, (_, i) => pay(i, "2026-11-02", "UPI X", 20_000 + i)), pay(90_002, "2026-11-29", "UPI OTHER", 1179.82)] });
+    await t.message(plugin, "1179.82 airtel", null, null, undefined, undefined, { photos: [photo("p1")] });
+    await t.act(plugin, "addStatement", { name: "Small", rows: [pay(90_003, "2026-11-01", "UPI CAFE", 80)] });
+    expect(linesOf(t).filter((l) => l.bill)).toHaveLength(0);
+    await t.soon(plugin);
+    expect(linesOf(t)).toHaveLength(1503);
+    expect(linesOf(t).filter((l) => l.bill)).toHaveLength(0);
+    expect(Object.keys(t.dump()).filter((k) => /^(rest|promised)\//.test(k))).toEqual([]);
+  });
+
+  it("a large statement that stopped half way is finished by the daily schedule, and its line still comes, once", async () => {
+    const t = createTestKit({ today: "2026-11-30", hour: 10 });
+    await t.message(plugin, "", null, null, undefined, undefined, { statement: { ask: false, name: null, rows: many(0, 2500), deleting: true } });
+    t.soons.length = 0;
+    await t.schedule(plugin, "statements");
+    await t.schedule(plugin, "statements");
+    await t.soon(plugin);
+    expect(linesOf(t)).toHaveLength(2500);
+    expect(t.sent.filter((m) => /Kept 2500 payments/.test(m.text))).toHaveLength(1);
+  });
 });
