@@ -24,8 +24,8 @@ describe("the first launch", () => {
     expect(digits.groupInfo).toContain("car MH 12 AB 1234");
     expect(digits.groupInfo).toContain("❌ from you on a message: taken out");
     expect(digits.groupInfo).toContain("gym 0 starts again");
-    // Zelfred adds a last line of its own and keeps the whole under 512.
-    expect(digits.groupInfo!.length).toBeLessThan(420);
+    // Zelfred adds lines of its own and cuts ours to keep the whole under 512: 342 is left while unlisted, 293 once listed.
+    expect(digits.groupInfo!.length).toBeLessThanOrEqual(342);
   });
   it("has weight 90 as help's first example", () => {
     expect(digits.help).toContain("• _weight 90_: kept");

@@ -12,13 +12,13 @@ exports[`digits copy 1`] = `
   "groupInfo": "A number with a word for what it is: car MH 12 AB 1234
 Ask with the word and a question mark: car?
 A date with a word: car insurance 3 June
-To count: send gym 1, gym 2, gym 3. After that, gym alone adds 1, and gym 0 starts again
+To count: gym 1, gym 2, gym 3. Then gym adds 1, gym 0 starts again
 
 👍 from me: kept
 🔒 from me: kept, and hidden
 ❌ from you on a message: taken out
 
-Words: list, undo, history weight, remove weight, help",
+Words: list, undo, history weight, remove weight",
   "groupName": "🔢 NumberKeeper",
   "help": "*NumberKeeper*
 
