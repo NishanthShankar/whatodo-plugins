@@ -102,13 +102,13 @@ export const copy = {
     ({ deleting }) => `I've read this one too${deleting ? ", and I'm deleting it from this chat" : ""}. Your one answer to the question above covers every statement waiting.${deleting ? "" : " Please delete your message yourself."}`,
   ]),
   statementsAnswerFirst: msg<{ count: number }>([
-    ({ count }) => `I'm already holding ${count} ${count === 1 ? "statement" : "statements"} for your answer, so I didn't keep this one and left it in this chat. Please answer the question above. If it's a yes, send this one again after.`,
+    ({ count }) => `I'm already holding ${count} ${count === 1 ? "statement" : "statements"} for your answer, so I took nothing from this one and left it in this chat. Please answer the question above. If it's a yes, send this one again after.`,
   ]),
   statementsLastChance: msg<{ count: number }>([
     ({ count }) => `Last chance: I'm still holding the payments from ${count === 1 ? "the statement" : `${count} statements`} you sent. Answer the question above by tomorrow, or I'll drop them.`,
   ]),
   statementsNo: msg(["Understood. I've dropped those payments and won't read statements sent here. You can change that on your page, in Settings."]),
-  statementsGone: msg(["Thank you. The payments I was holding are gone, so send that statement again and I'll keep it."]),
+  statementsGone: msg(["Thank you. The payments I was holding are gone, so send that statement again and I'll keep its payments."]),
   statementAgainHeld: msg(["Thank you. I already had every payment in that statement."]),
   statementKeptHeld: msg<{ count: number; open: number }>([
     ({ count, open }) => `Thank you. Kept ${count} ${count === 1 ? "payment" : "payments"}${open ? `; ${open} ${open === 1 ? "has" : "have"} no bill yet` : ", each with its bill or needing none"}. See them: ${STATEMENTS_PAGE}`,
