@@ -260,6 +260,11 @@ export interface Kit {
    */
   soon(ref: Json): void;
   /**
+   * Count that something happened, for the Makers' numbers: `what` is one of the plugin's own `counts`, so nothing a
+   * person wrote can be in it. `n` is a whole number from 1 to 100,000. Not on a page load. Since SDK 1.50.0.
+   */
+  count(what: string, n?: number): void;
+  /**
    * The person's yes or no to keeping payments from their statements. Zelfred words the question, takes the answer and
    * writes it down; an app can ask and read, never answer for them. Each way in has its own: "page" and "whatsapp".
    * Needs the "statements" permission. Since SDK 1.50.0.
@@ -1182,6 +1187,8 @@ export interface PluginDef {
    * dashes. Since SDK 1.49.0.
    */
   cards?: string[];
+  /** The names `kit.count` may count by: lowercase letters, digits and dashes, at most 30 of them. Since SDK 1.50.0. */
+  counts?: string[];
   /** Sent when the person writes "help" in the group. */
   help: string;
   /** Default settings for a new install. */
@@ -1317,6 +1324,8 @@ export function definePlugin(def: PluginDef): PluginDef {
     if (!def.web?.actions || !Object.hasOwn(def.web.actions, name)) throw new Error(`${def.id}: web.locked names "${name}", which is not one of web.actions`);
   }
   for (const c of def.cards ?? []) if (!/^[a-z][a-z0-9-]{0,30}$/.test(c)) throw new Error(`${def.id}: bad card name "${c}"`);
+  for (const c of def.counts ?? []) if (!/^[a-z][a-z0-9-]{0,40}$/.test(c)) throw new Error(`${def.id}: bad count name "${c}"`);
+  if ((def.counts ?? []).length > 30) throw new Error(`${def.id}: at most 30 counts`);
   if (new Set(def.cards ?? []).size !== (def.cards ?? []).length) throw new Error(`${def.id}: cards names a card twice`);
   if (new Set(def.web?.locked ?? []).size !== (def.web?.locked ?? []).length) throw new Error(`${def.id}: web.locked names an action twice`);
   if (def.web?.loadFor && !def.permissions?.includes("members")) throw new Error(`${def.id}: web.loadFor needs the "members" permission`);

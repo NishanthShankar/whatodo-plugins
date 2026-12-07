@@ -49,6 +49,9 @@ export interface Line {
   kind: "fee" | "own" | null;
   bill: string | null;
   how: "auto" | "person" | null;
+  /** A tie Zelfred made: by which rule (RULE) and on what, and what a Maker said of it when checking. */
+  auto?: { rule: number; by: "name" | "amount" };
+  checked?: "right";
   /** Bills the person said this spend did not pay: never tied to it or suggested again, unless by hand. */
   not?: string[];
   /** The person said this spend needs no bill. */
@@ -146,7 +149,9 @@ export function lineOf(raw: unknown, statement: string): Line | null {
 }
 
 /** The line without its bill, which the person said it did not pay. The last 20 are remembered. */
-export const refuse = (l: Line): Line => ({ ...l, bill: null, how: null, ...(l.bill ? { not: [...(l.not ?? []).filter((b) => b !== l.bill), l.bill].slice(-20) } : {}) });
+export function refuse({ auto: _auto, checked: _checked, ...l }: Line): Line {
+  return { ...l, bill: null, how: null, ...(l.bill ? { not: [...(l.not ?? []).filter((b) => b !== l.bill), l.bill].slice(-20) } : {}) };
+}
 
 const DAY = 86_400_000;
 const dayNum = (d: string) => Date.parse(`${d}T12:00:00Z`) / DAY;
@@ -178,6 +183,15 @@ export function nameWords(names: string[]): string[] {
   }
   return [...out];
 }
+
+/**
+ * The rules for a tie made alone, by number. Raise it with any change to `fit` or `sureOf`: the Makers' count of right
+ * and wrong ties is about one set of rules and starts again. 2: a name counts only from the start of a word.
+ */
+export const RULE = 2;
+
+/** A line names a seller: a word of theirs at the start of a word ("mart" is not in "smartworks"; a cut end is fine). */
+const naming = (words: string, w: string) => words.startsWith(w) || new RegExp(`[^a-z0-9]${w}`).test(words);
 
 /** A line's words, gateway start stripped. */
 const lineWords = (text: string) => text.toLowerCase().replace(GATEWAY, " ");
@@ -226,7 +240,7 @@ export function fit(line: Line, bill: BillForMatch, own: string | null): Fit | n
   const gap = dayNum(line.date) - dayNum(bill.date);
   if (gap < -10 || gap > 45) return null;
   const words = lineWords(line.text);
-  const named = nameWords(bill.names).some((w) => words.includes(w));
+  const named = nameWords(bill.names).some((w) => naming(words, w));
   // A line tagged as the bank's own fits only a bill it names, at the same amount.
   if (line.kind && !(named && exact)) return null;
   // A tie made alone: a receipt 3 days either side; a bill with a due date, its date to 7 days past due.

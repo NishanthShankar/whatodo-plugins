@@ -1629,3 +1629,68 @@ describe("invoice-holder: files I can't read", () => {
     expect(Object.keys(t.dump()).filter((k) => !k.startsWith("state/"))).toEqual([]);
   });
 });
+
+describe("invoice-holder: how well payments are matched", () => {
+  const pdf = (id: string) => ({ id, type: "application/pdf" as const, size: 9000 });
+  const pay = (n: number, text: string, amount: number, date = "2026-11-30") => ({ date, text, amount, dir: "debit" as const, key: n.toString(16).padStart(64, "0") });
+  type T = ReturnType<typeof createTestKit>;
+  type Page = { lines: { id: string; bill: string | null; amount: number; maybe: { id: string }[] }[]; check: { ids: string[]; right: number; wrong: number; run: number } };
+  const page = async (t: T) => (await t.load(plugin)) as unknown as Page;
+  const bill = (t: T, n: number, words: string) => t.message(plugin, words, null, null, undefined, undefined, { photos: [photo(`p${n}`)] });
+  const add = (t: T, rows: ReturnType<typeof pay>[]) => t.act(plugin, "addStatement", { name: "H", rows });
+  async function start() {
+    const t = createTestKit({ today: "2026-11-30", hour: 10 });
+    await t.consent(plugin, "page", "yes");
+    return t;
+  }
+
+  it("a name counts only from the start of a word", async () => {
+    const t = await start();
+    await t.mail(plugin, mail({ id: "m1", at: t.kit.now, from: { address: "a@mart.com", domain: "mart.com", kind: "company" }, files: [pdf("f1", { amount: 500, date: "2026-11-30" })] }));
+    await add(t, [pay(1, "UPI SMARTWORKS", 500)]);
+    expect((await page(t)).lines[0].bill).toBeNull();
+    await add(t, [pay(2, "UPI MARTKORAMANGALA", 500)]);
+    expect((await page(t)).lines.filter((l) => l.bill)).toHaveLength(1);
+    expect(t.counted).toEqual({ "tie-by-name": 1 });
+  });
+
+  it("a Maker's right and wrong are counted; a wrong one is undone for good and starts the run again", async () => {
+    const t = await start();
+    for (const [n, a] of [[1, 1179.82], [2, 943.37], [3, 611.19]] as const) await bill(t, n, `${a} shop`);
+    await add(t, [pay(1, "X", 1179.82), pay(2, "Y", 943.37), pay(3, "Z", 611.19)]);
+    const first = (await page(t)).check;
+    expect(first).toMatchObject({ right: 0, wrong: 0, run: 0 });
+    expect(first.ids).toHaveLength(3);
+    await t.act(plugin, "checkTie", { line: first.ids[0], right: true });
+    // A second press says nothing new.
+    await t.act(plugin, "checkTie", { line: first.ids[0], right: true });
+    expect((await page(t)).check).toMatchObject({ right: 1, wrong: 0, run: 1 });
+    await t.act(plugin, "checkTie", { line: first.ids[1], right: false });
+    await add(t, [pay(4, "W", 12.34)]);
+    const p = await page(t);
+    expect(p.check).toMatchObject({ right: 1, wrong: 1, run: 0, ids: [first.ids[2]] });
+    expect(p.lines.find((l) => l.id === first.ids[1])!.bill).toBeNull();
+    expect(t.counted).toEqual({ "tie-by-amount": 3, "check-right": 1, "check-wrong": 1 });
+  });
+
+  it("counts what was offered and taken, what wasn't, and ties undone or moved; removing a statement is no undo", async () => {
+    const t = await start();
+    await bill(t, 1, "500 one");
+    await bill(t, 2, "777.31 two");
+    const { id } = (await add(t, [pay(1, "SHOP", 500), pay(2, "OTHER", 777.31), pay(3, "FAR", 90)])) as { id: string };
+    const p = await page(t);
+    const [round, auto, far] = [500, 777.31, 90].map((a) => p.lines.find((l) => l.amount === a)!);
+    const one = round.maybe[0].id;
+    await t.act(plugin, "tieLine", { line: round.id, bill: one });
+    expect(t.counted).toMatchObject({ "offer-1-taken": 1 });
+    await t.act(plugin, "tieLine", { line: far.id, bill: one });
+    expect(t.counted).toMatchObject({ "tied-by-hand": 1 });
+    const two = auto.bill!;
+    await t.act(plugin, "tieLine", { line: auto.id, bill: one });
+    expect(t.counted).toMatchObject({ "tie-moved": 1 });
+    expect(two).not.toBe(one);
+    await t.act(plugin, "removeStatement", { id });
+    await t.soon(plugin);
+    expect(t.counted["tie-undone"]).toBeUndefined();
+  });
+});

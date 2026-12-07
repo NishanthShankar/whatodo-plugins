@@ -114,6 +114,8 @@ export function createTestKit(opts: TestKitOptions = {}) {
   const marks: Json[] = [];
   /** How often kit.leave() was called: statements whose message stays in the chat. */
   const left = { count: 0 };
+  /** What kit.count() counted, by name. */
+  const counted: Record<string, number> = {};
   /** Refs given to kit.soon() and not yet carried on with; `t.soon(plugin)` does. */
   const soons: Json[] = [];
   /** The person's answers about statements, by way in; change one with `t.consent`. */
@@ -263,6 +265,10 @@ export function createTestKit(opts: TestKitOptions = {}) {
     },
     soon(ref) {
       if (!soons.some((r) => JSON.stringify(r) === JSON.stringify(ref ?? null))) soons.push(clone(ref ?? null));
+    },
+    count(what, n = 1) {
+      if (current && !current.counts?.includes(what)) throw new Error(`${current.id}: "${what}" is not one of its counts`);
+      counted[what] = (counted[what] ?? 0) + n;
     },
     leave() {
       left.count++;
@@ -462,6 +468,7 @@ export function createTestKit(opts: TestKitOptions = {}) {
     reactions,
     marks,
     left,
+    counted,
     soons,
     /** Carry on with everything given to `kit.soon`, until nothing is left. Returns how many calls it took. */
     async soon(plugin: PluginDef) {

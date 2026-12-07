@@ -7,6 +7,7 @@ Changes to the plugin SDK (`src/sdk.ts`) and the test kit (`src/testing.ts`). Ea
 ### Added
 
 - `kit.leave()`: a statement's message stays in the chat, for an app that kept nothing of it. The test kit counts the calls in `t.left`.
+- `counts` on a plugin and `kit.count(what, n)`: numbers for the Makers, by names fixed in the plugin. The test kit keeps them in `t.counted`.
 - `MessageEvent.statement.problem`: why a document was not read ("other", "locked", "too-big", "missing"). It stays in the chat.
 - `kit.consents` and `onConsent`, for an app with "statements": Zelfred asks whether to keep payments from statements, in its own words, and writes the answer down itself. An app can ask and read, never answer. `MessageEvent.statement.ask` now follows that record, not the app's store. The test kit answers with `t.consent`.
 - `kit.soon(ref)` and `onSoon`: carry on with work too large for one call, in parts. Convex counts every read, insert, change and delete in a call and allows about 4,000. The test kit keeps the refs in `t.soons` and runs them with `t.soon(plugin)`.

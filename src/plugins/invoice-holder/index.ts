@@ -1,6 +1,6 @@
 import { definePlugin, type Json, type Kit, type MailEvent, type Photo, type Sender } from "../../sdk";
 import { BOOK_EMOJI, BOOKS, BOOKS_TOO, MAIL_SUMMARY_MANY, MAIL_SUMMARY_ONE, NO_NOTE, copy, KEPT, money, NEVER_A_BOOK, type BookLine } from "./copy";
-import { fit, lineOf, mask, names, notRound, payeeWord, refuse, REIMBURSEMENT, SALARY, sureOf, type BillForMatch, type Line, type Role, type Skip, type Statement } from "./statements";
+import { fit, lineOf, mask, names, notRound, payeeWord, refuse, REIMBURSEMENT, RULE, SALARY, sureOf, type BillForMatch, type Line, type Role, type Skip, type Statement } from "./statements";
 import { bare, cleanGst, cleanName, CURRENCIES, MAX_NAME, MAX_NOTE, oneEmoji, readWords, type Currency } from "./words";
 
 /**
@@ -564,6 +564,7 @@ async function autoMatch(kit: Kit, given?: Kept): Promise<"done" | "more" | "wai
   const open = lines.filter((l) => !l.data.bill && !l.data.quiet).sort((a, b) => (a.data.date < b.data.date ? -1 : 1));
   const sure = new Map<string, string[]>();
   const pick = new Map<string, string>();
+  const byName = new Set<string>();
   // A tie made alone needs the same amount, to the rupee, so only those bills are looked at: every payment against every
   // bill runs past Convex's one second at about 10,000 payments.
   const rupees = (currency: string, amount: number) => `${currency} ${Math.round(amount)}`;
@@ -590,7 +591,9 @@ async function autoMatch(kit: Kit, given?: Kept): Promise<"done" | "more" | "wai
         const unique =
           notRound(l.data.amount) &&
           (sameAmount.get(paise(l.data.amount)) ?? []).filter((d) => Math.abs(d - Date.parse(b.m.date)) <= 45 * 86_400_000).length === 1;
-        return sureOf(f, unique) ? b : null;
+        if (!sureOf(f, unique)) return null;
+        if (f.named) byName.add(l.key);
+        return b;
       })
       .filter((b): b is (typeof bills)[number] => !!b);
     if (fits.length !== 1) continue;
@@ -605,7 +608,9 @@ async function autoMatch(kit: Kit, given?: Kept): Promise<"done" | "more" | "wai
     if (++made > MATCHES) return "more";
     const row = byKey.get(lineId)!;
     const l = row.data;
-    await putLine(kit, row, { ...l, bill: billId, how: "auto" });
+    const by = byName.has(lineId) ? "name" : "amount";
+    await putLine(kit, row, { ...l, bill: billId, how: "auto", auto: { rule: RULE, by } });
+    kit.count(`tie-by-${by}`);
     // Only a bill in no folder is filed by its account: a GST number, a label or the person's own choice wins.
     const book = statements.get(l.statement)?.book;
     const bill = bills.find((b) => b.r.key === billId)!.r.data;
@@ -908,6 +913,38 @@ async function addRest(kit: Kit, s: Extract<Soon, { kind: "rest" }>) {
   if (owed.tell === "held") kit.send(copy.statementKeptHeld({ count: owed.kept, open }));
 }
 
+/** The 3 bills most likely paid by this spend, best first: what the page offers, and how `tieLine` knows what it offered. */
+function suggest(l: Line, free: BillForMatch[], own: string) {
+  if (l.quiet || l.kind) return [];
+  return free
+    .map((b) => ({ id: b.id, f: fit(l, b, own) }))
+    .filter((x) => x.f)
+    .sort((x, y) => y.f!.score - x.f!.score)
+    .slice(0, 3)
+    .map((x) => ({ id: x.id, diff: x.f!.exact ? 0 : x.f!.diff, converted: x.f!.converted }));
+}
+
+/** The Makers' check of ties Zelfred made alone (docs/billkeeper-statements-research.md, A5), for one set of rules. */
+interface Checks {
+  rule: number;
+  right: number;
+  wrong: number;
+  /** Right ones since the last wrong one: what has to reach 50 before anyone else uses this. */
+  run: number;
+}
+const checksNow = async (kit: Kit): Promise<Checks> => {
+  const c = await kit.store.get<Checks>("state", "checks");
+  return c?.rule === RULE ? c : { rule: RULE, right: 0, wrong: 0, run: 0 };
+};
+
+/** A tie that says something about today's rules: made by them, or an older one they would still make. */
+function checkable(kit: Kit, l: Line, bill: BillForMatch | null, own: string): boolean {
+  if (l.how !== "auto" || !l.bill || l.checked || !bill) return false;
+  if (l.auto?.rule === RULE) return true;
+  const f = fit(l, bill, own);
+  return !!f && sureOf(f, notRound(l.amount));
+}
+
 /** The statements and their lines for the page: each open debit line with up to 3 bills that could be the one. */
 async function statementsView(kit: Kit, bills: { key: string; data: Bill }[]) {
   const statements = (await kit.store.list<Statement>("statements")).filter((s) => !s.data.removing);
@@ -918,6 +955,7 @@ async function statementsView(kit: Kit, bills: { key: string; data: Bill }[]) {
   const lines = (await kit.store.list<Line>("lines")).filter((l) => here.has(l.data.statement));
   const tied = new Set(lines.map((l) => l.data.bill).filter(Boolean));
   const free = bills.filter((r) => !tied.has(r.key) && r.data.amount !== null && !r.data.aside).map((r) => forMatch(kit, r.key, r.data));
+  const matchable = new Map(bills.filter((r) => tied.has(r.key)).map((r) => [r.key, forMatch(kit, r.key, r.data)]));
   return {
     /** How many payments came each way and how many wait for a yes: what the switch in Settings is about. */
     statementCounts: await countsByWay(kit, statements, lines),
@@ -928,16 +966,13 @@ async function statementsView(kit: Kit, bills: { key: string; data: Bill }[]) {
       .map((r) => ({
         id: r.key,
         ...r.data,
-        maybe:
-          r.data.bill || r.data.quiet || r.data.kind
-            ? []
-            : free
-                .map((b) => ({ id: b.id, f: fit(r.data, b, own) }))
-                .filter((x) => x.f)
-                .sort((x, y) => y.f!.score - x.f!.score)
-                .slice(0, 3)
-                .map((x) => ({ id: x.id, diff: x.f!.exact ? 0 : x.f!.diff, converted: x.f!.converted })),
+        maybe: r.data.bill ? [] : suggest(r.data, free, own),
       })),
+    /** For the Makers: ties to say right or wrong to, newest first, and the count so far. */
+    check: {
+      ...(await checksNow(kit)),
+      ids: lines.filter((l) => l.data.how === "auto" && checkable(kit, l.data, matchable.get(l.data.bill ?? "") ?? null, own)).slice(0, 200).map((l) => l.key),
+    },
     /** Payees skipped on their own, as the person taught (BillKeeper 1.19.0). */
     skips: (await kit.store.list<Skip>("skips")).map((r) => ({ word: r.data.word, as: r.data.as ?? null, name: r.data.name ?? null, role: r.data.role ?? null })).sort((a, b) => (a.word < b.word ? -1 : 1)),
   };
@@ -1222,6 +1257,8 @@ export default definePlugin({
     description: "Photograph a bill, send it to a WhatsApp chat, and tap an emoji to file it under the right business. Every invoice sorted by month and by business.",
     h1: "Keep every bill, sorted by business",
   },
+  // How well payments are matched, in counts alone (kit.count): never a name, an amount or a date.
+  counts: ["tie-by-name", "tie-by-amount", "tie-undone", "tie-moved", "offer-1-taken", "offer-2-taken", "offer-3-taken", "tied-by-hand", "check-right", "check-wrong"],
   schedules: [
     { id: "waiting", hour: REMIND_HOUR },
     { id: "month", hour: MONTH_HOUR },
@@ -1637,7 +1674,17 @@ export default definePlugin({
         if (!l) throw new Error("That line isn't here any more.");
         const bill = typeof args.bill === "string" && args.bill ? args.bill : null;
         if (bill && !(await kit.store.get("bills", bill))) throw new Error("That bill isn't here any more.");
-        if (bill) for (const o of await kit.store.list<Line>("lines")) if (o.key !== id && o.data.bill === bill) await kit.store.put("lines", o.key, refuse(o.data) as unknown as Json);
+        const lines = bill ? (await keptSoFar(kit)).have : [];
+        // Counted for the Makers: what became of a tie made alone, and whether the right bill was offered. The place is
+        // worked out here, as the page showed it, never taken from the page.
+        if (l.bill && l.how === "auto" && l.bill !== bill) kit.count(bill ? "tie-moved" : "tie-undone");
+        if (bill && !l.bill) {
+          const tied = new Set(lines.map((r) => r.data.bill).filter(Boolean));
+          const free = (await kit.store.list<Bill>("bills")).filter((r) => !tied.has(r.key) && r.data.amount !== null && !r.data.aside).map((r) => forMatch(kit, r.key, r.data));
+          const at = suggest(l, free, (kit.person.currency ?? "INR") as string).findIndex((x) => x.id === bill);
+          kit.count(at < 0 ? "tied-by-hand" : `offer-${at + 1}-taken`);
+        }
+        for (const o of lines) if (o.key !== id && o.data.bill === bill) await kit.store.put("lines", o.key, refuse(o.data) as unknown as Json);
         // A match undone, or moved to another bill, is never made again by Zelfred; tying it by hand takes that back.
         const was = l.bill && l.bill !== bill ? refuse(l) : l;
         const not = (was.not ?? []).filter((b) => b !== bill);
@@ -1645,6 +1692,18 @@ export default definePlugin({
         const st = await kit.store.get<Statement>("statements", l.statement);
         const b = bill ? await kit.store.get<Bill>("bills", bill) : null;
         if (bill && b && !b.book && st?.book) await file(kit, bill, st.book, "statement", kit.person.id ?? null);
+      },
+      /** A Maker says a tie made alone is right or wrong. Wrong undoes it for good, and the run starts again. */
+      async checkTie(kit, args) {
+        const id = String(args.line ?? "");
+        const l = await kit.store.get<Line>("lines", id);
+        const b = l?.bill ? await kit.store.get<Bill>("bills", l.bill) : null;
+        if (!l || !b || !checkable(kit, l, forMatch(kit, l.bill!, b), (kit.person.currency ?? "INR") as string)) return;
+        const right = args.right === true;
+        const c = await checksNow(kit);
+        await kit.store.put("state", "checks", { rule: RULE, right: c.right + (right ? 1 : 0), wrong: c.wrong + (right ? 0 : 1), run: right ? c.run + 1 : 0 } satisfies Checks as unknown as Json);
+        await kit.store.put("lines", id, (right ? { ...l, checked: "right" } : refuse(l)) as unknown as Json);
+        kit.count(right ? "check-right" : "check-wrong");
       },
       /** "No bill needed" for a line (a transfer, a fee), or undo that. */
       async quietLine(kit, args) {
@@ -1654,6 +1713,7 @@ export default definePlugin({
         // "No bill needed" drops the description at once: only the date and amount stay (z-research-bot). Its payee is
         // remembered first, so their next payments skip on their own (BillKeeper 1.19.0).
         if (args.quiet !== false) {
+          if (l.bill && l.how === "auto") kit.count("tie-undone");
           await learnSkip(kit, payeeWord(l.text));
           await kit.store.put("lines", id, { ...l, quiet: true, skip: null, text: "", bill: null, how: null } as unknown as Json);
           return applySkips(kit);
