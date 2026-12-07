@@ -83,6 +83,20 @@ export type Tier = 1 | 2 | 3;
  *   health apps never get it. Since SDK 1.33.0.
  * Since SDK 1.6.0.
  */
+/** The ways a statement comes in, each with its own yes. Since SDK 1.50.0. */
+export type ConsentWay = "page" | "whatsapp";
+
+/**
+ * The person answered, or changed their answer, about keeping statements. `from`: the poll in WhatsApp, or the page.
+ * `kept`, with a no on the page: whether the payments already kept that way stay or go. Since SDK 1.50.0.
+ */
+export interface ConsentEvent {
+  way: ConsentWay;
+  answer: "yes" | "no";
+  from: "poll" | "page";
+  kept: "keep" | "remove" | null;
+}
+
 export type Permission = "hooks" | "groups" | "replies" | "lock-members" | "members" | "links" | "api" | "vault" | "share" | "photos" | "location" | "parcels" | "sort" | "mail" | "statements" | "guests";
 export const PERMISSIONS: Permission[] = ["hooks", "groups", "replies", "lock-members", "members", "links", "api", "vault", "share", "photos", "location", "parcels", "sort", "mail", "statements", "guests"];
 
@@ -245,6 +259,19 @@ export interface Kit {
    * 100. What this call kept and the next part are saved together or not at all. Not on a page load. Since SDK 1.50.0.
    */
   soon(ref: Json): void;
+  /**
+   * The person's yes or no to keeping payments from their statements. Zelfred words the question, takes the answer and
+   * writes it down; an app can ask and read, never answer for them. Each way in has its own: "page" and "whatsapp".
+   * Needs the "statements" permission. Since SDK 1.50.0.
+   */
+  consents: {
+    /** Their answer now, or null when they were never asked. */
+    get(way: ConsentWay): Promise<{ answer: "yes" | "no"; at: number } | null>;
+    /** Ask about WhatsApp, with a poll in the main group. `lead` (at most 500 characters) goes before Zelfred's words. The answer comes to `onConsent`. */
+    ask(lead: string): void;
+    /** Take the question back (nobody answered in time). */
+    close(): void;
+  };
   /**
    * React to the person's own messages you marked with this ref (`kit.mark`), from anywhere:
    * a call from the page, a schedule, another message. For showing in WhatsApp something that
@@ -741,9 +768,8 @@ export interface MessageEvent {
    * permission (BillKeeper). Zelfred reads it in memory and hands over only masked payments: debits only, every long
    * number and email name hidden, each with a key made from its raw row. Never the file. `deleting` says the message will
    * be deleted from the chat once this handler is done (unless it calls `kit.leave`, or fails); Zelfred speaks up itself
-   * if that doesn't work. Say "I'm deleting it", never "I deleted it". Before SDK 1.50.0 this was `deleted`. `ask` is true before the person's recorded yes (the app's own
-   * `state/statementsYesChat`): the app holds the rows until they answer and drops them on a no. After a recorded no
-   * (`state/statementsNoChat`) the file is neither read nor deleted: `ask` is true and `rows` empty. Since SDK 1.42.0.
+   * if that doesn't work. Say "I'm deleting it", never "I deleted it". Before SDK 1.50.0 this was `deleted`. `ask` is true without the person's
+   * yes for WhatsApp (`kit.consents`): the app holds the rows until they answer and drops them on a no. After a no the file is neither read nor deleted: `ask` is true and `rows` empty. Since SDK 1.42.0.
    */
   statement?: { ask: boolean; name: string | null; rows: { date: string; text: string; amount: number; dir: "debit"; key: string }[]; deleting: boolean };
   place?: Place;
@@ -1216,6 +1242,8 @@ export interface PluginDef {
   onFileRead?(event: FileReadEvent, kit: Kit): Promise<void>;
   /** Work handed to `kit.soon`, to carry on with. Since SDK 1.50.0. */
   onSoon?(event: { ref: Json }, kit: Kit): Promise<void>;
+  /** The person's yes or no to keeping statements. Needs the "statements" permission. Since SDK 1.50.0. */
+  onConsent?(event: ConsentEvent, kit: Kit): Promise<void>;
   /** Words given to `kit.sort` were sorted. Needs the "sort" permission. Since SDK 1.32.0. */
   onSorted?(event: SortEvent, kit: Kit): Promise<void>;
   /**
@@ -1305,6 +1333,7 @@ export function definePlugin(def: PluginDef): PluginDef {
   if ((def.onLink || def.links) && !def.permissions?.includes("links")) throw new Error(`${def.id}: onLink and links need the "links" permission`);
   if (def.onParcel && !def.permissions?.includes("parcels")) throw new Error(`${def.id}: onParcel needs the "parcels" permission`);
   if (def.permissions?.includes("parcels") && !def.onParcel) throw new Error(`${def.id}: the "parcels" permission needs onParcel (where the answer arrives)`);
+  if (def.onConsent && !def.permissions?.includes("statements")) throw new Error(`${def.id}: onConsent needs the "statements" permission`);
   if (def.onSorted && !def.permissions?.includes("sort")) throw new Error(`${def.id}: onSorted needs the "sort" permission`);
   if (def.permissions?.includes("sort") && !def.onSorted) throw new Error(`${def.id}: the "sort" permission needs onSorted (where the answer arrives)`);
   if (def.permissions?.includes("sort") && def.permissions.includes("vault")) throw new Error(`${def.id}: "sort" can't be combined with "vault" (nothing written there is read)`);

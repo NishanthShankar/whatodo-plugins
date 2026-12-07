@@ -4,6 +4,9 @@ All notable changes to this plugin. The format follows [Keep a Changelog](https:
 
 ## [Unreleased]
 
+### Added
+- The yes or no to keeping statements is Zelfred's own record now, one for the page and one for WhatsApp, and can be changed in Settings. Turned off, payments waiting for an answer are dropped, and the ones already kept stay or go, as the person picks.
+
 ### Fixed
 - A statement sent in WhatsApp is deleted from the chat only once its payments are kept or held. One that isn't kept, because no payments were found in it or too many wait for the one answer, stays in the chat.
 - Large statements are added, matched, marked and removed in parts (`kit.soon`), so 5,000 new payments on top of 10,000 kept go through. At most 10,000 payments wait for one answer.

@@ -32,8 +32,6 @@ export const KEPT = fixed("👍");
 export const STATEMENTS_PAGE = "app.zelfred.com/plugins/invoice-holder?view=statements";
 
 /** The two answers to the yes for statements sent in WhatsApp, in this order (the vote is read by its place). */
-export const STATEMENTS_YES_OPTION = fixed("Yes, keep them");
-export const STATEMENTS_NO_OPTION = fixed("No");
 
 /**
  * Emoji that never stand for a book: they mean "done" everywhere in Zelfred, and ❌ will mean
@@ -98,9 +96,8 @@ export const copy = {
   // remember it", so no sending it again.
   statementsAsk: msg<{ count: number; deleting: boolean }>([
     ({ count, deleting }) =>
-      `I've read ${count} ${count === 1 ? "payment" : "payments"} from this statement${deleting ? ", and I'm deleting it from this chat" : ""}. Before I keep them, once: I keep only each payment's date, amount and what the bank wrote beside it, with long numbers hidden. That includes the names of people you paid. The file itself is never kept. If you don't answer within 7 days, I drop them.${deleting ? "" : " Please delete your message yourself."}`,
+      `I've read ${count} ${count === 1 ? "payment" : "payments"} from this statement${deleting ? ", and I'm deleting it from this chat" : ""}.${deleting ? "" : " Please delete your message yourself."}`,
   ]),
-  statementsAskPoll: msg(["Keep payments from statements sent here?"]),
   statementsHeldToo: msg<{ deleting: boolean }>([
     ({ deleting }) => `I've read this one too${deleting ? ", and I'm deleting it from this chat" : ""}. Your one answer to the question above covers every statement waiting.${deleting ? "" : " Please delete your message yourself."}`,
   ]),
@@ -110,13 +107,13 @@ export const copy = {
   statementsLastChance: msg<{ count: number }>([
     ({ count }) => `Last chance: I'm still holding the payments from ${count === 1 ? "the statement" : `${count} statements`} you sent. Answer the question above by tomorrow, or I'll drop them.`,
   ]),
-  statementsNo: msg(["Understood. I've dropped those payments and won't read statements sent here. Your page can still take one."]),
+  statementsNo: msg(["Understood. I've dropped those payments and won't read statements sent here. You can change that on your page, in Settings."]),
   statementsGone: msg(["Thank you. The payments I was holding are gone, so send that statement again and I'll keep it."]),
   statementAgainHeld: msg(["Thank you. I already had every payment in that statement."]),
   statementKeptHeld: msg<{ count: number; open: number }>([
     ({ count, open }) => `Thank you. Kept ${count} ${count === 1 ? "payment" : "payments"}${open ? `; ${open} ${open === 1 ? "has" : "have"} no bill yet` : ", each with its bill or needing none"}. See them: ${STATEMENTS_PAGE}`,
   ]),
-  statementsStillNo: msg(["You asked me not to read statements sent here, so I haven't. Your page can still take one."]),
+  statementsStillNo: msg(["You asked me not to read statements sent here, so I haven't. You can change that on your page, in Settings."]),
   statementAgain: msg<{ deleting: boolean }>([
     ({ deleting }) => `I had every payment in that file already. ${deleting ? "I'm deleting the file from this chat." : "Please delete your message yourself."}`,
   ]),

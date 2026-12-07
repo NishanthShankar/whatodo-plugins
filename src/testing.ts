@@ -7,7 +7,7 @@
  *   await t.message(plugin, "add meditate");
  *   expect(t.reactions).toEqual(["👍"]);
  */
-import { checkAsk, type EntryEvent, type GuestDoneEvent, type GuestEvent, type GuestGroup, type GuestLine, type GuestLineEvent, type HookFile, type Json, type Kit, type Link, type MailAnswer, type MailEvent, type MailFile, type MailRead, type MessageEvent, type Parcel, type Photo, type Place, type PluginDef, type Sender, type SharedPage, type StoredItem } from "./sdk";
+import { type ConsentWay, checkAsk, type EntryEvent, type GuestDoneEvent, type GuestEvent, type GuestGroup, type GuestLine, type GuestLineEvent, type HookFile, type Json, type Kit, type Link, type MailAnswer, type MailEvent, type MailFile, type MailRead, type MessageEvent, type Parcel, type Photo, type Place, type PluginDef, type Sender, type SharedPage, type StoredItem } from "./sdk";
 
 export interface TestKitOptions {
   /** Today in the person's zone, "YYYY-MM-DD". Default "2026-11-15". */
@@ -116,6 +116,9 @@ export function createTestKit(opts: TestKitOptions = {}) {
   const left = { count: 0 };
   /** Refs given to kit.soon() and not yet carried on with; `t.soon(plugin)` does. */
   const soons: Json[] = [];
+  /** The person's answers about statements, by way in; change one with `t.consent`. */
+  const consents = new Map<ConsentWay, { answer: "yes" | "no"; at: number }>();
+  const CONSENT = { zelfred: "consent", what: "statements" };
   /** What was given to kit.reactTo(), in order: a reaction put on the person's messages marked with a ref. */
   const reactTos: { ref: Json; emoji: string }[] = [];
   /** Fallback texts from kit.unsure(), in order. In Zelfred these trigger intent understanding. */
@@ -246,6 +249,17 @@ export function createTestKit(opts: TestKitOptions = {}) {
     },
     react(emoji) {
       reactions.push(emoji);
+    },
+    consents: {
+      async get(way) {
+        return consents.get(way) ?? null;
+      },
+      ask(lead) {
+        kit.ask("Keep payments from statements sent here?", ["Yes, keep them", "No"], { ref: CONSENT, group: null, confirm: false, intro: lead });
+      },
+      close() {
+        kit.close(CONSENT);
+      },
     },
     soon(ref) {
       if (!soons.some((r) => JSON.stringify(r) === JSON.stringify(ref ?? null))) soons.push(clone(ref ?? null));
@@ -590,9 +604,22 @@ export function createTestKit(opts: TestKitOptions = {}) {
      * For a tick list (asked with `multiple`) give an array: everything that person has ticked
      * now. An empty array takes every tick away.
      */
+    /** The person answers about statements: on the page, or with the poll. Zelfred writes it down and tells the app. */
+    async consent(plugin: PluginDef, way: ConsentWay, answer: "yes" | "no", o: { from?: "poll" | "page"; kept?: "keep" | "remove" } = {}) {
+      withDefaults(plugin);
+      consents.set(way, { answer, at: kit.now });
+      if (way === "whatsapp") kit.close(CONSENT);
+      const from = o.from ?? "page";
+      await plugin.onConsent?.({ way, answer, from, kept: answer === "no" && from === "page" ? (o.kept ?? "keep") : null }, kit);
+    },
     async answer(plugin: PluginDef, ref: Json | null, choice: number | number[], from?: string | Partial<Sender>) {
       withDefaults(plugin);
       const sender = senderOf(plugin, from);
+      if (JSON.stringify(ref) === JSON.stringify(CONSENT)) {
+        // As in Zelfred: anyone else's vote is nothing.
+        if (sender.owner) await this.consent(plugin, "whatsapp", choice === 0 ? "yes" : "no", { from: "poll" });
+        return;
+      }
       const want = JSON.stringify(ref);
       const q = [...asked].reverse().find((a) => a.open && JSON.stringify(a.ref) === want);
       if (!q) throw new Error(`${plugin.id}: no open question with ref ${want}`);
