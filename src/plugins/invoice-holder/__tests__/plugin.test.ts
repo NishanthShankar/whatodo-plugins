@@ -1226,7 +1226,7 @@ describe("invoice-holder: 1.18.0, a statement sent in WhatsApp", () => {
     await u.schedule(plugin, "held");
     await u.schedule(plugin, "held");
     expect(u.sent.length).toBe(sent + 1);
-    expect(u.sent.at(-1)!.text).toMatch(/Last chance.*by tomorrow/);
+    expect(u.sent.at(-1)!.text).toMatch(/Last chance.*after tomorrow/);
     // The 7th day is still theirs.
     u.setToday("2026-12-07");
     await u.schedule(plugin, "statements");
