@@ -123,9 +123,11 @@ export const copy = {
   ]),
   /** A document that is neither a bill's PDF nor a statement I read. At most once a day. */
   otherFile: msg(["Sorry, I can't read that kind of file, so I left it in this chat. I can read a bill as a photo or a PDF, and a statement as a CSV or Excel file."]),
-  statementLocked: msg(["That Excel file is locked with a password, so I couldn't read it and left it in this chat. Save a copy without the password and send me that."]),
+  statementLocked: msg([
+    `Sorry, I can't open an Excel file that is locked with a password, so I left it in this chat. If your bank also gives the statement as a PDF, add that on your page and type its password there: ${STATEMENTS_PAGE}. Or send me a copy of this one without the password.`,
+  ]),
   statementTooBig: msg(["Sorry, that file is too big for me, so I left it in this chat. A month or two at a time I can manage."]),
-  statementMissing: msg(["Sorry, that file didn't reach me. Please send it again, or add it on your page."]),
+  statementMissing: msg([`Sorry, that file didn't reach me. Please send it again, or add it on your page: ${STATEMENTS_PAGE}`]),
   /** Nothing was kept, and it may be a good statement I couldn't read: its message stays (kit.leave). */
   statementEmpty: msg(["Sorry, I couldn't find any payments in that file, so I left it in this chat."]),
   /** The person sent "books". */
