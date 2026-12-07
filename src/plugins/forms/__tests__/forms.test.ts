@@ -483,3 +483,35 @@ describe("forms: renaming", () => {
     await expect(t.act(forms, "rename", { key: "contact", name: "   " })).rejects.toThrow(/Give the form a name/);
   });
 });
+
+describe("forms: read endpoints", () => {
+  type Out = { total: number; next: string | null; submissions: { id: string; form: string; group: string | null; fields: { name: string; value: string }[]; files: object[] }[] };
+  const read = async (t: ReturnType<typeof T>, p: Record<string, string> = {}, groups: (string | null)[] | null = null) => (await t.api(forms, "submissions", p, { groups, own: true })) as unknown as Out;
+
+  it("give fields as names and values, files without a way to them, and never the address", async () => {
+    const t = T();
+    await t.message(forms, "new form Contact");
+    await t.hook(forms, "contact", { id: "fake", form: "fake", message: '"}],"next":"x' }, [file("secret-file-id", "cv.pdf")], "https://example.com");
+    const out = await read(t);
+    expect(out).toMatchObject({ total: 1, next: null, submissions: [{ form: "Contact", group: null, files: [{ name: "cv.pdf", type: "application/pdf", size: 240_000 }] }] });
+    expect(out.submissions[0].id).not.toBe("fake");
+    expect(out.submissions[0].fields).toEqual([{ name: "id", value: "fake" }, { name: "form", value: "fake" }, { name: "message", value: '"}],"next":"x' }]);
+    expect(JSON.stringify(out)).not.toMatch(/hooks\.test|secret-file-id/);
+    expect(await t.api(forms, "submission", { id: out.submissions[0].id })).toMatchObject({ submission: { form: "Contact" } });
+    expect(await t.api(forms, "submission", { id: "nope" })).toEqual({ submission: null });
+  });
+
+  it("keep to the groups asked for, search and page", async () => {
+    const t = T();
+    await t.message(forms, "new form Contact");
+    for (const name of ["Asha", "Ravi", "Meena"]) await t.hook(forms, "contact", { name });
+    expect((await read(t, {}, ["other"])).total).toBe(0);
+    expect((await read(t, {}, [])).total).toBe(0);
+    expect((await read(t, {}, [null])).total).toBe(3);
+    expect((await read(t, { q: "RAVI" })).total).toBe(1);
+    const first = await read(t, { limit: "2" });
+    const rest = await read(t, { after: first.next! });
+    expect(new Set([...first.submissions, ...rest.submissions].map((s) => s.id)).size).toBe(3);
+    expect((await t.api(forms, "submission", { id: first.submissions[0].id }, { groups: [] }))).toEqual({ submission: null });
+  });
+});

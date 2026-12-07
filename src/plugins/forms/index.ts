@@ -1,4 +1,4 @@
-import { definePlugin, type HookFile, type Json, type Kit } from "../../sdk";
+import { definePlugin, type ApiDef, type ApiScope, type HookFile, type Json, type Kit } from "../../sdk";
 import { CLOSED, copy, MAIN_GROUP_WORDS, MARKED_DONE } from "./copy";
 
 /**
@@ -227,9 +227,82 @@ async function removeSubmission(kit: Kit, id: string) {
   await kit.store.delete("submissions", id);
 }
 
+// ── For the person's other systems and the assistants they connect (the "api" permission) ──
+
+/**
+ * A submission as they see it. Fields are a list of name and value, never an object: whoever posts to the form picks the
+ * names too. Never the form's address, and a file only by its name, kind and size.
+ */
+function publicSubmission(id: string, s: Submission, form: Form | undefined): Json {
+  return {
+    id,
+    form: form?.name ?? s.form,
+    group: form ? groupOf(s.form, form) : null,
+    at: new Date(s.at).toISOString(),
+    done: !!s.done,
+    fields: ordered(s).map(([name, value]) => ({ name, value })),
+    files: s.files.map((f) => ({ name: f.name, type: f.type, size: f.size })),
+  };
+}
+
+/** What strangers sent to the person's forms, in the groups this caller may see. Nobody in a group writes one, so `own` changes nothing. */
+async function seen(kit: Kit, scope: ApiScope) {
+  const by = new Map((await forms(kit)).map((f) => [f.key, f.data]));
+  const groupFor = (s: Submission) => (by.has(s.form) ? groupOf(s.form, by.get(s.form)!) : null);
+  const rows = (await kit.store.list<Submission>("submissions")).filter((r) => scope.groups === null || scope.groups.includes(groupFor(r.data)));
+  return { by, rows: rows.sort((a, b) => b.data.at - a.data.at || (a.key < b.key ? 1 : -1)) };
+}
+
+const api: ApiDef = {
+  get: {
+    submissions: {
+      about: "What was sent to your forms, newest first.",
+      params: {
+        q: "Words that must all be in its fields or the form's name.",
+        done: "true for only those marked done, false for only the rest.",
+        since: "Only those received after this moment: an ISO date or milliseconds.",
+        limit: "How many to return, 1 to 50. 20 if left out.",
+        after: "The id of the last one you got, to get the ones after it.",
+      },
+      async run(kit, p, scope) {
+        const { by, rows: all } = await seen(kit, scope);
+        let rows = all;
+        if (p.done === "true" || p.done === "false") rows = rows.filter((r) => !!r.data.done === (p.done === "true"));
+        if (p.since) {
+          const since = /^\d+$/.test(p.since) ? Number(p.since) : Date.parse(p.since);
+          if (!Number.isNaN(since)) rows = rows.filter((r) => r.data.at > since);
+        }
+        const words = (p.q ?? "").toLowerCase().slice(0, 200).split(/\s+/).filter(Boolean);
+        if (words.length)
+          rows = rows.filter((r) => {
+            const text = [by.get(r.data.form)?.name ?? "", ...Object.entries(r.data.fields).flat()].join("\n").toLowerCase();
+            return words.every((w) => text.includes(w));
+          });
+        const total = rows.length;
+        if (p.after) {
+          const at = rows.findIndex((r) => r.key === p.after);
+          rows = at < 0 ? [] : rows.slice(at + 1);
+        }
+        const limit = Math.min(Math.max(Math.floor(Number(p.limit ?? 20)) || 20, 1), 50);
+        const page = rows.slice(0, limit);
+        return { total, submissions: page.map((r) => publicSubmission(r.key, r.data, by.get(r.data.form))), next: rows.length > limit ? page[page.length - 1].key : null };
+      },
+    },
+    submission: {
+      about: "One submission, by its id.",
+      params: { id: "The submission's id." },
+      async run(kit, p, scope) {
+        const { by, rows } = await seen(kit, scope);
+        const hit = p.id ? rows.find((r) => r.key === p.id) : undefined;
+        return { submission: hit ? publicSubmission(hit.key, hit.data, by.get(hit.data.form)) : null };
+      },
+    },
+  },
+};
+
 export default definePlugin({
   id: "forms",
-  version: "1.4.0",
+  version: "1.5.0",
   sdk: "1",
   name: "Forms",
   icon: "📬",
@@ -240,7 +313,8 @@ export default definePlugin({
   price: 0,
   tier: 2,
   unlisted: true,
-  permissions: ["hooks", "groups"],
+  permissions: ["hooks", "groups", "api"],
+  api,
   listing: {
     title: "Form Backend on WhatsApp: Submissions as Chats | Zelfred",
     description: "Point your website's form at Zelfred and get every submission as a WhatsApp message. File uploads included. Records kept on the web.",
