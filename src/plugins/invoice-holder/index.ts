@@ -609,7 +609,9 @@ async function autoMatch(kit: Kit, given?: Kept): Promise<"done" | "more" | "wai
     const row = byKey.get(lineId)!;
     const l = row.data;
     const by = byName.has(lineId) ? "name" : "amount";
-    await putLine(kit, row, { ...l, bill: billId, how: "auto", auto: { rule: RULE, by } });
+    // A new tie is a new question for the Makers, whatever was said of the one before it.
+    const { checked: _checked, ...rest } = l;
+    await putLine(kit, row, { ...rest, bill: billId, how: "auto", auto: { rule: RULE, by } });
     kit.count(`tie-by-${by}`);
     // Only a bill in no folder is filed by its account: a GST number, a label or the person's own choice wins.
     const book = statements.get(l.statement)?.book;
@@ -943,6 +945,16 @@ function checkable(kit: Kit, l: Line, bill: BillForMatch | null, own: string): b
   if (l.auto?.rule === RULE) return true;
   const f = fit(l, bill, own);
   return !!f && sureOf(f, notRound(l.amount));
+}
+
+/** A tie made alone that a person undid or moved was wrong, wherever they did it and whatever was said of it before. */
+async function tieWasWrong(kit: Kit, l: Line) {
+  if (l.how !== "auto" || !l.bill) return;
+  const b = await kit.store.get<Bill>("bills", l.bill);
+  const { checked, ...unchecked } = l;
+  if (!checkable(kit, unchecked, b && forMatch(kit, l.bill, b), (kit.person.currency ?? "INR") as string)) return;
+  const c = await checksNow(kit);
+  await kit.store.put("state", "checks", { rule: RULE, right: Math.max(0, c.right - (checked ? 1 : 0)), wrong: c.wrong + 1, run: 0 } satisfies Checks as unknown as Json);
 }
 
 /** The statements and their lines for the page: each open debit line with up to 3 bills that could be the one. */
@@ -1677,14 +1689,23 @@ export default definePlugin({
         const lines = bill ? (await keptSoFar(kit)).have : [];
         // Counted for the Makers: what became of a tie made alone, and whether the right bill was offered. The place is
         // worked out here, as the page showed it, never taken from the page.
-        if (l.bill && l.how === "auto" && l.bill !== bill) kit.count(bill ? "tie-moved" : "tie-undone");
+        if (l.bill && l.how === "auto" && l.bill !== bill) {
+          kit.count(bill ? "tie-moved" : "tie-undone");
+          await tieWasWrong(kit, l);
+        }
         if (bill && !l.bill) {
           const tied = new Set(lines.map((r) => r.data.bill).filter(Boolean));
           const free = (await kit.store.list<Bill>("bills")).filter((r) => !tied.has(r.key) && r.data.amount !== null && !r.data.aside).map((r) => forMatch(kit, r.key, r.data));
           const at = suggest(l, free, (kit.person.currency ?? "INR") as string).findIndex((x) => x.id === bill);
           kit.count(at < 0 ? "tied-by-hand" : `offer-${at + 1}-taken`);
         }
-        for (const o of lines) if (o.key !== id && o.data.bill === bill) await kit.store.put("lines", o.key, refuse(o.data) as unknown as Json);
+        for (const o of lines) {
+          if (o.key === id || o.data.bill !== bill) continue;
+          // Its bill was another payment's all along.
+          if (o.data.how === "auto") kit.count("tie-undone");
+          await tieWasWrong(kit, o.data);
+          await kit.store.put("lines", o.key, refuse(o.data) as unknown as Json);
+        }
         // A match undone, or moved to another bill, is never made again by Zelfred; tying it by hand takes that back.
         const was = l.bill && l.bill !== bill ? refuse(l) : l;
         const not = (was.not ?? []).filter((b) => b !== bill);

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import plugin, { type Bill, type Book, LEARN_SKIPS, weekday } from "..";
 import type { Json, MailRead } from "../../../sdk";
 import { createTestKit, mail, photo } from "../../../testing";
+import { type BillForMatch, fit, type Line, lineOf, RULE, sureOf } from "../statements";
 import { readWords } from "../words";
 
 type T = ReturnType<typeof createTestKit>;
@@ -1692,5 +1693,64 @@ describe("invoice-holder: how well payments are matched", () => {
     await t.act(plugin, "removeStatement", { id });
     await t.soon(plugin);
     expect(t.counted["tie-undone"]).toBeUndefined();
+  });
+
+  it("a match undone in the list, or whose bill went to another payment, is a wrong one, even if marked right before", async () => {
+    const t = await start();
+    for (const [n, a] of [[1, 1179.82], [2, 943.37], [3, 611.19]] as const) await bill(t, n, `${a} shop`);
+    await add(t, [pay(1, "X", 1179.82), pay(2, "Y", 943.37), pay(3, "Z", 611.19), pay(4, "W", 12.34)]);
+    const p = await page(t);
+    const line = (a: number) => p.lines.find((l) => l.amount === a)!;
+    for (const a of [1179.82, 943.37]) await t.act(plugin, "checkTie", { line: line(a).id, right: true });
+    expect((await page(t)).check).toMatchObject({ right: 2, wrong: 0, run: 2 });
+    await t.act(plugin, "tieLine", { line: line(1179.82).id, bill: null });
+    expect((await page(t)).check).toMatchObject({ right: 1, wrong: 1, run: 0 });
+    await t.act(plugin, "tieLine", { line: line(12.34).id, bill: line(943.37).bill });
+    expect((await page(t)).check).toMatchObject({ right: 0, wrong: 2, run: 0 });
+    // "No bill needed" says nothing about the match.
+    await t.act(plugin, "quietLine", { line: line(611.19).id });
+    expect((await page(t)).check).toMatchObject({ right: 0, wrong: 2, run: 0 });
+  });
+
+  it("a payment matched again after its bill was removed is asked about again", async () => {
+    const t = await start();
+    await bill(t, 1, "1179.82 shop");
+    await add(t, [pay(1, "X", 1179.82)]);
+    const was = (await page(t)).lines[0];
+    await t.act(plugin, "checkTie", { line: was.id, right: true });
+    expect((await page(t)).check.ids).toEqual([]);
+    await t.act(plugin, "remove", { id: was.bill! });
+    await bill(t, 2, "1179.82 other");
+    await add(t, [pay(2, "Y", 12.34)]);
+    const now = await page(t);
+    expect(now.lines.find((l) => l.id === was.id)!.bill).not.toBe(was.bill);
+    expect(now.check).toMatchObject({ ids: [was.id], right: 1 });
+  });
+
+  // Changed one of these on purpose? Raise RULE in statements.ts, so the Makers' count starts again, then change it here.
+  it("the rules for a tie made alone", () => {
+    const tie = (text: string, amount: number, date: string, b: Partial<BillForMatch> = {}, unique = false, line: Partial<Line> = {}) => {
+      const l = { ...lineOf({ date, text, amount, dir: "debit" }, "s")!, ...line };
+      const f = fit(l, { id: "b", amount: 1180, currency: "INR", date: "2026-11-10", due: null, names: ["airtel.in"], aside: false, ...b }, "INR");
+      return f ? (sureOf(f, unique) ? "sure" : "offer") : "no";
+    };
+    expect([
+      RULE,
+      tie("UPI-AIRTEL", 1180, "2026-11-10"),
+      tie("BIL/0042AIRTEL", 1180, "2026-11-10"),
+      tie("AIRTELPAYMENTS", 1180.4, "2026-11-13"),
+      tie("UPI-MYAIRTEL", 1180, "2026-11-10"),
+      tie("SHOP", 1180, "2026-11-10", {}, true),
+      tie("SHOP", 1180, "2026-11-10"),
+      tie("UPI-AIRTEL", 1180, "2026-11-14"),
+      tie("UPI-AIRTEL", 1180, "2026-11-30", { due: "2026-11-25" }),
+      tie("UPI-AIRTEL", 1180, "2026-12-03", { due: "2026-11-25" }),
+      tie("UPI-AIRTEL", 1200, "2026-11-10"),
+      tie("UPI-AIRTEL", 1170, "2026-11-10"),
+      tie("UPI-AIRTEL", 1180, "2026-12-26"),
+      tie("UPI-AIRTEL", 1180, "2026-10-30"),
+      tie("UPI-AIRTEL", 9000, "2026-11-10", { amount: 100, currency: "USD" }),
+      tie("UPI-AIRTEL", 1180, "2026-11-10", {}, false, { not: ["b"] }),
+    ]).toEqual([2, "sure", "sure", "sure", "offer", "sure", "offer", "offer", "sure", "offer", "offer", "no", "no", "no", "offer", "no"]);
   });
 });

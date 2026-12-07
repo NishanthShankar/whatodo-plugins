@@ -186,12 +186,13 @@ export function nameWords(names: string[]): string[] {
 
 /**
  * The rules for a tie made alone, by number. Raise it with any change to `fit` or `sureOf`: the Makers' count of right
- * and wrong ties is about one set of rules and starts again. 2: a name counts only from the start of a word.
+ * and wrong ties is about one set of rules and starts again. 2: a name counts only from the start of a word. The test
+ * "the rules for a tie made alone" fails when they change.
  */
 export const RULE = 2;
 
-/** A line names a seller: a word of theirs at the start of a word ("mart" is not in "smartworks"; a cut end is fine). */
-const naming = (words: string, w: string) => words.startsWith(w) || new RegExp(`[^a-z0-9]${w}`).test(words);
+/** A line names a seller: a word of theirs after anything but a letter ("mart" is not in "smartworks", "airtel" is in "0042AIRTEL"; a cut end is fine). */
+const naming = (words: string, w: string) => words.startsWith(w) || new RegExp(`[^a-z]${w}`).test(words);
 
 /** A line's words, gateway start stripped. */
 const lineWords = (text: string) => text.toLowerCase().replace(GATEWAY, " ");
