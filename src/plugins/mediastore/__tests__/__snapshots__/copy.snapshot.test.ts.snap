@@ -666,7 +666,7 @@ exports[`mediastore copy: moving a link > asking which group, and every answer 1
       "multiple": false,
       "open": false,
       "options": [
-        "MediaStore",
+        "MediaKeeper",
         "workouts",
         "Leave it here",
       ],
@@ -687,7 +687,7 @@ exports[`mediastore copy: moving a link > asking which group, and every answer 1
       "multiple": false,
       "open": false,
       "options": [
-        "MediaStore",
+        "MediaKeeper",
         "workouts",
         "Leave it here",
       ],
@@ -764,7 +764,7 @@ _find_ and _recent_ here look only through this group's links.",
     {
       "group": "recipes",
       "ref": null,
-      "text": "Moved to *MediaStore*.",
+      "text": "Moved to *MediaKeeper*.",
     },
     {
       "group": null,
@@ -997,7 +997,7 @@ exports[`mediastore copy: what the plugin says about itself > help, asked for in
     {
       "group": null,
       "ref": null,
-      "text": "*MediaStore*
+      "text": "*MediaKeeper*
 
 Send or forward a link and I keep it with its title and caption. Add a few words of your own in the same message if you like.
 
@@ -1016,7 +1016,7 @@ Everything is on app.zelfred.com too, with pictures and filters.",
     {
       "group": null,
       "ref": null,
-      "text": "*MediaStore*
+      "text": "*MediaKeeper*
 
 Send or forward a link and I keep it with its title and caption. Add a few words of your own in the same message if you like.
 
@@ -1039,8 +1039,8 @@ Everything is on app.zelfred.com too, with pictures and filters.",
 
 exports[`mediastore copy: what the plugin says about itself > welcome, help and group name 1`] = `
 {
-  "groupName": "🎬 MediaStore",
-  "help": "*MediaStore*
+  "groupName": "🎬 MediaKeeper",
+  "help": "*MediaKeeper*
 
 Send or forward a link and I keep it with its title and caption. Add a few words of your own in the same message if you like.
 
@@ -1055,7 +1055,7 @@ _new group recipes_ makes a WhatsApp group just for one kind of link
 _groups_ lists them, _close group recipes_ stops one
 
 Everything is on app.zelfred.com too, with pictures and filters.",
-  "welcome": "🎬 You've added *MediaStore*.
+  "welcome": "🎬 You've added *MediaKeeper*.
 
 Send or forward a link here: a YouTube video, a short, an Instagram reel. I'll keep it so you can find it later.
 

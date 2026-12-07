@@ -1,5 +1,5 @@
 /**
- * Everything MediaStore puts on WhatsApp: its welcome and help, every reply, every question,
+ * Everything MediaKeeper puts on WhatsApp: its welcome and help, every reply, every question,
  * every group name and every reaction. index.ts decides what to say; this file decides how.
  *
  * Each message is a list with one wording today (see src/copy.ts). A message takes its data
@@ -39,7 +39,9 @@ export const DONE = fixed("👍");
 /** The last option: the link stays where it is. */
 export const STAY = fixed("Leave it here");
 /** What the main group is called among the options. */
-export const MAIN_NAME = fixed("MediaStore");
+export const MAIN_NAME = fixed("MediaKeeper");
+/** What it was called until 1.8.0: a question asked before then still has it as an option. */
+export const OLD_MAIN_NAME = fixed("MediaStore");
 
 /** A saved link as a list shows it. */
 export interface Row {
@@ -79,11 +81,11 @@ function listing(title: string, { rows, more }: Listing): string {
 export const copy = {
   // ── What the plugin says about itself ──
   welcome: msg([
-    `🎬 You've added *MediaStore*.\n\nSend or forward a link here: a YouTube video, a short, an Instagram reel. I'll keep it so you can find it later.\n\nSend _${HELP}_ for more.`,
+    `🎬 You've added *MediaKeeper*.\n\nSend or forward a link here: a YouTube video, a short, an Instagram reel. I'll keep it so you can find it later.\n\nSend _${HELP}_ for more.`,
   ]),
   help: msg([
     [
-      "*MediaStore*",
+      "*MediaKeeper*",
       "",
       "Send or forward a link and I keep it with its title and caption. Add a few words of your own in the same message if you like.",
       "",
@@ -101,8 +103,8 @@ export const copy = {
     ].join("\n"),
   ]),
   /** The main group's name. */
-  groupName: msg(["🎬 MediaStore"]),
-  /** The fallback when a message is nothing MediaStore knows. */
+  groupName: msg(["🎬 MediaKeeper"]),
+  /** The fallback when a message is nothing MediaKeeper knows. */
   unsure: msg([`I didn't get that. Send a link to save it, or _${FIND}_ and a few words to look for one. Send _${HELP}_ for more.`]),
 
   // ── Saving ──
@@ -157,12 +159,12 @@ export const copy = {
   makingGroup: msg<{ name: string }>([({ name }) => `🎬 I'm making a WhatsApp group for *${name}*. Send its links there once it appears.`]),
   /** The WhatsApp group's name. index.ts cuts it to the 25 characters a group name can have. */
   groupTitle: msg<{ name: string }>([({ name }) => `🎬 ${name}`]),
-  /** The first message in a group MediaStore made. */
+  /** The first message in a group MediaKeeper made. */
   groupHello: msg<{ name: string }>([
     ({ name }) =>
       `🎬 This group is for your *${name}* links. Send or forward a link here and I'll keep it under ${name}.\n\n_${FIND}_ and _${RECENT}_ here look only through this group's links.`,
   ]),
-  /** Said in a group the person already had, when it becomes a MediaStore group. */
+  /** Said in a group the person already had, when it becomes a MediaKeeper group. */
   joinedGroup: msg<{ name: string }>([
     ({ name }) =>
       `🎬 I'm saving the links sent in this group now. Send or forward a YouTube video, a short or an Instagram reel here and I'll keep it under *${name}*.\n\n_${FIND}_ and a few words looks through this group's links.`,

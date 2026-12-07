@@ -168,7 +168,7 @@ describe("finding", () => {
     await t.intent(plugin, "what did I save lately", "recent");
     expect(t.sent[1].text).toContain("Latest");
     await t.intent(plugin, "how does this work", "help");
-    expect(t.sent[2].text).toContain("*MediaStore*");
+    expect(t.sent[2].text).toContain("*MediaKeeper*");
   });
 });
 
@@ -405,7 +405,7 @@ describe("helpers", () => {
     await t.message(plugin, "hmm ok");
     expect(t.unsures[0]).toMatch(/I didn't get that/);
     await t.message(plugin, "help");
-    expect(t.sent[0].text).toContain("*MediaStore*");
+    expect(t.sent[0].text).toContain("*MediaKeeper*");
   });
 });
 
@@ -476,7 +476,7 @@ describe("moving a link to another group", () => {
     expect(q.open).toBe(false);
     // From a group it can go back to the main one; where it is now is never offered.
     await t.message(plugin, "move this", ref, "recipes");
-    expect(moveAsk(t).options).toEqual(["MediaStore", "workouts", "Leave it here"]);
+    expect(moveAsk(t).options).toEqual(["MediaKeeper", "workouts", "Leave it here"]);
     expect(moveAsk(t).group).toBe("recipes");
     await t.answer(plugin, moveAsk(t).ref, 2);
     expect(items(t)[0].group).toBe("recipes");

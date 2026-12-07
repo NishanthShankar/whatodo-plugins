@@ -1,5 +1,5 @@
 /**
- * Every reply MediaStore can give, captured exactly. This file exists so the wording can be
+ * Every reply MediaKeeper can give, captured exactly. This file exists so the wording can be
  * moved or rewritten on purpose and never by accident: a change here is a change people see.
  */
 import { describe, expect, it } from "vitest";

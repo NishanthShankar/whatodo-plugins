@@ -1,10 +1,10 @@
-# 🎬 MediaStore
+# 🎬 MediaKeeper
 
-Forward a YouTube video, a short or an Instagram reel and it is kept with its title, caption and who posted it, so you can find it later with a few words. Lives in its own WhatsApp group, "🎬 MediaStore".
+Forward a YouTube video, a short or an Instagram reel and it is kept with its title, caption and who posted it, so you can find it later with a few words. Lives in its own WhatsApp group, "🎬 MediaKeeper".
 
 ## Commands
 
-Send these in the MediaStore group.
+Send these in the MediaKeeper group.
 
 | Message | What happens |
 |---|---|
@@ -22,7 +22,7 @@ Send these in the MediaStore group.
 | `close group recipes` | Closes that group. Its links stay saved. |
 | `help` | The command list. |
 
-A group you already have can be a MediaStore group too: add Zelfred to it, then pick MediaStore for it in your chat with Zelfred or on the web. `close group <its name>` stops the saving there without closing the chat.
+A group you already have can be a MediaKeeper group too: add Zelfred to it, then pick MediaKeeper for it in your chat with Zelfred or on the web. `close group <its name>` stops the saving there without closing the chat.
 
 On a link you sent (or on a single result the plugin posted):
 
@@ -41,7 +41,7 @@ A message can hold up to 3 links; each is saved. In one of your extra groups, li
 
 Anything else goes to Zelfred's intent model, so plain sentences work: "where is that pasta video I saved", "show me what I liked". Intents: `search`, `recent`, `liked`, `important`, `groups`, `new_group`, `move`, `undo`, `help`. No targets.
 
-The move question (the owner's decisions, 2026-11-18): asked as a poll when someone replies `move` to a link. It lists the open groups, and the main one, other than where the link is, and only those that both the person asking and the person who shared the link are part of (the person who added MediaStore is part of all; anyone else counts once they have written in a group). Last option "Leave it here". Only the person who asked decides; the poll is removed once they answer and one line says where it went. No groups in common gets a message, not a poll.
+The move question (the owner's decisions, 2026-11-18): asked as a poll when someone replies `move` to a link. It lists the open groups, and the main one, other than where the link is, and only those that both the person asking and the person who shared the link are part of (the person who added MediaKeeper is part of all; anyone else counts once they have written in a group). Last option "Leave it here". Only the person who asked decides; the poll is removed once they answer and one line says where it went. No groups in common gets a message, not a poll.
 
 Search is plain word matching, weighted: your note first, then the title, who posted it, the site and group, then the caption. A link must match as many of your words as the best match does. It costs nothing to run.
 
@@ -69,7 +69,7 @@ Actions: `setLiked { id, on }`, `setImportant { id, on }`, `setNote { id, note }
 
 Permissions: `links`, `groups`, `members` and `api` (the API is private for now, see the end of this page).
 
-A MediaStore group can be shared: anyone you add to it can send links, search, mark and remove, and can read everything the plugin posts there. Each link keeps the WhatsApp name of who sent it.
+A MediaKeeper group can be shared: anyone you add to it can send links, search, mark and remove, and can read everything the plugin posts there. Each link keeps the WhatsApp name of who sent it.
 
 Reads only the messages in its own groups (from everyone in them), its own stored data, and the person's time zone and name. When you send a link, Zelfred's servers open that link's public page, the way a link preview does, and hand the plugin its title, caption, who posted it, length and picture address. The site sees a request from Zelfred, not from you. Nothing behind a login is read, and nothing of what is said or shown in a video.
 
@@ -77,7 +77,7 @@ Stores each link with those details and your own note. Pictures are not stored, 
 
 ## For your other systems (private for now)
 
-On the MediaStore page, under Settings, you can make a key and add a callback address.
+On the MediaKeeper page, under Settings, you can make a key and add a callback address.
 
 - **Read:** `GET /api/v1/mediastore/links` with `Authorization: Bearer <key>`. Parameters: `q`, `group` (a key, a name or `main`), `liked`, `important`, `since`, `limit` (up to 100) and `after` (the last id you got). Also `link?id=` and `groups`.
 - **Be told:** `link.added`, `link.updated`, `link.moved`, `link.deleted`, `group.added`, `group.closed`. Each call is a signed POST with `{ id, event, plugin, at, data }`.

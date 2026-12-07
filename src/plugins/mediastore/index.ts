@@ -1,9 +1,9 @@
 import { definePlugin, type ApiDef, type Json, type Kit, type Link, type Sender } from "../../sdk";
-import { copy, DONE, MAIN_NAME, SAVED, STAY, type Row } from "./copy";
+import { copy, DONE, MAIN_NAME, OLD_MAIN_NAME, SAVED, STAY, type Row } from "./copy";
 import { rank, type Searchable } from "./search";
 
 /**
- * MediaStore: forward a link (a YouTube video or short, an Instagram reel, anything) and it is
+ * MediaKeeper (the id stays "mediastore", its name until 1.8.0): forward a link (a YouTube video or short, an Instagram reel, anything) and it is
  * kept with its title, caption and who posted it, so it can be found later by what it's about.
  *
  * Storage
@@ -525,7 +525,7 @@ async function sawIn(kit: Kit, group: string | null, sender: Sender | undefined)
 /**
  * The groups a link can be moved to by this person: open groups (and the main one) other than
  * where it is now, that both they and whoever shared the link are part of. The person who
- * added MediaStore is part of all of them; anyone else counts once they have written there.
+ * added MediaKeeper is part of all of them; anyone else counts once they have written there.
  */
 async function moveTargets(kit: Kit, rows: { id: string; item: Item }[], sender: Sender): Promise<{ key: string | null; name: string }[]> {
   const now = rows[0].item.group ?? null;
@@ -586,9 +586,9 @@ async function onReply(kit: Kit, ids: string[], text: string, lower: string, sen
 
 export default definePlugin({
   id: "mediastore",
-  version: "1.7.2",
+  version: "1.8.0",
   sdk: "1",
-  name: "MediaStore",
+  name: "MediaKeeper",
   icon: "🎬",
   tagline: "Forward reels and videos. Find them again by what they're about.",
   description:
@@ -645,7 +645,7 @@ export default definePlugin({
     if (!isMoveRef(ref) || !event.sender || event.sender.id !== ref.by) return;
     kit.close(ref as unknown as Json);
     if (event.option === STAY) return;
-    const key = event.option === MAIN_NAME ? null : ((await kit.store.list<Category>("groups")).find((g) => !g.data.closed && g.data.name === event.option)?.key ?? undefined);
+    const key = event.option === MAIN_NAME || event.option === OLD_MAIN_NAME ? null : ((await kit.store.list<Category>("groups")).find((g) => !g.data.closed && g.data.name === event.option)?.key ?? undefined);
     if (key === undefined) return kit.send(copy.groupGone());
     let moved = 0;
     for (const id of ref.move) {
@@ -654,7 +654,7 @@ export default definePlugin({
       await save(kit, id, { ...item, group: key });
       moved++;
     }
-    kit.send(moved ? copy.moved({ name: event.option }) : copy.linkGone());
+    kit.send(moved ? copy.moved({ name: key === null ? MAIN_NAME : event.option }) : copy.linkGone());
   },
 
   async onReaction(event, kit) {

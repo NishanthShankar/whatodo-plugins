@@ -1,4 +1,11 @@
-# Changelog: MediaStore
+# Changelog: MediaKeeper
+
+Called MediaStore until 1.8.0. The id is still `mediastore`.
+
+## [1.8.0] - 2026-12-07
+
+### Changed
+- The app is called MediaKeeper. Everything you saved, its groups and every command stay as they were. New groups are called "🎬 MediaKeeper".
 
 ## [1.7.2] - 2026-11-25
 
