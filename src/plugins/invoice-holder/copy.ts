@@ -128,6 +128,8 @@ export const copy = {
   otherFile: msg(["Sorry, I can't read that kind of file, so I left it in this chat. I can read a bill as a photo or a PDF, and a statement as a CSV or Excel file."]),
   /** A bill's PDF that could not be kept: said, so nobody thinks it was. */
   pdfMissing: msg(["Sorry, that PDF didn't reach me, so I don't have it. Please send it again."]),
+  photoMissing: msg(["Sorry, that photo didn't reach me, so I don't have it. Please send it again."]),
+  photoTooBig: msg(["Sorry, that photo is too big for me, so I haven't kept it. I can take one of up to 8 MB."]),
   pdfTooBig: msg(["Sorry, that PDF is too big for me, so I haven't kept it. I can take one of up to 8 MB, or a photo of the bill."]),
   statementLocked: msg([
     `Sorry, I can't open an Excel file that is locked with a password, so I left it in this chat. If your bank also gives the statement as a PDF, add that on your page and type its password there: ${STATEMENTS_PAGE}. Or send me a copy of this one without the password.`,

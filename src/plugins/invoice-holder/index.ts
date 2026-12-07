@@ -1248,6 +1248,8 @@ export default definePlugin({
       if (!event.text.trim()) return;
     } else if (event.statement) {
       const st = event.statement;
+      if (st.problem === "photo-missing") return kit.send(copy.photoMissing());
+      if (st.problem === "photo-too-big") return kit.send(copy.photoTooBig());
       if (st.problem === "pdf-missing") return kit.send(copy.pdfMissing());
       if (st.problem === "pdf-too-big") return kit.send(copy.pdfTooBig());
       if (st.problem === "locked") return kit.send(copy.statementLocked());
