@@ -161,6 +161,8 @@ async function publicLink(kit: Kit, id: string, item: Item, names?: Map<string, 
     image: item.image,
     seconds: item.seconds,
     note: item.note,
+    /** The note is the owner's own words, as far as is known (kept since 1.8.0). */
+    noteOwner: !!item.note && !!item.noteOwner,
     group,
     liked: !!item.liked,
     important: !!item.important,
