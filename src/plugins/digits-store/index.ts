@@ -541,7 +541,7 @@ async function countUp(kit: Kit, label: Row<Label>): Promise<void> {
 
 export default definePlugin({
   id: "digits-store",
-  version: "1.7.1",
+  version: "1.7.2",
   sdk: "1",
   name: "NumberKeeper",
   icon: "🔢",

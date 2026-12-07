@@ -69,6 +69,12 @@ describe("primary lessons set off by what the person does", () => {
     expect(cards(t)).not.toContain("dates");
   });
 
+  it("counts after gym 1, gym 2, gym 3, as help and the group's description say", async () => {
+    const t = fresh();
+    for (const m of ["gym 1", "gym 2", "gym 3", "gym"]) await t.message(digits, m);
+    expect(t.sent.filter((s) => !s.card).at(-1)!.text).toBe('*Gym*: 4 now. To start again, send "gym 0".');
+  });
+
   it("says, once, how to start a count again", async () => {
     const t = fresh();
     for (const m of ["gym 12", "gym 13", "gym 14", "gym"]) await t.message(digits, m);

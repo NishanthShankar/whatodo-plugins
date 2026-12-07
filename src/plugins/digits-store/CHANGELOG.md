@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.7.2] - 2026-12-06
+
+### Changed
+
+- Help and the group's description show how to count (gym 1, gym 2, gym 3, then gym alone adds 1). Help says a date like car insurance is told a week before and on the day, and its example for taking one out is "remove weight 89.5". The group's description says "from me", not "from Zelfred", for groups made from now on.
+
 ## [1.7.1] - 2026-12-06
 
 ### Fixed

@@ -12,10 +12,10 @@ exports[`digits copy 1`] = `
   "groupInfo": "A number with a word for what it is: car MH 12 AB 1234
 Ask with the word and a question mark: car?
 A date with a word: car insurance 3 June
-Once a number goes up one at a time: gym adds one, gym 0 starts again
+To count: send gym 1, gym 2, gym 3. After that, gym alone adds 1, and gym 0 starts again
 
-👍 from Zelfred: kept
-🔒 from Zelfred: kept, and hidden
+👍 from me: kept
+🔒 from me: kept, and hidden
 ❌ from you on a message: taken out
 
 Words: list, undo, history weight, remove weight, help",
@@ -28,12 +28,12 @@ Send a number with a word for what it is, in your own words. A few ready-made on
 • _weight 89.5_: kept, with the ones before it
 • _waist 34 hips 39_: 2 kept at once
 • _weight?_: the latest, with the first
-• _car insurance 3 June_: a date, said on the day
-• _gym_, once gym goes up one at a time: adds one. _gym 0_ starts again
+• _car insurance 3 June_: a date. I say so a week before, and on the day
+• _gym_, after _gym 1_, _gym 2_, _gym 3_: adds 1. _gym 0_ starts again
 • _history weight_: every one, newest first
 • _list_: everything I keep
 • _undo_: takes the last one out
-• _remove weight 72.4_: takes that one out
+• _remove weight 89.5_: takes that one out
 • _remove weight_: takes weight out, with all of it
 
 A photo sent with its number is kept with it. To change one, reply to your message with the right number, or react ❌ to take it out.

@@ -23,7 +23,7 @@ export const LIST = fixed("list");
 export const UNDO = fixed("undo");
 export const HISTORY_EXAMPLE = fixed("history weight");
 export const REMOVE_EXAMPLE = fixed("remove weight");
-export const REMOVE_ONE_EXAMPLE = fixed("remove weight 72.4");
+export const REMOVE_ONE_EXAMPLE = fixed("remove weight 89.5");
 /** Where the page lives. The address is sent plain until a plugin can send a link that signs people in. */
 export const PAGE = fixed("app.zelfred.com/plugins/digits-store");
 
@@ -88,10 +88,10 @@ export const copy = {
       `A number with a word for what it is: ${EXAMPLE_OPEN}`,
       "Ask with the word and a question mark: car?",
       `A date with a word: ${EXAMPLE_DATE}`,
-      "Once a number goes up one at a time: gym adds one, gym 0 starts again",
+      "To count: send gym 1, gym 2, gym 3. After that, gym alone adds 1, and gym 0 starts again",
       "",
-      "👍 from Zelfred: kept",
-      "🔒 from Zelfred: kept, and hidden",
+      "👍 from me: kept",
+      "🔒 from me: kept, and hidden",
       "❌ from you on a message: taken out",
       "",
       "Words: list, undo, history weight, remove weight, help",
@@ -108,8 +108,8 @@ export const copy = {
       `• _${EXAMPLE_WEIGHT}_: kept, with the ones before it`,
       `• _${EXAMPLE_SEVERAL}_: 2 kept at once`,
       `• _${EXAMPLE_ASK}_: the latest, with the first`,
-      `• _${EXAMPLE_DATE}_: a date, said on the day`,
-      "• _gym_, once gym goes up one at a time: adds one. _gym 0_ starts again",
+      `• _${EXAMPLE_DATE}_: a date. I say so a week before, and on the day`,
+      "• _gym_, after _gym 1_, _gym 2_, _gym 3_: adds 1. _gym 0_ starts again",
       `• _${HISTORY_EXAMPLE}_: every one, newest first`,
       `• _${LIST}_: everything I keep`,
       `• _${UNDO}_: takes the last one out`,
