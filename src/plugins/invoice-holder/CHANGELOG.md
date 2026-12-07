@@ -2,7 +2,7 @@
 
 All notable changes to this plugin. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.20.0] - 2026-12-07
 
 ### Fixed
 - A statement sent in WhatsApp is deleted from the chat only once its payments are kept or held. One that isn't kept, because no payments were found in it or too many wait for the one answer, stays in the chat.
