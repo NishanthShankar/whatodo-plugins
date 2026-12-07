@@ -1631,7 +1631,7 @@ describe("invoice-holder: files I can't read", () => {
 });
 
 describe("invoice-holder: how well payments are matched", () => {
-  const pdf = (id: string) => ({ id, type: "application/pdf" as const, size: 9000 });
+  const pdf = (id: string, read: Partial<MailRead>) => ({ id, type: "application/pdf" as const, size: 9000, read: { state: "read" as const, ...read } });
   const pay = (n: number, text: string, amount: number, date = "2026-11-30") => ({ date, text, amount, dir: "debit" as const, key: n.toString(16).padStart(64, "0") });
   type T = ReturnType<typeof createTestKit>;
   type Page = { lines: { id: string; bill: string | null; amount: number; maybe: { id: string }[] }[]; check: { ids: string[]; right: number; wrong: number; run: number } };
