@@ -29,6 +29,7 @@ export const NO_NOTE = ["no", "nope", "none", "nothing", "no note", "no notes", 
 /** On a bill that is kept and not yet filed. */
 export const KEPT = fixed("👍");
 /** BillKeeper's page, opened on Statements (the owner, 2026-12-03: "add the link"). */
+const PAGE = "app.zelfred.com/plugins/invoice-holder";
 export const STATEMENTS_PAGE = "app.zelfred.com/plugins/invoice-holder?view=statements";
 
 /** The two answers to the yes for statements sent in WhatsApp, in this order (the vote is read by its place). */
@@ -105,7 +106,7 @@ export const copy = {
     ({ count }) => `I'm already holding ${count} ${count === 1 ? "statement" : "statements"} for your answer, so I took nothing from this one and left it in this chat. Please answer the question above. If it's a yes, send this one again after.`,
   ]),
   statementsLastChance: msg<{ count: number }>([
-    ({ count }) => `Last chance: I'm still holding the payments from ${count === 1 ? "the statement" : `${count} statements`} you sent. Answer the question above by tomorrow, or I'll drop them.`,
+    ({ count }) => `Last chance: I'm still holding the payments from ${count === 1 ? "the statement" : `${count} statements`} you sent. Answer the question above by tomorrow, or turn it on in Settings on your page, or I'll drop them: ${PAGE}`,
   ]),
   statementsNo: msg(["Understood. I've dropped those payments and won't read statements sent here. You can change that on your page, in Settings."]),
   statementsGone: msg(["Thank you. The payments I was holding are gone, so send that statement again and I'll keep its payments."]),
@@ -123,6 +124,9 @@ export const copy = {
   ]),
   /** A document that is neither a bill's PDF nor a statement I read. At most once a day. */
   otherFile: msg(["Sorry, I can't read that kind of file, so I left it in this chat. I can read a bill as a photo or a PDF, and a statement as a CSV or Excel file."]),
+  /** A bill's PDF that could not be kept: said, so nobody thinks it was. */
+  pdfMissing: msg(["Sorry, that PDF didn't reach me, so I don't have it. Please send it again."]),
+  pdfTooBig: msg(["Sorry, that PDF is too big for me, so I haven't kept it. I can take one of up to 8 MB."]),
   statementLocked: msg([
     `Sorry, I can't open an Excel file that is locked with a password, so I left it in this chat. If your bank also gives the statement as a PDF, add that on your page and type its password there: ${STATEMENTS_PAGE}. Or send me a copy of this one without the password.`,
   ]),

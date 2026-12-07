@@ -1611,8 +1611,8 @@ describe("invoice-holder: statements switched off and on, on the page", () => {
 describe("invoice-holder: files I can't read", () => {
   it("says why, keeps nothing and asks nothing; another kind of file is mentioned once a day", async () => {
     const t = createTestKit({ today: "2026-11-30", hour: 10 });
-    const send = (problem: "other" | "locked" | "too-big" | "missing") => t.message(plugin, "", null, null, undefined, undefined, { statement: { ask: true, name: null, rows: [], deleting: false, problem } });
-    for (const [problem, said] of [["locked", /locked with a password/], ["too-big", /too big/], ["missing", /didn't reach me/], ["other", /can't read that kind of file/]] as const) {
+    const send = (problem: "other" | "locked" | "too-big" | "missing" | "pdf-missing" | "pdf-too-big") => t.message(plugin, "", null, null, undefined, undefined, { statement: { ask: true, name: null, rows: [], deleting: false, problem } });
+    for (const [problem, said] of [["pdf-missing", /PDF didn't reach me/], ["pdf-too-big", /PDF is too big/], ["locked", /locked with a password/], ["too-big", /too big/], ["missing", /didn't reach me/], ["other", /can't read that kind of file/]] as const) {
       await send(problem);
       expect(t.sent.at(-1)!.text).toMatch(said);
     }
@@ -1622,6 +1622,9 @@ describe("invoice-holder: files I can't read", () => {
     t.setToday("2026-12-01");
     await send("other");
     expect(t.sent).toHaveLength(n + 1);
+    // Words sent with it are an ordinary message: "folders" lists them.
+    await t.message(plugin, "folders", null, null, undefined, undefined, { statement: { ask: true, name: null, rows: [], deleting: false, problem: "other" } });
+    expect(t.sent.at(-1)!.text).toMatch(/folders/i);
     expect(t.asked).toHaveLength(0);
     expect(Object.keys(t.dump()).filter((k) => !k.startsWith("state/"))).toEqual([]);
   });

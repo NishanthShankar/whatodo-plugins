@@ -1239,14 +1239,17 @@ export default definePlugin({
 
   async onMessage(event, kit) {
     // A statement sent in the group (SDK 1.42.0): read by Zelfred, masked payments only, the file never here.
-    if (event.statement) {
-      const st = event.statement;
-      if (st.problem === "other") {
-        // Said once a day: someone sending a dozen papers needs telling once.
-        if ((await kit.store.get<string>("state", "otherFile")) === kit.today) return;
+    if (event.statement?.problem === "other") {
+      // Said once a day: someone sending a dozen papers needs telling once. Words sent with it are read below.
+      if ((await kit.store.get<string>("state", "otherFile")) !== kit.today) {
         await kit.store.put("state", "otherFile", kit.today);
-        return kit.send(copy.otherFile());
+        kit.send(copy.otherFile());
       }
+      if (!event.text.trim()) return;
+    } else if (event.statement) {
+      const st = event.statement;
+      if (st.problem === "pdf-missing") return kit.send(copy.pdfMissing());
+      if (st.problem === "pdf-too-big") return kit.send(copy.pdfTooBig());
       if (st.problem === "locked") return kit.send(copy.statementLocked());
       if (st.problem === "too-big") return kit.send(copy.statementTooBig());
       if (st.problem === "missing") return kit.send(copy.statementMissing());
