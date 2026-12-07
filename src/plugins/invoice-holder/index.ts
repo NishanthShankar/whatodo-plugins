@@ -1,6 +1,6 @@
 import { definePlugin, type Json, type Kit, type MailEvent, type Photo, type Sender } from "../../sdk";
 import { ASIDE_DAYS, BOOK_EMOJI, BOOKS, BOOKS_TOO, MAIL_SUMMARY_MANY, MAIL_SUMMARY_ONE, NO_NOTE, copy, KEPT, money, NEVER_A_BOOK, type BookLine } from "./copy";
-import { compareFiles, type Days, fit, leaveOut, lineOf, mask, names, notRound, payeeWord, refuse, REIMBURSEMENT, RULE, SALARY, sureOf, type BillForMatch, type Line, type Role, type Skip, type Statement } from "./statements";
+import { compareFiles, type Days, fit, groupsOf, leaveOut, lineOf, mask, names, notRound, payeeWord, refuse, REIMBURSEMENT, RULE, SALARY, sureOf, type BillForMatch, type Line, type Role, type Skip, type Statement } from "./statements";
 import { bare, cleanGst, cleanName, CURRENCIES, MAX_NAME, MAX_NOTE, oneEmoji, readWords, type Currency } from "./words";
 
 /**
@@ -546,7 +546,6 @@ interface Alike {
   statement: string | null;
   source: Statement["source"];
   name: string | null;
-  account: string | null;
   at: number;
   lines: Line[];
 }
@@ -686,30 +685,34 @@ async function promise(kit: Kit, p: Promised) {
 }
 
 /**
- * Which of a file's new payments to keep. Compared with each account kept so far: if one is this file's own, the payments
- * that agree with it are left out; if none can be told, those the same in date, amount and text as any kept one, leaving
- * out accounts that are surely others.
+ * Which of a file's new payments to keep. Compared with each account kept so far. Every one found to be this file's own
+ * counts (months added one by one share no days, so they are apart until a longer file joins them): the payments that
+ * agree by date and amount are set aside. What is left is compared with the accounts that can't be told, by date, amount
+ * and text. Accounts that are surely others are left out of it.
  */
 function sift(all: Kept, file: Line[], fresh: Line[]) {
-  const accountOf = new Map(all.statements.map((s) => [s.key, s.data.account ?? s.key]));
-  const accounts = new Map<string, { days: Days; lines: Line[] }>();
+  const groupOf = groupsOf(all.statements);
+  const groups = new Map<string, { first: string; days: Days; lines: Line[] }>();
   for (const s of all.statements) {
-    const a = accounts.get(accountOf.get(s.key)!) ?? { days: [], lines: [] };
+    const g = groups.get(groupOf.get(s.key)!) ?? { first: s.key, days: [], lines: [] };
     const [from, to] = [s.data.first ?? s.data.from, s.data.last ?? s.data.to];
-    if (from && to) a.days.push({ from, to });
-    accounts.set(accountOf.get(s.key)!, a);
+    if (from && to) g.days.push({ from, to });
+    groups.set(groupOf.get(s.key)!, g);
   }
-  for (const l of [...all.have.map((r) => r.data), ...all.coming]) accounts.get(accountOf.get(l.statement) ?? "")?.lines.push(l);
-  let own: { id: string; score: number } | null = null;
+  for (const l of [...all.have.map((r) => r.data), ...all.coming]) groups.get(groupOf.get(l.statement) ?? "")?.lines.push(l);
+  const accounts: string[] = [];
+  const own: Line[] = [];
   const unsure: Line[] = [];
-  for (const [id, a] of accounts) {
-    const c = compareFiles(file, a.lines, a.days);
-    if (c.verdict === "same" && c.score > (own?.score ?? 0)) own = { id, score: c.score };
-    if (c.verdict === "unsure") for (const l of a.lines) unsure.push(l);
+  for (const g of groups.values()) {
+    const { verdict } = compareFiles(file, g.lines, g.days);
+    if (verdict === "same") accounts.push(g.first);
+    if (verdict !== "different") for (const l of g.lines) (verdict === "same" ? own : unsure).push(l);
   }
   const isNew = new Set(fresh);
   const repeats = file.filter((l) => !isNew.has(l));
-  return { account: own?.id ?? null, ...leaveOut(fresh, repeats, own ? accounts.get(own.id)!.lines : unsure, !!own) };
+  const a = leaveOut(fresh, repeats, own, true);
+  const b = leaveOut(a.keep, repeats, unsure, false);
+  return { accounts, keep: b.keep, alike: [...a.alike, ...b.alike] };
 }
 
 /** Payments of these statements that still want a bill. */
@@ -728,17 +731,17 @@ async function keepStatement(kit: Kit, source: Statement["source"], rawName: unk
   if (!all.length) return null;
   const fresh = all.filter((l) => !l.key || !seen.has(l.key));
   if (!fresh.length) return { id: null, kept: 0, again: all.length, left: 0, open: 0, more: false };
-  const { account, keep: lines, alike } = sift(all0, all, fresh);
+  const { accounts, keep: lines, alike } = sift(all0, all, fresh);
   for (const l of fresh) if (l.key) seen.add(l.key);
   const again = all.length - fresh.length;
   // A bank export is often named with the account number: masked like a line.
   const name = typeof rawName === "string" ? mask(rawName).slice(0, 80) || null : null;
-  const aside = { batch: id, statement: lines.length ? id : null, source, name, account, at: kit.now };
+  const aside = { batch: id, statement: lines.length ? id : null, source, name, at: kit.now };
   for (let i = 0; i < alike.length; i += PART) await kit.store.put("alike", `${id}-${i / PART}`, { ...aside, lines: alike.slice(i, i + PART) } satisfies Alike as unknown as Json);
   if (!lines.length) return { id: null, kept: 0, again, left: alike.length, open: 0, more: false };
   const dates = lines.map((l) => l.date).sort();
   const days = all.map((l) => l.date).sort();
-  const st: Statement = { v: 1, source, name, at: kit.now, by: kit.person.id ?? null, book: null, from: dates[0], to: dates[dates.length - 1], count: lines.length, first: days[0], last: days[days.length - 1], ...(account ? { account } : {}) };
+  const st: Statement = { v: 1, source, name, at: kit.now, by: kit.person.id ?? null, book: null, from: dates[0], to: dates[dates.length - 1], count: lines.length, first: days[0], last: days[days.length - 1], ...(accounts.length ? { accounts } : {}) };
   all0.statements.push({ key: id, data: st });
   // What fits in this call is added now; the rest waits in parts, and matching with it (onSoon).
   const now = lines.slice(0, Math.max(0, all0.room));
@@ -944,7 +947,6 @@ function notFound(kit: Kit) {
 async function removeFrom(kit: Kit, way: "page" | "whatsapp") {
   const going = (await kit.store.list<Statement>("statements")).filter((r) => r.data.source === way && !r.data.removing);
   for (const r of going) await kit.store.put("statements", r.key, { ...r.data, removing: true } as unknown as Json);
-  for (const r of await kit.store.list<Alike>("alike")) if (r.data.source === way) await kit.store.delete("alike", r.key);
   if (going.length) soon(kit, { kind: "remove", id: going[0].key });
 }
 
@@ -1673,6 +1675,8 @@ export default definePlugin({
     const polled = event.from === "poll";
     if (event.answer === "no") {
       if (event.way === "whatsapp") await dropHeld(kit);
+      // What was set aside is not yet kept, so a no lets it go, whatever happens to the rest.
+      for (const r of await kit.store.list<Alike>("alike")) if (r.data.source === event.way) await kit.store.delete("alike", r.key);
       if (event.kept === "remove") await removeFrom(kit, event.way);
       // Changed on the page, the page shows it: nothing is said in WhatsApp.
       if (polled) kit.send(copy.statementsNo());
@@ -1759,8 +1763,8 @@ export default definePlugin({
         const id = was && !was.removing ? a.statement! : kit.id();
         const days = [...lines.map((l) => l.date), ...(was && !was.removing ? [was.from, was.to] : [])].filter((d): d is string => !!d).sort();
         const [from, to] = [days[0], days[days.length - 1]];
-        // Kept after all, so it is not the account they were taken for.
-        const { account: _account, ...st } = was && !was.removing ? was : ({ v: 1, source: a.source, name: a.name, at: kit.now, by: kit.person.id ?? null, book: null, count: 0, from, to, first: from, last: to } as Statement);
+        // Kept after all, so it is not of the accounts it was taken for.
+        const { accounts: _accounts, ...st } = was && !was.removing ? was : ({ v: 1, source: a.source, name: a.name, at: kit.now, by: kit.person.id ?? null, book: null, count: 0, from, to, first: from, last: to } as Statement);
         await kit.store.put("statements", id, { ...st, from, to, count: st.count + lines.length } as unknown as Json);
         for (const r of parts) {
           await kit.store.put("rest", `${id}-again-${r.key}`, { statement: id, lines: r.data.lines.map((l) => ({ ...l, statement: id })) } satisfies Rest as unknown as Json);

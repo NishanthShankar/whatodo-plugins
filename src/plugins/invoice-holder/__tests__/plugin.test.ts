@@ -1803,6 +1803,42 @@ describe("invoice-holder: one payment from two files", () => {
     expect(await add(t, [...month(100, 10, "POS"), ...month(300, 11, "POS"), ...month(700, 12, "POS")])).toMatchObject({ kept: 20, left: 40 });
   });
 
+  it("months added one by one, then one file of them all: every month is known, and they are one account from then on", async () => {
+    const t = await start();
+    for (const m of [9, 10, 11]) await add(t, month(m * 100, m));
+    const year = (words: string) => [9, 10, 11].flatMap((m) => month(m * 100, m, words));
+    expect(await add(t, [...year("POS"), pay(1, "NEW", 7, 12)])).toMatchObject({ kept: 1, left: 60 });
+    expect(await add(t, year("NEFT"))).toMatchObject({ kept: 0, left: 60 });
+    // Kept after all: the joins go with it, and the months stand alone again.
+    const [a] = (await page(t)).alike.filter((x) => x.count === 60);
+    const joined = () => Object.entries(t.dump()).filter(([k, v]) => k.startsWith("statements/") && (v as { accounts?: string[] }).accounts).length;
+    expect(joined()).toBe(1);
+    await t.act(plugin, "keepAlike", { id: a.id });
+    expect(joined()).toBe(0);
+  });
+
+  it("a month too small to tell beside one that is known: its payments are found by their words", async () => {
+    const t = await start();
+    const small = () => [1, 2, 3, 4].map((d) => pay(d, `CHAI ${d}`, 20 + d, 10));
+    await add(t, small());
+    await add(t, month(100, 11));
+    expect(await add(t, [...small(), ...month(100, 11, "POS")])).toMatchObject({ kept: 0, left: 24 });
+  });
+
+  it("any no lets go of what was set aside that way, also when the kept payments stay", async () => {
+    const t = await start();
+    await add(t, month(100));
+    await add(t, month(100, 11, "POS"));
+    const [a] = (await page(t)).alike;
+    await t.consent(plugin, "whatsapp", "no", { kept: "keep" });
+    expect((await page(t)).alike).toHaveLength(1);
+    await t.consent(plugin, "page", "no", { kept: "keep" });
+    await t.act(plugin, "keepAlike", { id: a.id });
+    await t.soon(plugin);
+    const p = await page(t);
+    expect([p.alike.length, p.lines.length]).toEqual([0, 20]);
+  });
+
   it("two equal payments in a file, one of them kept by its key: the other is new", async () => {
     const t = await start();
     const rows = month(100);

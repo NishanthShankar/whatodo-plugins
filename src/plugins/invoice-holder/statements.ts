@@ -27,8 +27,11 @@ export interface Statement {
   /** The file's own first and last payment, newly kept or not: the days it can speak for. Unset before 1.20.0. */
   first?: string;
   last?: string;
-  /** The first statement found to be of the same account (`compareFiles`), so a year of files is one account. */
-  account?: string;
+  /**
+   * Earlier statements found to be of the same account when this one came (`compareFiles`), one from each group. Groups
+   * are worked out from these lists (`groupsOf`), so dropping this one's list undoes all it joined.
+   */
+  accounts?: string[];
   /** Being removed, in parts: shown nowhere, matched to nothing. */
   removing?: boolean;
 }
@@ -110,6 +113,22 @@ export function tally<T>(items: T[], key: (x: T) => string): Map<string, number>
   return m;
 }
 
+/** Which group of one account each statement is in, named by one of its ids, from the lists kept on them. */
+export function groupsOf(statements: { key: string; data: { accounts?: string[] } }[]): Map<string, string> {
+  const up = new Map<string, string>();
+  const root = (id: string): string => {
+    let r = id;
+    while (up.has(r)) r = up.get(r)!;
+    return r;
+  };
+  for (const s of statements)
+    for (const a of s.data.accounts ?? []) {
+      const [x, y] = [root(s.key), root(a)];
+      if (x !== y) up.set(x, y);
+    }
+  return new Map(statements.map((s) => [s.key, root(s.key)]));
+}
+
 /** The days a kept account's files cover. */
 export type Days = { from: string; to: string }[];
 /** Fewer payments than this on either side say nothing about whose account it is. */
@@ -142,8 +161,11 @@ export function compareFiles(file: Paid[], account: Paid[], days: Days): { verdi
  */
 export function leaveOut(fresh: Line[], repeats: Line[], kept: Line[], known: boolean): { keep: Line[]; alike: Line[] } {
   const key = (l: Line) => (known ? paidKey(l) : `${paidKey(l)}|${l.text}`);
-  const left = tally(known ? kept : kept.filter((l) => l.text), key);
-  for (const r of repeats) if (left.has(key(r))) left.set(key(r), left.get(key(r))! - 1);
+  const again = new Set(repeats.map((l) => l.key).filter(Boolean));
+  const left = tally(kept.filter((l) => (known || l.text) && !(l.key && again.has(l.key))), key);
+  // A repeat known from what was set aside, not from a kept payment: the kept one it looked like is spoken for.
+  const byKey = new Set(kept.map((l) => l.key).filter(Boolean));
+  for (const r of repeats) if (!byKey.has(r.key) && (left.get(key(r)) ?? 0) > 0) left.set(key(r), left.get(key(r))! - 1);
   const keep: Line[] = [];
   const alike: Line[] = [];
   for (const l of fresh) {
