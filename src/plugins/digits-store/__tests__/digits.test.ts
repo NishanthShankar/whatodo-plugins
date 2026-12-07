@@ -1,8 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import digits, { MAX_LABELS, type Entry, type Label } from "..";
 import { createTestKit, photo } from "../../../testing";
 import type { Json } from "../../../sdk";
 import { copy, PAGE } from "../copy";
+import { useRandom } from "../../../copy";
+
+// The first wording of every message, so what is sent can be compared.
+beforeAll(() => useRandom(() => 0));
+afterAll(() => useRandom());
 
 const SUN = "2026-11-15";
 const MON = "2026-11-16";
@@ -422,6 +427,58 @@ describe("dates", () => {
     t.setToday("2027-11-20");
     await t.schedule(digits, "dates");
     expect(t.sent.length).toBe(before + 2);
+  });
+});
+
+describe("a date's morning that never came", () => {
+  it("sends a missed birthday late, once, naming its date", async () => {
+    const t = taught("2026-03-01");
+    await t.message(digits, "Riya birthday 12 March 2015");
+    const before = t.sent.length;
+    t.setToday("2026-03-14");
+    await t.schedule(digits, "dates");
+    await t.schedule(digits, "dates");
+    expect(t.sent.length).toBe(before + 1);
+    expect(last(t)).toBe(copy.reminder({ name: "Riya birthday", date: "12 March 2015", due: "late", kind: "yearly" }));
+    expect(last(t)).not.toMatch(/Today/);
+  });
+
+  it("lets a date go when it was missed by more than 2 days", async () => {
+    const t = taught("2026-03-01");
+    await t.message(digits, "Riya birthday 12 March 2015");
+    const before = t.sent.length;
+    t.setToday("2026-03-15");
+    await t.schedule(digits, "dates");
+    expect(t.sent.length).toBe(before);
+  });
+
+  it("sends a missed week-ahead notice late, then the day itself as usual", async () => {
+    const t = taught("2026-11-01");
+    await t.message(digits, "visa interview 20 November 2026");
+    const before = t.sent.length;
+    t.setToday("2026-11-14");
+    await t.schedule(digits, "dates");
+    expect(t.sent.slice(before).map((m) => m.text)).toEqual([copy.reminder({ name: "visa interview", date: "20 November 2026", due: "lateSoon", kind: "once" })]);
+    t.setToday("2026-11-20");
+    await t.schedule(digits, "dates");
+    expect(last(t)).toBe(copy.reminder({ name: "visa interview", date: "20 November 2026", due: "today", kind: "once" }));
+    expect(t.sent.length).toBe(before + 2);
+  });
+
+  it("owes nothing for a date kept today but said to be from days ago", async () => {
+    const t = taught("2026-03-13");
+    await t.act(digits, "add", { name: "Riya birthday", value: "12 March 2015", day: "2026-03-08" });
+    const before = t.sent.length;
+    await t.schedule(digits, "dates");
+    expect(t.sent.length).toBe(before);
+  });
+
+  it("owes nothing for a date kept after it had passed", async () => {
+    const t = taught("2026-03-13");
+    await t.message(digits, "Riya birthday 12 March 2015");
+    const before = t.sent.length;
+    await t.schedule(digits, "dates");
+    expect(t.sent.length).toBe(before);
   });
 });
 
