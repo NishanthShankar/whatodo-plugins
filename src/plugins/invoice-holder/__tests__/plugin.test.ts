@@ -1607,3 +1607,22 @@ describe("invoice-holder: statements switched off and on, on the page", () => {
     expect(read).toBe(300);
   });
 });
+
+describe("invoice-holder: files I can't read", () => {
+  it("says why, keeps nothing and asks nothing; another kind of file is mentioned once a day", async () => {
+    const t = createTestKit({ today: "2026-11-30", hour: 10 });
+    const send = (problem: "other" | "locked" | "too-big" | "missing") => t.message(plugin, "", null, null, undefined, undefined, { statement: { ask: true, name: null, rows: [], deleting: false, problem } });
+    for (const [problem, said] of [["locked", /locked with a password/], ["too-big", /too big/], ["missing", /didn't reach me/], ["other", /can't read that kind of file/]] as const) {
+      await send(problem);
+      expect(t.sent.at(-1)!.text).toMatch(said);
+    }
+    const n = t.sent.length;
+    await send("other");
+    expect(t.sent).toHaveLength(n);
+    t.setToday("2026-12-01");
+    await send("other");
+    expect(t.sent).toHaveLength(n + 1);
+    expect(t.asked).toHaveLength(0);
+    expect(Object.keys(t.dump()).filter((k) => !k.startsWith("state/"))).toEqual([]);
+  });
+});

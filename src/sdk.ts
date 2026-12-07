@@ -769,9 +769,11 @@ export interface MessageEvent {
    * number and email name hidden, each with a key made from its raw row. Never the file. `deleting` says the message will
    * be deleted from the chat once this handler is done (unless it calls `kit.leave`, or fails); Zelfred speaks up itself
    * if that doesn't work. Say "I'm deleting it", never "I deleted it". Before SDK 1.50.0 this was `deleted`. `ask` is true without the person's
-   * yes for WhatsApp (`kit.consents`): the app holds the rows until they answer and drops them on a no. After a no the file is neither read nor deleted: `ask` is true and `rows` empty. Since SDK 1.42.0.
+   * yes for WhatsApp (`kit.consents`): the app holds the rows until they answer and drops them on a no. After a no the file is neither read nor deleted: `ask` is true and `rows` empty. `problem` (SDK 1.50.0) says
+   * why a document was not read, and then it stays in the chat: "locked" with a password, "too-big" (over 5 MB),
+   * "missing" (its bytes never came), or "other", a kind of file Zelfred does not read. Since SDK 1.42.0.
    */
-  statement?: { ask: boolean; name: string | null; rows: { date: string; text: string; amount: number; dir: "debit"; key: string }[]; deleting: boolean };
+  statement?: { ask: boolean; name: string | null; rows: { date: string; text: string; amount: number; dir: "debit"; key: string }[]; deleting: boolean; problem?: "other" | "locked" | "too-big" | "missing" };
   place?: Place;
   /** The key of the extra group it was sent in; null or unset for the main group. Since SDK 1.6.0. */
   group?: string | null;

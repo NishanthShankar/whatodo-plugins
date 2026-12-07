@@ -1241,6 +1241,15 @@ export default definePlugin({
     // A statement sent in the group (SDK 1.42.0): read by Zelfred, masked payments only, the file never here.
     if (event.statement) {
       const st = event.statement;
+      if (st.problem === "other") {
+        // Said once a day: someone sending a dozen papers needs telling once.
+        if ((await kit.store.get<string>("state", "otherFile")) === kit.today) return;
+        await kit.store.put("state", "otherFile", kit.today);
+        return kit.send(copy.otherFile());
+      }
+      if (st.problem === "locked") return kit.send(copy.statementLocked());
+      if (st.problem === "too-big") return kit.send(copy.statementTooBig());
+      if (st.problem === "missing") return kit.send(copy.statementMissing());
       if (st.ask) {
         // They said no before: the file was not read; one short line, not the whole question again.
         if ((await kit.consents.get("whatsapp"))?.answer === "no") return kit.send(copy.statementsStillNo());

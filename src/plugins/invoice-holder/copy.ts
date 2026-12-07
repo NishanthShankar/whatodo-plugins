@@ -121,6 +121,11 @@ export const copy = {
     ({ count, open, deleting }) =>
       `Kept ${count} ${count === 1 ? "payment" : "payments"}${open ? `; ${open} ${open === 1 ? "has" : "have"} no bill yet` : ", each with its bill or needing none"}. ${deleting ? "I'm deleting the file from this chat." : "Please delete your message yourself."} See them: ${STATEMENTS_PAGE}`,
   ]),
+  /** A document that is neither a bill's PDF nor a statement I read. At most once a day. */
+  otherFile: msg(["Sorry, I can't read that kind of file, so I left it in this chat. I can read a bill as a photo or a PDF, and a statement as a CSV or Excel file."]),
+  statementLocked: msg(["That Excel file is locked with a password, so I couldn't read it and left it in this chat. Save a copy without the password and send me that."]),
+  statementTooBig: msg(["Sorry, that file is too big for me, so I left it in this chat. A month or two at a time I can manage."]),
+  statementMissing: msg(["Sorry, that file didn't reach me. Please send it again, or add it on your page."]),
   /** Nothing was kept, and it may be a good statement I couldn't read: its message stays (kit.leave). */
   statementEmpty: msg(["Sorry, I couldn't find any payments in that file, so I left it in this chat."]),
   /** The person sent "books". */
