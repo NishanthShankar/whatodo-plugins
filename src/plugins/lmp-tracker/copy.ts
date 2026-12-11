@@ -29,23 +29,15 @@ export const YESTERDAY = fixed("yesterday");
 export const LMP = fixed("LMP");
 /** A date as people can write one. dates.ts must be able to read each of these. */
 export const DAY_EXAMPLE = fixed("9 nov");
-export const PREGNANCY_DAY_EXAMPLE = fixed("3 oct");
 export const LATE_DAY_EXAMPLE = fixed("20 nov");
 export const LAST_PERIOD = fixed("last period");
 export const HISTORY = fixed("history");
 export const UNDO = fixed("undo");
 export const DELETE_EXAMPLE = fixed("delete 12 nov");
-export const PREGNANT = fixed("pregnant");
-export const NOT_PREGNANT = fixed("not pregnant");
 export const REMINDERS_OFF = fixed("reminders off");
 export const REMINDER_TIME_EXAMPLE = fixed("reminder time 8am");
 export const MOON = fixed("moon");
 export const BLOOD = fixed("blood");
-/** The answers the questions and reminders ask for. */
-export const YES = fixed("yes");
-export const NO = fixed("no");
-export const SEE = fixed("1");
-export const RECORD = fixed("2");
 
 // ── Reactions ──
 
@@ -69,7 +61,7 @@ export interface Next {
   gap: string;
 }
 
-/** How far along a pregnancy is. */
+/** How far along a pregnancy is: said only to someone who told us she is pregnant and asks how far along. */
 export interface Along {
   /** "6 weeks 2 days" */
   along: string;
@@ -109,9 +101,8 @@ export const copy = {
       "",
       `_${LAST_PERIOD}_ shows your last one and when the next is due`,
       `_${HISTORY}_ lists your past periods, _${UNDO}_ removes the last one`,
-      `_${PREGNANT}_ stops the reminders, _${NOT_PREGNANT}_ brings them back`,
       `_${REMINDERS_OFF}_, _${REMINDER_TIME_EXAMPLE}_`,
-      `_${MOON}_ swaps the 🩸 in my messages for 🌙, _${BLOOD}_ swaps it back`,
+      `_${MOON}_ and _${BLOOD}_ change the sign I use in my messages`,
       "",
       NOTE,
     ].join("\n"),
@@ -122,31 +113,34 @@ export const copy = {
   unsure: msg([`I didn't get that. When your period starts, send _${PERIOD}_. Send _${HELP}_ for more.`]),
 
   // ── Sending the day a period started ──
+  /**
+   * Never a word about pregnancy, a pregnancy test or being pregnant unless the person wrote it first (the Maker,
+   * 2026-12-10: "There is no pregnancy mode"). What the app keeps is "reminders are paused". No message asks for a
+   * numbered or yes/no reply, and none tells the person what to type to put something right.
+   */
   /** The very first one. After it a clear date only gets DONE. */
   firstPeriod: msg<{ date: string }>([({ date }) => `🩸 Got it: your period started *${date}*. From next time you'll just get a 👍.`]),
-  /** Asked once, right after the first period. No answer means yes. */
-  symbolQuestion: msg([`Are you OK seeing 🩸 in my messages? Reply _${NO}_ and I'll use 🌙 instead. If you don't reply, I'll keep it.`]),
   inFuture: msg([`That's in the future. Send the day your period started, like _${YESTERDAY}_ or _${DAY_EXAMPLE}_.`]),
   badDate: msg([`I couldn't read that date. Try _${TODAY}_, _${YESTERDAY}_ or _${DAY_EXAMPLE}_.`]),
   /** A date older than the latest period: kept, but the latest stays the latest. */
   recordedOlder: msg<{ date: string; latest: string }>([({ date, latest }) => `🩸 Recorded *${date}*. Your latest period is still the one that started ${latest}.`]),
   /** The date moved a period that was already recorded. */
   changed: msg<{ date: string; was: string }>([({ date, was }) => `🩸 Changed: your last period started *${date}* (it was ${was}).`]),
-  /** A new period while in pregnancy mode. */
-  pregnancyOff: msg<{ date: string }>([
-    ({ date }) =>
-      `🩸 Got it: your period started *${date}*. I've turned pregnancy mode off and will remind you when the next one is due.\n\nIf that isn't right, send _${UNDO}_ and then _${PREGNANT}_.`,
-  ]),
   noEndNeeded: msg(["No need to send the end. I only need the day your period starts."]),
 
   // ── Asking for the last period, and the history ──
   noPeriodYet: msg([`I don't have a period date from you yet. ${SEND_PERIOD}`]),
-  /** `next` when she isn't pregnant, `along` when she is (null once the pregnancy is past its end). */
-  lastPeriod: msg<{ started: string; daysAgo: number; next: Next | null; along: Along | null }>([
-    ({ started, daysAgo, next, along }) => {
+  /**
+   * `next` while reminders run. While they are paused: `paused`, and `along` only when she told us she is pregnant and
+   * asked how far along. `today`: a ✅ on this message records a new period today (so the line says how).
+   */
+  lastPeriod: msg<{ started: string; daysAgo: number; next: Next | null; along: Along | null; paused?: boolean; today?: boolean }>([
+    ({ started, daysAgo, next, along, paused, today }) => {
       const lines = [`🩸 Your last period started *${started}* (${ago(daysAgo)}).`];
       if (next) lines.push(nextLine(next));
       else if (along) lines.push(alongLine(along));
+      else if (paused) lines.push("Reminders are paused.");
+      if (today) lines.push("", "If a new one started today, react ✅ to this message.");
       return lines.join("\n");
     },
   ]),
@@ -166,27 +160,9 @@ export const copy = {
   badDeleteDate: msg([`I couldn't read that date. Try _${DELETE_EXAMPLE}_.`]),
   noPeriodOn: msg<{ date: string }>([({ date }) => `There's no period recorded on ${date}. Send _${HISTORY}_ to see them.`]),
 
-  // ── Pregnancy mode ──
-  noPeriodForPregnancy: msg([`I don't have a period date from you yet. Send the first day of your last period, like _${PREGNANCY_DAY_EXAMPLE}_, then tell me again.`]),
-  periodTooOld: msg<{ date: string }>([
-    ({ date }) => `The last period I have started ${date}, more than 42 weeks ago. Send your latest one, like _${PREGNANCY_DAY_EXAMPLE}_, then tell me again.`,
-  ]),
-  pregnancyOn: msg<{ started: string } & Along>([
-    ({ started, ...along }) =>
-      [
-        "🩸 Noted. I've stopped the period reminders.",
-        "",
-        `Your last period started *${started}*. ${alongLine(along)}`,
-        "",
-        "When your periods are back, send the date one started and I'll carry on from there.",
-        "",
-        NOTE,
-      ].join("\n"),
-  ]),
-  /** Asked in pregnancy mode when a bare word could mean either. */
-  seeOrRecord: msg([
-    `🩸 Do you want to see your last period, or record a new one?\n\nReply _${SEE}_ to see your last period\nReply _${RECORD}_ to record today as the start of a new one`,
-  ]),
+  // ── Paused: she wrote that she is pregnant ──
+  /** The one line. Nothing about weeks or a due date unless she asks. */
+  paused: msg(["Noted. I've stopped the reminders."]),
 
   // ── Reminders. `last`: the day her last period started. `since`: how long ago that was. ──
   dueReminder: msg<{ last: string; since: string }>([
@@ -195,10 +171,6 @@ export const copy = {
   againReminder: msg<{ last: string; since: string }>([
     ({ last, since }) =>
       `🩸 Has your period come? It's been ${since} since your last one (*${last}*).\n\nSend the day it started, like _${LATE_DAY_EXAMPLE}_, or react ✅ if it started today.`,
-  ]),
-  testReminder: msg<{ last: string; since: string }>([
-    ({ last, since }) =>
-      `🩸 It's been ${since} since your last period (*${last}*). You might be pregnant.\n\nA home pregnancy test can tell you. If it's positive, reply _${YES}_. If your period has come, send the day it started.\n\n${NOTE}`,
   ]),
   /** After "no" or "not yet" to a reminder. */
   okSendPeriod: msg([`OK. ${SEND_PERIOD}`]),

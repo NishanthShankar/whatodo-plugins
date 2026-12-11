@@ -30,21 +30,21 @@ describe("lmp-tracker copy: what the plugin says about itself", () => {
 });
 
 describe("lmp-tracker copy: sending a period", () => {
-  it("the first one, then the question about 🩸 answered yes", async () => {
+  it("the first one, then a yes that is about nothing", async () => {
     const t = T({ today: "2026-10-19" });
     await t.message(lmp, "LMP oct 12");
     await t.message(lmp, "yes");
     expect(said(t)).toMatchSnapshot();
   });
 
-  it("the question about 🩸 answered no, typed and quoted", async () => {
+  it("a no typed after the first one changes nothing; quoting 3.1's 🩸 question still switches", async () => {
     const typed = T();
     await typed.message(lmp, "today");
     await typed.message(lmp, "no");
     const quoted = T();
     await quoted.message(lmp, "today");
     quoted.setToday("2026-11-30");
-    await quoted.message(lmp, "No thanks", lastRef(quoted));
+    await quoted.message(lmp, "No thanks", { kind: "lmp-symbol", date: "2026-11-16" });
     expect({ typed: said(typed), quoted: said(quoted) }).toMatchSnapshot();
   });
 
@@ -167,7 +167,7 @@ describe("lmp-tracker copy: corrections", () => {
 });
 
 describe("lmp-tracker copy: reminders", () => {
-  it("due, a week later, and the test nudge", async () => {
+  it("due, and once more a week later; nothing after", async () => {
     const t = T({ today: "2026-10-19" });
     await t.message(lmp, "lmp today");
     t.sent.length = 0;
@@ -178,7 +178,7 @@ describe("lmp-tracker copy: reminders", () => {
     expect(said(t)).toMatchSnapshot();
   });
 
-  it("the same three on days that aren't whole weeks, with 🌙", async () => {
+  it("the same on days that aren't whole weeks, with 🌙", async () => {
     const t = T({ today: "2026-10-19", settings: { symbol: "moon" } });
     await t.message(lmp, "lmp today");
     t.sent.length = 0;
@@ -211,21 +211,18 @@ describe("lmp-tracker copy: reminders", () => {
     expect({ yes: said(yes), notYet: said(notYet), tick: said(tick) }).toMatchSnapshot();
   });
 
-  it("answers to the test nudge: yes and no", async () => {
+  it("answers quoting 3.1's test line: yes pauses quietly, no says OK", async () => {
     const yes = T({ today: "2026-10-03" });
     await yes.message(lmp, "LMP today");
     yes.setToday("2026-11-14");
-    await yes.schedule(lmp, "daily");
     yes.sent.length = 0;
-    await yes.message(lmp, "yes");
+    await yes.message(lmp, "yes", { kind: "lmp-upt", date: "2026-10-03" });
 
     const no = T({ today: "2026-10-03" });
     await no.message(lmp, "LMP today");
     no.setToday("2026-11-14");
-    await no.schedule(lmp, "daily");
-    const nudge = lastRef(no);
     no.sent.length = 0;
-    await no.message(lmp, "negative", nudge);
+    await no.message(lmp, "negative", { kind: "lmp-upt", date: "2026-10-03" });
     expect({ yes: said(yes), no: said(no) }).toMatchSnapshot();
   });
 
@@ -244,8 +241,8 @@ describe("lmp-tracker copy: reminders", () => {
   });
 });
 
-describe("lmp-tracker copy: pregnancy mode", () => {
-  it("said before there is a period, and with one that is too old", async () => {
+describe("lmp-tracker copy: reminders paused, because she wrote that she is pregnant", () => {
+  it("said before there is a period, and with one that is long past", async () => {
     const t = T();
     await t.message(lmp, "I'm pregnant");
     await t.intent(lmp, "the test was positive", "pregnant");
@@ -254,7 +251,7 @@ describe("lmp-tracker copy: pregnancy mode", () => {
     expect(said(t)).toMatchSnapshot();
   });
 
-  it("on at whole weeks, asked about along the way, and past its end", async () => {
+  it("paused, asked about along the way, and past 42 weeks", async () => {
     const t = T();
     await t.message(lmp, "lmp 5 oct");
     t.sent.length = 0;
@@ -271,7 +268,7 @@ describe("lmp-tracker copy: pregnancy mode", () => {
     expect(said(t)).toMatchSnapshot();
   });
 
-  it("on at weeks and days, with 🌙", async () => {
+  it("paused, with 🌙", async () => {
     const t = T({ settings: { symbol: "moon" } });
     await t.message(lmp, "lmp 3 oct");
     t.sent.length = 0;
@@ -279,7 +276,7 @@ describe("lmp-tracker copy: pregnancy mode", () => {
     expect(said(t)).toMatchSnapshot();
   });
 
-  it("a bare period word asks: see it, or record a new one", async () => {
+  it("a bare period word asks nothing: the last period, and a ✅ on it records today", async () => {
     const t = T();
     await t.message(lmp, "lmp 3 oct");
     await t.message(lmp, "pregnant");
@@ -287,10 +284,7 @@ describe("lmp-tracker copy: pregnancy mode", () => {
     t.reactions.length = 0;
     t.setToday("2026-12-20");
     await t.message(lmp, "lmp");
-    await t.message(lmp, "1");
-    await t.message(lmp, "19 dec");
-    t.setToday("2026-12-21");
-    await t.message(lmp, "2");
+    await t.react(lmp, "✅", lastRef(t));
     expect(said(t)).toMatchSnapshot();
   });
 
@@ -317,5 +311,39 @@ describe("lmp-tracker copy: 🩸 or 🌙", () => {
     await t.message(lmp, "no blood");
     await t.message(lmp, "switch to blood");
     expect(said(t)).toMatchSnapshot();
+  });
+});
+
+describe("lmp-tracker copy: people version 2 paused without asking", () => {
+  it("hear nothing of it, ever; their next date starts the reminders with a 👍", async () => {
+    const t = T({ today: "2026-12-10" });
+    await t.kit.store.put("periods", "2026-10-03", { start: "2026-10-03" }, "2026-10-03");
+    await t.kit.store.put("pregnancy", "current", { since: "2026-10-03" });
+    await lmp.onUpgrade!("3.1.4", t.kit);
+    await t.schedule(lmp, "daily");
+    await t.message(lmp, "Lmp");
+    await t.message(lmp, "how far along");
+    await t.message(lmp, "2");
+    await t.message(lmp, "period today");
+    t.setToday("2027-01-07");
+    await t.schedule(lmp, "daily");
+    expect(said(t)).toMatchSnapshot();
+  });
+});
+
+describe("lmp-tracker copy: what it may never say", () => {
+  // Read from the snapshots, so a new message is covered the moment it is captured. The Maker, 2026-12-10: "There is
+  // no pregnancy mode". No message names a pregnancy or a test, asks for a numbered or yes/no reply, or tells the
+  // person what to type to put something right.
+  it("no message names a pregnancy or a test, or asks for a reply by number or yes and no", async () => {
+    const { readFileSync } = await import("node:fs");
+    const snap = readFileSync(new URL("./__snapshots__/copy.snapshot.test.ts.snap", import.meta.url), "utf8");
+    const texts = [...snap.matchAll(/"(?:text|welcome|help)": "([\s\S]*?)",?\n\s*(?:"|\}|\])/g)].map((m) => m[1]);
+    expect(texts.length).toBeGreaterThan(40);
+    for (const t of texts) {
+      expect(t).not.toMatch(/pregnan|\btest\b/i);
+      expect(t).not.toMatch(/\breply\s+_?(?:\d|yes|no)\b|_\d_/i);
+      expect(t).not.toMatch(/\bthen _/);
+    }
   });
 });

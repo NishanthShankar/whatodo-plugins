@@ -200,7 +200,7 @@ exports[`lmp-tracker copy: corrections > undo and delete 1`] = `
 }
 `;
 
-exports[`lmp-tracker copy: pregnancy mode > a bare period word asks: see it, or record a new one 1`] = `
+exports[`lmp-tracker copy: people version 2 paused without asking > hear nothing of it, ever; their next date starts the reminders with a 👍 1`] = `
 {
   "asked": [],
   "groups": [],
@@ -211,183 +211,72 @@ exports[`lmp-tracker copy: pregnancy mode > a bare period word asks: see it, or 
     {
       "group": null,
       "ref": {
-        "date": "2026-12-20",
-        "kind": "lmp-ask",
+        "date": "2026-10-03",
+        "kind": "lmp-last",
       },
-      "text": "🩸 Do you want to see your last period, or record a new one?
+      "text": "🩸 Your last period started *Sat 3 Oct* (68 days ago).
+Reminders are paused.
 
-Reply _1_ to see your last period
-Reply _2_ to record today as the start of a new one",
-    },
-    {
-      "group": null,
-      "ref": null,
-      "text": "🩸 Your last period started *Sat 3 Oct* (78 days ago).
-You're about *11 weeks 1 day* along, due around *Sat 10 Jul 2027*.",
+If a new one started today, react ✅ to this message.",
     },
     {
       "group": null,
       "ref": {
-        "date": "2026-12-20",
-        "kind": "lmp-ask",
+        "date": "2026-10-03",
+        "kind": "lmp-last",
       },
-      "text": "🩸 Do you want to see your last period, or record a new one?
+      "text": "🩸 Your last period started *Sat 3 Oct* (68 days ago).
+Reminders are paused.
 
-Reply _1_ to see your last period
-Reply _2_ to record today as the start of a new one",
-    },
-    {
-      "group": null,
-      "ref": null,
-      "text": "🩸 Got it: your period started *Sun 20 Dec*. I've turned pregnancy mode off and will remind you when the next one is due.
-
-If that isn't right, send _undo_ and then _pregnant_.",
-    },
-  ],
-  "unsures": [],
-}
-`;
-
-exports[`lmp-tracker copy: pregnancy mode > off again in words, and through the intent model 1`] = `
-{
-  "asked": [],
-  "groups": [],
-  "reactions": [
-    "👍",
-    "👍",
-    "👍",
-  ],
-  "sent": [
-    {
-      "group": null,
-      "ref": null,
-      "text": "🩸 Noted. I've stopped the period reminders.
-
-Your last period started *Sat 3 Oct*. You're about *6 weeks 2 days* along, due around *Sat 10 Jul 2027*.
-
-When your periods are back, send the date one started and I'll carry on from there.
-
-_Estimates from your dates, not medical advice._",
-    },
-    {
-      "group": null,
-      "ref": null,
-      "text": "OK. Send _period_ when your period starts. If it started another day, send the date, like _9 nov_.",
-    },
-  ],
-  "unsures": [],
-}
-`;
-
-exports[`lmp-tracker copy: pregnancy mode > on at weeks and days, with 🌙 1`] = `
-{
-  "asked": [],
-  "groups": [],
-  "reactions": [],
-  "sent": [
-    {
-      "group": null,
-      "ref": null,
-      "text": "🌙 Noted. I've stopped the period reminders.
-
-Your last period started *Sat 3 Oct*. You're about *6 weeks 2 days* along, due around *Sat 10 Jul 2027*.
-
-When your periods are back, send the date one started and I'll carry on from there.
-
-_Estimates from your dates, not medical advice._",
-    },
-  ],
-  "unsures": [],
-}
-`;
-
-exports[`lmp-tracker copy: pregnancy mode > on at whole weeks, asked about along the way, and past its end 1`] = `
-{
-  "asked": [],
-  "groups": [],
-  "reactions": [],
-  "sent": [
-    {
-      "group": null,
-      "ref": null,
-      "text": "🩸 Noted. I've stopped the period reminders.
-
-Your last period started *Mon 5 Oct*. You're about *6 weeks* along, due around *Mon 12 Jul 2027*.
-
-When your periods are back, send the date one started and I'll carry on from there.
-
-_Estimates from your dates, not medical advice._",
-    },
-    {
-      "group": null,
-      "ref": null,
-      "text": "🩸 Your last period started *Mon 5 Oct* (42 days ago).
-You're about *6 weeks* along, due around *Mon 12 Jul 2027*.",
-    },
-    {
-      "group": null,
-      "ref": null,
-      "text": "🩸 Your last period started *Mon 5 Oct* (8 days ago).
-You're about *1 week 1 day* along, due around *Mon 12 Jul 2027*.",
-    },
-    {
-      "group": null,
-      "ref": null,
-      "text": "🩸 Your last period started *Mon 5 Oct* (68 days ago).
-You're about *9 weeks 5 days* along, due around *Mon 12 Jul 2027*.",
-    },
-    {
-      "group": null,
-      "ref": null,
-      "text": "🩸 Your last period started *Mon 5 Oct 2026* (300 days ago).",
-    },
-    {
-      "group": null,
-      "ref": null,
-      "text": "🩸 Your last period started *Mon 5 Oct 2026* (300 days ago).
-Next one was due around *Mon 2 Nov 2026* (4 weeks).",
-    },
-  ],
-  "unsures": [],
-}
-`;
-
-exports[`lmp-tracker copy: pregnancy mode > said before there is a period, and with one that is too old 1`] = `
-{
-  "asked": [],
-  "groups": [],
-  "reactions": [],
-  "sent": [
-    {
-      "group": null,
-      "ref": null,
-      "text": "I don't have a period date from you yet. Send the first day of your last period, like _3 oct_, then tell me again.",
-    },
-    {
-      "group": null,
-      "ref": null,
-      "text": "I don't have a period date from you yet. Send the first day of your last period, like _3 oct_, then tell me again.",
-    },
-    {
-      "group": null,
-      "ref": null,
-      "text": "🩸 Got it: your period started *Mon 1 Dec 2025*. From next time you'll just get a 👍.",
+If a new one started today, react ✅ to this message.",
     },
     {
       "group": null,
       "ref": {
-        "date": "2026-11-16",
-        "kind": "lmp-symbol",
+        "date": "2026-12-10",
+        "kind": "lmp-due",
       },
-      "text": "Are you OK seeing 🩸 in my messages? Reply _no_ and I'll use 🌙 instead. If you don't reply, I'll keep it.",
-    },
-    {
-      "group": null,
-      "ref": null,
-      "text": "The last period I have started Mon 1 Dec 2025, more than 42 weeks ago. Send your latest one, like _3 oct_, then tell me again.",
+      "text": "🩸 Your period is due around now. Your last one started *Thu 10 Dec 2026*, 4 weeks ago.
+
+When it starts, send _period_ (or react ✅ to this message).",
     },
   ],
-  "unsures": [],
+  "unsures": [
+    "I didn't get that. When your period starts, send _period_. Send _help_ for more.",
+  ],
+}
+`;
+
+exports[`lmp-tracker copy: reminders > answers quoting 3.1's test line: yes pauses quietly, no says OK 1`] = `
+{
+  "no": {
+    "asked": [],
+    "groups": [],
+    "reactions": [
+      "👍",
+    ],
+    "sent": [
+      {
+        "group": null,
+        "ref": null,
+        "text": "OK. Send _period_ when your period starts. If it started another day, send the date, like _9 nov_.",
+      },
+    ],
+    "unsures": [],
+  },
+  "yes": {
+    "asked": [],
+    "groups": [],
+    "reactions": [],
+    "sent": [
+      {
+        "group": null,
+        "ref": null,
+        "text": "Noted. I've stopped the reminders.",
+      },
+    ],
+    "unsures": [],
+  },
 }
 `;
 
@@ -429,46 +318,7 @@ exports[`lmp-tracker copy: reminders > answers to the due reminder: yes, not yet
 }
 `;
 
-exports[`lmp-tracker copy: reminders > answers to the test nudge: yes and no 1`] = `
-{
-  "no": {
-    "asked": [],
-    "groups": [],
-    "reactions": [
-      "👍",
-    ],
-    "sent": [
-      {
-        "group": null,
-        "ref": null,
-        "text": "OK. Send _period_ when your period starts. If it started another day, send the date, like _9 nov_.",
-      },
-    ],
-    "unsures": [],
-  },
-  "yes": {
-    "asked": [],
-    "groups": [],
-    "reactions": [],
-    "sent": [
-      {
-        "group": null,
-        "ref": null,
-        "text": "🩸 Noted. I've stopped the period reminders.
-
-Your last period started *Sat 3 Oct*. You're about *6 weeks* along, due around *Sat 10 Jul 2027*.
-
-When your periods are back, send the date one started and I'll carry on from there.
-
-_Estimates from your dates, not medical advice._",
-      },
-    ],
-    "unsures": [],
-  },
-}
-`;
-
-exports[`lmp-tracker copy: reminders > due, a week later, and the test nudge 1`] = `
+exports[`lmp-tracker copy: reminders > due, and once more a week later; nothing after 1`] = `
 {
   "asked": [],
   "groups": [],
@@ -494,24 +344,12 @@ When it starts, send _period_ (or react ✅ to this message).",
 
 Send the day it started, like _20 nov_, or react ✅ if it started today.",
     },
-    {
-      "group": null,
-      "ref": {
-        "date": "2026-10-19",
-        "kind": "lmp-upt",
-      },
-      "text": "🩸 It's been 6 weeks since your last period (*Mon 19 Oct*). You might be pregnant.
-
-A home pregnancy test can tell you. If it's positive, reply _yes_. If your period has come, send the day it started.
-
-_Estimates from your dates, not medical advice._",
-    },
   ],
   "unsures": [],
 }
 `;
 
-exports[`lmp-tracker copy: reminders > the same three on days that aren't whole weeks, with 🌙 1`] = `
+exports[`lmp-tracker copy: reminders > the same on days that aren't whole weeks, with 🌙 1`] = `
 {
   "asked": [],
   "groups": [],
@@ -536,18 +374,6 @@ When it starts, send _period_ (or react ✅ to this message).",
       "text": "🌙 Has your period come? It's been 36 days since your last one (*Mon 19 Oct*).
 
 Send the day it started, like _20 nov_, or react ✅ if it started today.",
-    },
-    {
-      "group": null,
-      "ref": {
-        "date": "2026-10-19",
-        "kind": "lmp-upt",
-      },
-      "text": "🌙 It's been 43 days since your last period (*Mon 19 Oct*). You might be pregnant.
-
-A home pregnancy test can tell you. If it's positive, reply _yes_. If your period has come, send the day it started.
-
-_Estimates from your dates, not medical advice._",
     },
   ],
   "unsures": [],
@@ -608,6 +434,158 @@ exports[`lmp-tracker copy: reminders > turning them off and on, and choosing the
 }
 `;
 
+exports[`lmp-tracker copy: reminders paused, because she wrote that she is pregnant > a bare period word asks nothing: the last period, and a ✅ on it records today 1`] = `
+{
+  "asked": [],
+  "groups": [],
+  "reactions": [
+    "👍",
+  ],
+  "sent": [
+    {
+      "group": null,
+      "ref": {
+        "date": "2026-10-03",
+        "kind": "lmp-last",
+      },
+      "text": "🩸 Your last period started *Sat 3 Oct* (78 days ago).
+Reminders are paused.
+
+If a new one started today, react ✅ to this message.",
+    },
+  ],
+  "unsures": [],
+}
+`;
+
+exports[`lmp-tracker copy: reminders paused, because she wrote that she is pregnant > off again in words, and through the intent model 1`] = `
+{
+  "asked": [],
+  "groups": [],
+  "reactions": [
+    "👍",
+    "👍",
+    "👍",
+  ],
+  "sent": [
+    {
+      "group": null,
+      "ref": null,
+      "text": "Noted. I've stopped the reminders.",
+    },
+    {
+      "group": null,
+      "ref": null,
+      "text": "OK. Send _period_ when your period starts. If it started another day, send the date, like _9 nov_.",
+    },
+  ],
+  "unsures": [],
+}
+`;
+
+exports[`lmp-tracker copy: reminders paused, because she wrote that she is pregnant > paused, asked about along the way, and past 42 weeks 1`] = `
+{
+  "asked": [],
+  "groups": [],
+  "reactions": [],
+  "sent": [
+    {
+      "group": null,
+      "ref": null,
+      "text": "Noted. I've stopped the reminders.",
+    },
+    {
+      "group": null,
+      "ref": {
+        "date": "2026-10-05",
+        "kind": "lmp-last",
+      },
+      "text": "🩸 Your last period started *Mon 5 Oct* (42 days ago).
+Reminders are paused.
+
+If a new one started today, react ✅ to this message.",
+    },
+    {
+      "group": null,
+      "ref": null,
+      "text": "🩸 Your last period started *Mon 5 Oct* (8 days ago).
+You're about *1 week 1 day* along, due around *Mon 12 Jul 2027*.",
+    },
+    {
+      "group": null,
+      "ref": null,
+      "text": "🩸 Your last period started *Mon 5 Oct* (68 days ago).
+You're about *9 weeks 5 days* along, due around *Mon 12 Jul 2027*.",
+    },
+    {
+      "group": null,
+      "ref": {
+        "date": "2026-10-05",
+        "kind": "lmp-last",
+      },
+      "text": "🩸 Your last period started *Mon 5 Oct 2026* (300 days ago).
+Reminders are paused.
+
+If a new one started today, react ✅ to this message.",
+    },
+    {
+      "group": null,
+      "ref": null,
+      "text": "🩸 Your last period started *Mon 5 Oct 2026* (300 days ago).
+Next one was due around *Mon 2 Nov 2026* (4 weeks).",
+    },
+  ],
+  "unsures": [],
+}
+`;
+
+exports[`lmp-tracker copy: reminders paused, because she wrote that she is pregnant > paused, with 🌙 1`] = `
+{
+  "asked": [],
+  "groups": [],
+  "reactions": [],
+  "sent": [
+    {
+      "group": null,
+      "ref": null,
+      "text": "Noted. I've stopped the reminders.",
+    },
+  ],
+  "unsures": [],
+}
+`;
+
+exports[`lmp-tracker copy: reminders paused, because she wrote that she is pregnant > said before there is a period, and with one that is long past 1`] = `
+{
+  "asked": [],
+  "groups": [],
+  "reactions": [],
+  "sent": [
+    {
+      "group": null,
+      "ref": null,
+      "text": "Noted. I've stopped the reminders.",
+    },
+    {
+      "group": null,
+      "ref": null,
+      "text": "Noted. I've stopped the reminders.",
+    },
+    {
+      "group": null,
+      "ref": null,
+      "text": "🩸 Got it: your period started *Mon 1 Dec 2025*. From next time you'll just get a 👍.",
+    },
+    {
+      "group": null,
+      "ref": null,
+      "text": "Noted. I've stopped the reminders.",
+    },
+  ],
+  "unsures": [],
+}
+`;
+
 exports[`lmp-tracker copy: sending a period > a date that can't be used, the end of a period, and something else entirely 1`] = `
 {
   "asked": [],
@@ -633,6 +611,46 @@ exports[`lmp-tracker copy: sending a period > a date that can't be used, the end
   "unsures": [
     "I didn't get that. When your period starts, send _period_. Send _help_ for more.",
   ],
+}
+`;
+
+exports[`lmp-tracker copy: sending a period > a no typed after the first one changes nothing; quoting 3.1's 🩸 question still switches 1`] = `
+{
+  "quoted": {
+    "asked": [],
+    "groups": [],
+    "reactions": [
+      "👍",
+    ],
+    "sent": [
+      {
+        "group": null,
+        "ref": null,
+        "text": "🩸 Got it: your period started *Mon 16 Nov*. From next time you'll just get a 👍.",
+      },
+      {
+        "group": null,
+        "ref": null,
+        "text": "🌙 Done. I'll use 🌙 from now on. Send _blood_ to switch back.",
+      },
+    ],
+    "unsures": [],
+  },
+  "typed": {
+    "asked": [],
+    "groups": [],
+    "reactions": [],
+    "sent": [
+      {
+        "group": null,
+        "ref": null,
+        "text": "🩸 Got it: your period started *Mon 16 Nov*. From next time you'll just get a 👍.",
+      },
+    ],
+    "unsures": [
+      "I didn't get that. When your period starts, send _period_. Send _help_ for more.",
+    ],
+  },
 }
 `;
 
@@ -690,29 +708,21 @@ exports[`lmp-tracker copy: sending a period > the first one for someone who alre
 }
 `;
 
-exports[`lmp-tracker copy: sending a period > the first one, then the question about 🩸 answered yes 1`] = `
+exports[`lmp-tracker copy: sending a period > the first one, then a yes that is about nothing 1`] = `
 {
   "asked": [],
   "groups": [],
-  "reactions": [
-    "👍",
-  ],
+  "reactions": [],
   "sent": [
     {
       "group": null,
       "ref": null,
       "text": "🩸 Got it: your period started *Mon 12 Oct*. From next time you'll just get a 👍.",
     },
-    {
-      "group": null,
-      "ref": {
-        "date": "2026-10-19",
-        "kind": "lmp-symbol",
-      },
-      "text": "Are you OK seeing 🩸 in my messages? Reply _no_ and I'll use 🌙 instead. If you don't reply, I'll keep it.",
-    },
   ],
-  "unsures": [],
+  "unsures": [
+    "I didn't get that. When your period starts, send _period_. Send _help_ for more.",
+  ],
 }
 `;
 
@@ -754,67 +764,6 @@ exports[`lmp-tracker copy: sending a period > the ones after: a thumbs up, a cor
 }
 `;
 
-exports[`lmp-tracker copy: sending a period > the question about 🩸 answered no, typed and quoted 1`] = `
-{
-  "quoted": {
-    "asked": [],
-    "groups": [],
-    "reactions": [
-      "👍",
-    ],
-    "sent": [
-      {
-        "group": null,
-        "ref": null,
-        "text": "🩸 Got it: your period started *Mon 16 Nov*. From next time you'll just get a 👍.",
-      },
-      {
-        "group": null,
-        "ref": {
-          "date": "2026-11-16",
-          "kind": "lmp-symbol",
-        },
-        "text": "Are you OK seeing 🩸 in my messages? Reply _no_ and I'll use 🌙 instead. If you don't reply, I'll keep it.",
-      },
-      {
-        "group": null,
-        "ref": null,
-        "text": "🌙 Done. I'll use 🌙 from now on. Send _blood_ to switch back.",
-      },
-    ],
-    "unsures": [],
-  },
-  "typed": {
-    "asked": [],
-    "groups": [],
-    "reactions": [
-      "👍",
-    ],
-    "sent": [
-      {
-        "group": null,
-        "ref": null,
-        "text": "🩸 Got it: your period started *Mon 16 Nov*. From next time you'll just get a 👍.",
-      },
-      {
-        "group": null,
-        "ref": {
-          "date": "2026-11-16",
-          "kind": "lmp-symbol",
-        },
-        "text": "Are you OK seeing 🩸 in my messages? Reply _no_ and I'll use 🌙 instead. If you don't reply, I'll keep it.",
-      },
-      {
-        "group": null,
-        "ref": null,
-        "text": "🌙 Done. I'll use 🌙 from now on. Send _blood_ to switch back.",
-      },
-    ],
-    "unsures": [],
-  },
-}
-`;
-
 exports[`lmp-tracker copy: what the plugin says about itself > help, asked for in words and through the intent model, with 🩸 and with 🌙 1`] = `
 {
   "blood": {
@@ -832,9 +781,8 @@ If the next one hasn't come when it usually does, I'll remind you.
 
 _last period_ shows your last one and when the next is due
 _history_ lists your past periods, _undo_ removes the last one
-_pregnant_ stops the reminders, _not pregnant_ brings them back
 _reminders off_, _reminder time 8am_
-_moon_ swaps the 🩸 in my messages for 🌙, _blood_ swaps it back
+_moon_ and _blood_ change the sign I use in my messages
 
 _Estimates from your dates, not medical advice._",
       },
@@ -848,9 +796,8 @@ If the next one hasn't come when it usually does, I'll remind you.
 
 _last period_ shows your last one and when the next is due
 _history_ lists your past periods, _undo_ removes the last one
-_pregnant_ stops the reminders, _not pregnant_ brings them back
 _reminders off_, _reminder time 8am_
-_moon_ swaps the 🩸 in my messages for 🌙, _blood_ swaps it back
+_moon_ and _blood_ change the sign I use in my messages
 
 _Estimates from your dates, not medical advice._",
       },
@@ -872,9 +819,8 @@ If the next one hasn't come when it usually does, I'll remind you.
 
 _last period_ shows your last one and when the next is due
 _history_ lists your past periods, _undo_ removes the last one
-_pregnant_ stops the reminders, _not pregnant_ brings them back
 _reminders off_, _reminder time 8am_
-_moon_ swaps the 🌙 in my messages for 🌙, _blood_ swaps it back
+_moon_ and _blood_ change the sign I use in my messages
 
 _Estimates from your dates, not medical advice._",
       },
@@ -894,9 +840,8 @@ If the next one hasn't come when it usually does, I'll remind you.
 
 _last period_ shows your last one and when the next is due
 _history_ lists your past periods, _undo_ removes the last one
-_pregnant_ stops the reminders, _not pregnant_ brings them back
 _reminders off_, _reminder time 8am_
-_moon_ swaps the 🩸 in my messages for 🌙, _blood_ swaps it back
+_moon_ and _blood_ change the sign I use in my messages
 
 _Estimates from your dates, not medical advice._",
   "welcome": "🩸 You've installed *Period Tracker*.

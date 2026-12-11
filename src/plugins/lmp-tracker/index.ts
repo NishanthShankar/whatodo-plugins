@@ -20,19 +20,21 @@ import { findDay, parseDay } from "./dates";
 /**
  * Period Tracker keeps one fact per person: their LMP, the first day of their last menstrual
  * period. They send it when a period starts ("LMP", "LMP nov 9"; no date means today) and can ask for it
- * back. If the next one isn't sent when it's due we remind them, again a week later, and
- * then suggest a pregnancy test. When the reminders come is learned from their own dates.
+ * back. If the next one isn't sent when it's due we remind them, and ask once more a week later.
+ * Then nothing until they write. When the reminders come is learned from their own dates.
  *
- * The usual story: LMP, LMP, LMP... then one doesn't come, we nudge, she says she's
- * pregnant. That only switches pregnancy mode on (reminders stop); the LMP is the same LMP.
- * Months later she sends an LMP again: pregnancy mode is forgotten and tracking carries on.
- * Helping through the pregnancy itself (scans, checkups) is a later version.
+ * Never a word about pregnancy unless the person wrote it first (the Maker, 2026-12-10: "There is no pregnancy
+ * mode"; docs/choices-as-polls-research.md in the Zelfred repo). Someone who writes "pregnant" has her reminders
+ * paused, with one quiet line. The next period date she sends starts them again, with a 👍 and nothing said. No
+ * message asks for a numbered or yes/no reply, and no question is asked for a bare "lmp".
+ *
+ * People version 2 marked as pregnant without asking ("lmp 3 oct" did it then) are paused the same way. Nothing is
+ * sent to them and nothing is switched: they never hear the word, and their next date starts the reminders.
  *
  * Storage
  *   periods    key = LMP day   data = { start }   sort = LMP day   (2.x rows may also have `end`)
- *   pregnancy  key = "current"   data = { since }   (2.x also kept `lmp` here; onUpgrade moves it)
- *   pending    key = "ask"   data = { day }   (the open "see it or record it?" question and the day she wrote)
- *              key = "symbol"   data = { day }   (the open "OK seeing 🩸?" question)
+ *   pregnancy  key = "current"   data = { since }   reminders are paused (2.x also kept `lmp` here; onUpgrade moves it)
+ *   pending    key = "ask", key = "symbol"   questions 3.1 asked; neither is asked any more. Old rows are left alone.
  *   sent       key = "<stage>:<lmp>"   data = 1   sort = lmp   (reminders already sent)
  */
 
@@ -45,17 +47,17 @@ interface Pregnancy {
 /** Refs on the reminders a person can answer. */
 interface LmpRef {
   /**
-   * 3.0: lmp-due (the "due" and "again" reminders), lmp-upt (the pregnancy test nudge),
-   * lmp-ask ("see your LMP or record a new one?", asked in pregnancy mode),
-   * lmp-symbol ("OK seeing 🩸?", asked once after the first LMP).
+   * 3.0: lmp-due (the "due" and "again" reminders). lmp-last (3.2): the last period shown while reminders are paused,
+   * where a ✅ means a new one started today.
+   * No longer sent, still answered when quoted: lmp-upt and lmp-ask (3.1), lmp-symbol (3.1, "OK seeing 🩸?").
    * 2.x: period-check, period-late. 1.x: period-soon. All still answered.
    */
-  kind: "lmp-due" | "lmp-upt" | "lmp-ask" | "lmp-symbol" | "period-check" | "period-soon" | "period-late";
+  kind: "lmp-due" | "lmp-last" | "lmp-upt" | "lmp-ask" | "lmp-symbol" | "period-check" | "period-soon" | "period-late";
   /** The LMP the reminder was about (3.0), the day she wrote (lmp-ask), or the day it was about (1.x, 2.x). */
   date: string;
 }
 
-const REF_KINDS = ["lmp-due", "lmp-upt", "lmp-ask", "lmp-symbol", "period-check", "period-soon", "period-late"];
+const REF_KINDS = ["lmp-due", "lmp-last", "lmp-upt", "lmp-ask", "lmp-symbol", "period-check", "period-soon", "period-late"];
 const LOG_EMOJI = new Set(["✅", "✔️", "☑️", "👍", "🩸"]);
 
 function isRef(ref: unknown): ref is LmpRef {
@@ -64,14 +66,14 @@ function isRef(ref: unknown): ref is LmpRef {
 
 /** An LMP this close to a saved one is the same period, corrected. */
 const SAME_PERIOD_DAYS = 10;
-/** How long the "see it or record it?" question stays open for a plain answer. */
+/** How long an answer to a question 3.1 asked is still read as one. */
 const ASK_DAYS = 3;
-/** Past 42 weeks from the LMP a pregnancy is over. */
+/** Past 42 weeks from the LMP, a pause is forgotten quietly. */
 const MAX_PREGNANCY_DAYS = 294;
 
 /**
- * Messages are written with 🩸. After her first LMP we ask once if that's OK; "no" (or "moon"
- * any time) switches to 🌙 (the `symbol` setting), and no answer means yes. The group itself is named with 🌙 so it gives nothing away.
+ * Messages are written with 🩸; "moon" any time switches to 🌙 (the `symbol` setting) and help says so. The group itself
+ * is named with 🌙 so it gives nothing away. (3.1 asked about it after the first date; 3.2 doesn't ask.)
  */
 function say(kit: Kit, text: string, opts?: { ref?: never }) {
   kit.send(kit.settings.symbol === "moon" ? text.replaceAll(BLOOD_SIGN, MOON_SIGN) : text, opts);
@@ -86,6 +88,7 @@ async function lastLmp(kit: Kit): Promise<string | null> {
   return (await lmps(kit)).at(-1) ?? null;
 }
 
+/** Reminders are paused: she wrote that she is pregnant, or version 2 marked her so. */
 async function isPregnant(kit: Kit): Promise<boolean> {
   return !!(await kit.store.get<Pregnancy>("pregnancy", "current"));
 }
@@ -103,10 +106,9 @@ async function currentPlan(kit: Kit, list?: string[]): Promise<Plan | null> {
  * The reminder we last sent about the current LMP and are waiting on, if any. People mostly
  * answer with a plain "yes" instead of replying to the message, so this says what "yes" means.
  */
-async function waitingOn(kit: Kit): Promise<"due" | "upt" | null> {
+async function waitingOn(kit: Kit): Promise<"due" | null> {
   const lmp = await lastLmp(kit);
   if (!lmp || (await isPregnant(kit))) return null;
-  if (await kit.store.get("sent", `upt:${lmp}`)) return "upt";
   if ((await kit.store.get("sent", `again:${lmp}`)) || (await kit.store.get("sent", `due:${lmp}`))) return "due";
   return null;
 }
@@ -137,7 +139,8 @@ async function saveLmp(kit: Kit, day: string) {
 /**
  * Record an LMP the person sent. The first one ever is confirmed in words; after that a clear
  * LMP only gets a 👍. Words come back only when something needs saying: the date changed an
- * LMP already recorded, it's older than the current one, or it ended pregnancy mode.
+ * LMP already recorded, or it's older than the current one. A new period while reminders are paused starts them
+ * again, with the 👍 and nothing said.
  */
 async function logLmp(kit: Kit, day: string) {
   if (day > kit.today) return say(kit, copy.inFuture());
@@ -150,24 +153,15 @@ async function logLmp(kit: Kit, day: string) {
   const first = !before.length && !(await kit.store.get("sent", "first-lmp"));
   await kit.store.put("sent", "first-lmp", 1);
   if (first) {
-    say(kit, copy.firstPeriod({ date }));
-    // Asked here, on the first reply she is sure to read, not in the welcome. No answer means yes.
-    if (kit.settings.symbol !== "moon") {
-      await kit.store.put("pending", "symbol", { day: kit.today });
-      const ref: LmpRef = { kind: "lmp-symbol", date: kit.today };
-      say(kit, copy.symbolQuestion(), { ref: ref as never });
-    }
-    return;
+    await kit.store.delete("pregnancy", "current");
+    return say(kit, copy.firstPeriod({ date }));
   }
 
   kit.react(DONE);
   const latest = (await lastLmp(kit))!;
   if (latest !== day) return say(kit, copy.recordedOlder({ date, latest: pretty(latest, kit.today) }));
-  if ((await isPregnant(kit)) && prev && daysBetween(prev, day) >= SAME_PERIOD_DAYS) {
-    // A new period after the pregnancy: forget pregnancy mode and carry on tracking.
-    await kit.store.delete("pregnancy", "current");
-    return say(kit, copy.pregnancyOff({ date }));
-  }
+  // A new period while paused: the reminders start again. The 👍 above is all that is said.
+  if ((await isPregnant(kit)) && (!prev || daysBetween(prev, day) >= SAME_PERIOD_DAYS)) await kit.store.delete("pregnancy", "current");
   if (moved) return say(kit, copy.changed({ date, was: pretty(moved, kit.today) }));
 }
 
@@ -181,24 +175,36 @@ function next(p: Plan, list: string[], today: string): Next {
   return { due: pretty(p.due, today), when: today < p.due ? "ahead" : today === p.due ? "today" : "past", usual: learned(list, p), gap: span(p.cycle) };
 }
 
-/** How far along she is, counted from her LMP. */
+/** How far along she is, counted from her LMP. Only for someone who told us she is pregnant and asks. */
 function along(lmp: string, today: string): Along {
   const s = pregnancy(lmp, today);
   return { along: weeksLabel(s), due: pretty(s.dueDate, today) };
 }
 
-/** "When was my last LMP?" */
-async function lastLmpText(kit: Kit): Promise<string> {
+/**
+ * "When was my last LMP?", and a bare "lmp" while reminders are paused. While paused the message carries a ref, so a ✅
+ * on it records a new period today. `alongAsked`: she asked how far along she is, and she told us herself that she is
+ * pregnant (not version 2's guess).
+ */
+async function showLast(kit: Kit, alongAsked = false) {
   const list = await lmps(kit);
   const p = await currentPlan(kit, list);
-  if (!p) return copy.noPeriodYet();
-  const pregnant = await isPregnant(kit);
-  return copy.lastPeriod({
+  if (!p) return say(kit, copy.noPeriodYet());
+  const paused = await isPregnant(kit);
+  const toldUs = paused && kit.settings.saidPregnant === true;
+  const alongShown = toldUs && alongAsked && daysBetween(p.lmp, kit.today) <= MAX_PREGNANCY_DAYS;
+  const text = copy.lastPeriod({
     started: pretty(p.lmp, kit.today),
     daysAgo: daysBetween(p.lmp, kit.today),
-    next: pregnant ? null : next(p, list, kit.today),
-    along: pregnant && daysBetween(p.lmp, kit.today) <= MAX_PREGNANCY_DAYS ? along(p.lmp, kit.today) : null,
+    next: paused ? null : next(p, list, kit.today),
+    along: alongShown ? along(p.lmp, kit.today) : null,
+    paused,
+    // Never beside how far along she is: next to her weeks, "a new one" reads as a loss.
+    today: paused && !alongShown && daysBetween(p.lmp, kit.today) >= SAME_PERIOD_DAYS,
   });
+  if (!paused || alongShown) return say(kit, text);
+  const ref: LmpRef = { kind: "lmp-last", date: p.lmp };
+  say(kit, text, { ref: ref as never });
 }
 
 async function history(kit: Kit): Promise<string> {
@@ -219,29 +225,15 @@ async function undoLast(kit: Kit) {
   kit.react(DONE);
 }
 
-/** She says she's pregnant: pregnancy mode on, period reminders stop. Her LMP is the one she already sent. */
-async function startPregnancy(kit: Kit) {
-  const lmp = await lastLmp(kit);
-  if (!lmp) return say(kit, copy.noPeriodForPregnancy());
-  if (daysBetween(lmp, kit.today) > MAX_PREGNANCY_DAYS) {
-    return say(kit, copy.periodTooOld({ date: pretty(lmp, kit.today) }));
-  }
+/** She wrote that she is pregnant: the reminders pause, with one quiet line. Her LMP is the one she already sent. */
+async function pause(kit: Kit) {
   await kit.store.put("pregnancy", "current", { since: kit.today });
-  say(kit, copy.pregnancyOn({ started: pretty(lmp, kit.today), ...along(lmp, kit.today) }));
+  await kit.setSettings({ saidPregnant: true });
+  say(kit, copy.paused());
 }
 
-/**
- * In pregnancy mode a bare "lmp" can mean "what's my LMP?" (a doctor is asking) or "my period
- * came" (after a miscarriage, an abortion or the birth). We don't guess: we ask, and remember
- * the day she wrote so "record" uses that day.
- */
-async function askSeeOrRecord(kit: Kit) {
-  await kit.store.put("pending", "ask", { day: kit.today });
-  const ref: LmpRef = { kind: "lmp-ask", date: kit.today };
-  say(kit, copy.seeOrRecord(), { ref: ref as never });
-}
-
-async function stopPregnancy(kit: Kit) {
+/** She wrote that she isn't: the reminders run again. A 👍, nothing more. */
+async function unpause(kit: Kit) {
   await kit.store.delete("pregnancy", "current");
   kit.react(DONE);
 }
@@ -250,8 +242,7 @@ function reminderText(stage: Stage, p: Plan, today: string): string {
   const since = span(daysBetween(p.lmp, today));
   const last = pretty(p.lmp, today);
   if (stage === "due") return copy.dueReminder({ last, since });
-  if (stage === "again") return copy.againReminder({ last, since });
-  return copy.testReminder({ last, since });
+  return copy.againReminder({ last, since });
 }
 
 const YES = /^(yes|yeah|yep|y|ya|haan|positive|it'?s positive|test (?:is|was|came) positive)$/;
@@ -260,13 +251,13 @@ const STARTED = /^(yes|yeah|yep|y|ya|haan|today|it came today|started today|yes 
 
 export default definePlugin({
   id: "lmp-tracker",
-  version: "3.1.4",
+  version: "3.2.0",
   sdk: "1",
   name: "Period Tracker",
   icon: "🩸",
   tagline: "Send the day your period starts. Get a reminder when the next one is due.",
   description:
-    "Keeps track of your periods on WhatsApp. The day your period starts, send period or today. If it started another day, send the date. If the next one is late you get a reminder, and at two weeks late a suggestion to take a pregnancy test. The more dates you send, the better it knows when to expect yours.",
+    "Keeps track of your periods on WhatsApp. The day your period starts, send period or today. If it started another day, send the date. When the next one is due you get a reminder, and one more a week later. The more dates you send, the better it knows when to expect yours.",
   groupName: copy.groupName(),
   price: 0,
   tier: 1,
@@ -278,7 +269,8 @@ export default definePlugin({
   },
   welcome: copy.welcome(),
   help: copy.help(),
-  settings: { reminderHour: 9, cycleLength: 28, periodReminders: true, symbol: "blood" },
+  // saidPregnant: she wrote it herself (3.2). Only then may a message name it, and only when she asks.
+  settings: { reminderHour: 9, cycleLength: 28, periodReminders: true, symbol: "blood", saidPregnant: false },
   schedules: [{ id: "daily", hour: { setting: "reminderHour" } }],
 
   async onMessage(event, kit) {
@@ -287,7 +279,7 @@ export default definePlugin({
 
     const ref = event.quotedRef;
 
-    // ── The answer to "see your LMP or record a new one?" ──
+    // ── An answer to "see your LMP or record a new one?", which 3.1 asked: still read, never asked again ──
     const open = await kit.store.get<{ day: string }>("pending", "ask");
     const asked = isRef(ref) && ref.kind === "lmp-ask" ? ref.date : open && daysBetween(open.day, kit.today) <= ASK_DAYS ? open.day : null;
     if (asked) {
@@ -295,12 +287,12 @@ export default definePlugin({
       const record = /^(2|two|record|record it|record lmp|new|new lmp|new one|save|add)$/.test(plain);
       if (see || record) {
         await kit.store.delete("pending", "ask");
-        if (see) return say(kit, await lastLmpText(kit));
+        if (see) return showLast(kit);
         return logLmp(kit, asked);
       }
     }
 
-    // ── The answer to "OK seeing 🩸?" (a reminder waiting for an answer comes first) ──
+    // ── An answer to "OK seeing 🩸?", which 3.1 asked (a reminder waiting for an answer comes first) ──
     const okYes = /^(yes|yeah|yep|y|ya|haan|ok|okay|fine|sure|it'?s (?:fine|ok|okay)|no problem)$/.test(plain);
     const okNo = /^(no|nope|n|nahi|no thanks|not ok|not okay|don'?t|remove it)$/.test(plain);
     if (okYes || okNo) {
@@ -318,7 +310,8 @@ export default definePlugin({
     // ── A short answer to a reminder: quoted, or just typed after it ──
     if ((YES.test(plain) || NO.test(plain) || STARTED.test(plain)) && !(isRef(ref) && (ref.kind === "lmp-ask" || ref.kind === "lmp-symbol"))) {
       const about = isRef(ref) ? (ref.kind === "lmp-upt" ? "upt" : "due") : await waitingOn(kit);
-      if (about === "upt" && YES.test(plain)) return startPregnancy(kit);
+      // A yes to the pregnancy test line 3.1 sent: she is saying it herself.
+      if (about === "upt" && YES.test(plain)) return pause(kit);
       if (about === "due" && STARTED.test(plain)) return logLmp(kit, kit.today);
       if (about && NO.test(plain)) {
         kit.react(DONE);
@@ -331,12 +324,12 @@ export default definePlugin({
       /^(last lmp|my lmp|my last lmp|last period|my last period|status|next|next period|cycle|when|week|weeks|how far along)$/.test(plain) ||
       (/\b(lmp|periods?)\b/.test(lower) && (/\?/.test(lower) || /^(when|what|which|tell|show|do you)\b/.test(lower)))
     ) {
-      return say(kit, await lastLmpText(kit));
+      return showLast(kit, /\b(weeks?|along)\b/.test(plain));
     }
 
-    // ── Pregnant / not pregnant ──
-    if (/^(?:yes[, ]+)?(?:i'?m |i am )?pregnant$/.test(plain)) return startPregnancy(kit);
-    if (/^(?:i'?m |i am )?(not pregnant|no longer pregnant)$/.test(plain)) return stopPregnancy(kit);
+    // ── She writes that she is pregnant, or isn't ──
+    if (/^(?:yes[, ]+)?(?:i'?m |i am )?pregnant$/.test(plain)) return pause(kit);
+    if (/^(?:i'?m |i am )?(not pregnant|no longer pregnant)$/.test(plain)) return unpause(kit);
 
     // ── An LMP: "LMP today", "lmp nov 9", "my lmp was 9th nov", "period started yesterday", "came 2 days ago" ──
     const m =
@@ -345,8 +338,8 @@ export default definePlugin({
       plain.match(/^(?:it\s+)?(?:started|came|got my periods?|got periods?)(?:\s+(.+))?$/);
     // No date means the day of the message: "lmp", "today", "now", "periods came".
     const bare = /^(lmp|today|now|periods?|it'?s here|got it)$/.test(plain);
-    // In pregnancy mode a bare "lmp" is ambiguous: ask instead of guessing.
-    if (!m && bare && (await isPregnant(kit))) return askSeeOrRecord(kit);
+    // While paused a bare "lmp" may be a question or a new period: show the last one, and a ✅ on it records today.
+    if (!m && bare && (await isPregnant(kit))) return showLast(kit);
     if (m || bare) {
       const day = parseDay(m?.[1] ?? "today", kit.today, "past");
       if (!day) return say(kit, copy.badDate());
@@ -394,7 +387,7 @@ export default definePlugin({
 
     // Just a date ("9 nov", "yesterday", "3 days ago"), or "period 9 nov": the day it started.
     const alone = parseDay(plain.replace(/^(?:my\s+)?periods?\s+(?:on\s+)?/, ""), kit.today, "past");
-    if (alone) return (await isPregnant(kit)) ? askSeeOrRecord(kit) : logLmp(kit, alone);
+    if (alone) return logLmp(kit, alone);
 
     kit.unsure(copy.unsure());
   },
@@ -417,13 +410,13 @@ export default definePlugin({
         // "my periods came" with no date means today.
         return logLmp(kit, findDay(text, kit.today, "past") ?? kit.today);
       case "ask_lmp":
-        return say(kit, await lastLmpText(kit));
+        return showLast(kit, /\b(weeks?|along)\b/i.test(text));
       case "history":
         return say(kit, await history(kit));
       case "pregnant":
-        return startPregnancy(kit);
+        return pause(kit);
       case "not_pregnant":
-        if (await isPregnant(kit)) return stopPregnancy(kit);
+        if (await isPregnant(kit)) return unpause(kit);
         kit.react(DONE);
         return say(kit, copy.okSendPeriod());
       case "undo":
@@ -434,11 +427,16 @@ export default definePlugin({
   },
 
   async onReaction(event, kit) {
-    // ✅ on a "due" reminder (or a 2.x check-in) means it started today; removing it takes that back.
+    // ✅ on a "due" reminder (or a 2.x check-in), or on the last period shown while paused, means a new one started
+    // today; removing it takes that back.
     if (!isRef(event.ref) || event.ref.kind === "lmp-upt" || event.ref.kind === "lmp-ask" || event.ref.kind === "lmp-symbol") return;
     if (event.emoji && LOG_EMOJI.has(event.emoji)) {
-      if (await isPregnant(kit)) return;
+      const paused = await isPregnant(kit);
+      if (paused && event.ref.kind !== "lmp-last") return;
+      // On the last period shown: only a period that is clearly a new one, never a correction of the one shown.
+      if (event.ref.kind === "lmp-last" && daysBetween(event.ref.date, kit.today) < SAME_PERIOD_DAYS) return;
       await saveLmp(kit, kit.today);
+      if (paused) await kit.store.delete("pregnancy", "current");
       return kit.react(DONE);
     }
     if (!event.emoji && (await kit.store.get("periods", kit.today))) await kit.store.delete("periods", kit.today);
@@ -462,18 +460,19 @@ export default definePlugin({
     const p = await currentPlan(kit);
     if (!p) return;
     if (await isPregnant(kit)) {
-      // No reminders in pregnancy mode. Past 42 weeks it's over: forget it quietly.
+      // No reminders while paused. Past 42 weeks from the LMP, forget the pause quietly.
       if (daysBetween(p.lmp, kit.today) > MAX_PREGNANCY_DAYS) await kit.store.delete("pregnancy", "current");
       return;
     }
     if (kit.settings.periodReminders === false) return;
     const stage = stageOn(p, kit.today);
-    if (!stage) return;
+    // Two reminders and no more: the third stage (3.1's pregnancy test line) sends nothing.
+    if (!stage || stage === "upt") return;
     // One message per stage per LMP, keyed by the LMP so a new LMP starts fresh.
     const key = `${stage}:${p.lmp}`;
     if (await kit.store.get("sent", key)) return;
     await kit.store.put("sent", key, 1, p.lmp);
-    const ref: LmpRef = { kind: stage === "upt" ? "lmp-upt" : "lmp-due", date: p.lmp };
+    const ref: LmpRef = { kind: "lmp-due", date: p.lmp };
     say(kit, reminderText(stage, p, kit.today), { ref: ref as never });
   },
 });

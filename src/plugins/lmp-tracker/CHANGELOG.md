@@ -2,6 +2,21 @@
 
 All notable changes to this plugin. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/).
 
+## [3.2.0] - 2026-12-10
+
+### Changed
+- I never bring up a pregnancy or a pregnancy test. When your period is late I ask once more whether it has come, and then wait for you.
+- If you tell me you're pregnant, I stop the reminders and say only that. How far along you are comes only when you ask.
+- When you send a new period date while the reminders are stopped, they start again. You get a 👍 and nothing more.
+- Sending _lmp_ or a date never gets a numbered question. I show your last period instead, and a ✅ on that message means a new one started today.
+- No question about 🩸 after your first date. _moon_ and _blood_ change the sign whenever you like, and help says so.
+
+### Fixed
+- People who sent _lmp_ with a date before 3.0 were treated as pregnant without saying so. Nothing is sent to them, and their next date starts the reminders.
+
+### Data
+- No change. The record that stops the reminders is the same one as before.
+
 ## [3.1.4] - 2026-11-19
 
 ### Changed
