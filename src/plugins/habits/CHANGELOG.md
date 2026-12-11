@@ -5,11 +5,13 @@ All notable changes to this plugin. The format follows [Keep a Changelog](https:
 ## [4.2.0] - 2026-12-11
 
 ### Added
-- _in good time_ keeps each check-in poll open for 7 days, so a day you forgot can be ticked later. A late tick counts for the poll's own day, streaks included. _on the dot_ goes back to closing each poll when the next one comes. On the dot is the default, so nothing changes until you ask. Also a switch on the web page (`setLateTicks`). It applies to your own Habits group and the groups you made. Said in any of those groups, it changes the setting for all of them; friends can't change it.
-- With _in good time_ on, each poll names its day ("Evening habits, Sat 14 Nov", "Did you Read on Sat 14 Nov?") instead of saying today, as several are open at once.
+- _patient_ keeps each check-in poll open for you for 7 days, so a day you forgot can be ticked later. A late tick counts for the poll's own day, streaks included. _punctual_ closes each poll for you when the next one comes, and is the default, so nothing changes until you ask. Also a choice on the web page (`setLateTicks`).
+- In a group each person picks their own. Everyone starts with the owner's pick, and a pick of one's own stays when the owner changes theirs. A poll stays open while anyone there is patient; a punctual person's tick on an earlier one isn't counted, and they are told once.
+- When anyone is patient, each poll names its day ("Evening habits, Sat 14 Nov", "Did you Read on Sat 14 Nov?") instead of saying today, as several are open at once.
 
 ### Data
-- New setting `lateTicks` (default `false`).
+- New setting `lateTicks` (default `false`): the owner's mode. `people` records carry `late` once someone picks their own.
+- New collection `refused`: who was told a tick on an earlier poll wasn't counted, per poll.
 - `batches` keeps the polls still open in `older` (each with its day and refs).
 
 ## [4.1.2] - 2026-12-06

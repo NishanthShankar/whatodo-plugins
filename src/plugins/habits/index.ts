@@ -1,6 +1,6 @@
 import { definePlugin, type AnswerEvent, type Json, type Kit } from "../../sdk";
 import { CHECKIN_OPTIONS, copy, LOGGED, SAVED, SAY, type OwnHabit } from "./copy";
-import { askBatch, askOne, closePact, createPact, dueInGroup, existingGroup, extraHabits, ownerChange, ownerDay, ownerJoin, forFriend, forPoll, friendAnswer, friendIntent, friendMessage, friendTick, groupTick, hasFriends, isBatchRef, isOfferRef, isPactRef, MAIN, oneQuestion, openBatch, OWNER, sentBatch, type BatchRef, type Due, ownerOnExtra, pactAnswer, pactCheckins, pactIntent, pactMessage, pactsForWeb, POLL_LIMIT, privatePact, standings, type Tools } from "./pact";
+import { anyPatient, askBatch, askOne, closedFor, closePact, modeWord, setMode, createPact, dueInGroup, existingGroup, extraHabits, ownerChange, ownerDay, ownerJoin, forFriend, forPoll, friendAnswer, friendIntent, friendMessage, friendTick, groupTick, hasFriends, isBatchRef, isOfferRef, isPactRef, MAIN, oneQuestion, openBatch, OWNER, sentBatch, type BatchRef, type Due, ownerOnExtra, pactAnswer, pactCheckins, pactIntent, pactMessage, pactsForWeb, POLL_LIMIT, privatePact, standings, type Tools } from "./pact";
 import { askedOn, BATCH_HOUR, BATCH_WINDOW, batchOf, batchWord, usualHour, bestStreak, cells, cleanName, isOn, parseDays, scanDays, streak, type Batch } from "./streaks";
 
 /**
@@ -323,7 +323,7 @@ async function mainCheckin(kit: Kit, batch: Batch) {
   const extra = await dueInGroup(kit, MAIN, batch);
   const due: Due[] = [...own, ...extra];
   let refs: Json[] = [];
-  if (due.length > 1) refs = askBatch(kit, MAIN, batch, due, extra.length > 0 || own.some((h) => h.shared));
+  if (due.length > 1) refs = askBatch(kit, MAIN, batch, due, extra.length > 0 || own.some((h) => h.shared), askedOn(kit.today, await anyPatient(kit)));
   else if (extra.length) refs = [askOne(kit, MAIN, extra[0].id.slice(2), await oneQuestion(kit, extra[0].id.slice(2)))];
   else if (own.length) refs = [await askOwnOne(kit, own[0])];
   await sentBatch(kit, MAIN, batch, refs, older);
@@ -335,7 +335,7 @@ async function askOwnOne(kit: Kit, h: OwnDue): Promise<Json> {
   // The streak is on every check-in, a zero included. Simple messages: just the habit's
   // name and the streak.
   const simple = kit.settings.quickLog === true;
-  const on = askedOn(kit.today, kit.settings.lateTicks === true);
+  const on = askedOn(kit.today, await anyPatient(kit));
   const together = h.shared
     ? { habit: h.name, ...forPoll(await standings(kit, id, h.habit.days, { name: kit.person.name, since: h.habit.createdDay, done: await doneDays(kit, id) })), limit: POLL_LIMIT, on }
     : null;
@@ -376,6 +376,8 @@ async function batchAnswer(event: AnswerEvent, kit: Kit, ref: BatchRef) {
       else await friendTick(kit, sender, id, ref.day, done);
     } else if (sender) await groupTick(kit, ref.group, id, sender, ref.day, done);
   };
+  // Punctual, on a poll kept open for someone patient: not counted.
+  if (await closedFor(kit, sender, ref.group, ref as unknown as Json & { day: string })) return;
   if (owner && !ref.group) await noteAnswer(kit, ref.batch, ref.day);
   for (const i of event.added ?? []) await change(i, true);
   for (const i of event.removed ?? []) await change(i, false);
@@ -410,8 +412,9 @@ export default definePlugin({
   // only a habit's name logs it for today. Off unless turned on.
   // deletePolls: a check-in for one habit (Yes or No) is deleted once it is answered, and a
   // line says what was chosen. A list of several always stays. Off unless turned on.
-  // lateTicks ("in good time"): a check-in's poll takes ticks for LATE_DAYS days, so a day
-  // can be ticked after it is over. Off ("on the dot"): it closes when the next one goes.
+  // lateTicks ("patient"): a check-in's poll takes the owner's ticks for LATE_DAYS days, so a
+  // day can be ticked after it is over. Off ("punctual"): it closes when the next one goes.
+  // Everyone else in their groups starts with this and can pick their own (pact.ts, setMode).
   // checkinHour: only whether it is before noon matters now: it says which check-in habits
   // without an hour of their own are in. null: they aren't asked about.
   settings: { checkinHour: 21, quickLog: false, deletePolls: false, lateTicks: false },
@@ -477,11 +480,11 @@ export default definePlugin({
       return kit.react(SAVED);
     }
 
-    // "in good time" / "on the dot": whether a check-in's poll takes ticks for LATE_DAYS days
+    // "patient" / "punctual": whether a check-in's poll takes their ticks for LATE_DAYS days
     // or closes when the next one goes (the default).
-    const late = lower.replace(/[!.]+$/, "").trim();
-    if (late === SAY.inGoodTime || late === SAY.onTheDot) {
-      await kit.setSettings({ lateTicks: late === SAY.inGoodTime });
+    const mode = modeWord(lower);
+    if (mode !== null) {
+      await setMode(kit, null, mode);
       return kit.react(SAVED);
     }
 
@@ -661,6 +664,7 @@ export default definePlugin({
     if (isBatchRef(event.ref)) return batchAnswer(event, kit, event.ref);
     const ref = event.ref as PromptRef | null;
     if (!ref || typeof ref !== "object" || typeof ref.habitId !== "string" || typeof ref.day !== "string") return;
+    if (await closedFor(kit, event.sender, MAIN, ref as unknown as Json & { day: string })) return;
     // A friend in the group answering one of the owner's check-ins: they are doing it too.
     if (event.sender && !event.sender.owner) {
       const h = await kit.store.get<Habit>("habits", ref.habitId);

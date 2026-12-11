@@ -135,40 +135,82 @@ describe("checking in together", () => {
     expect(gym.together).toBe(1);
   });
 
-  it("in good time, said by the owner in the group: a friend ticks a poll 3 days old and it counts for its day", async () => {
-    const t = createTestKit({ today: "2026-11-10", hour: 20 });
-    await pact(t);
-    await t.message(habits, "in good time", null, P);
-    expect(t.kit.settings.lateTicks).toBe(true);
-    expect(t.reactions).toEqual(["👍"]);
-    for (const day of ["2026-11-10", "2026-11-11", "2026-11-12", "2026-11-13"]) {
+  const days = async (t: T, list: string[]) => {
+    for (const day of list) {
       t.setToday(day);
       await t.schedule(habits, "checkin");
     }
-    const polls = t.asked.filter((a) => (a.ref as { habitId?: string })?.habitId);
+    return t.asked.filter((a) => (a.ref as { habitId?: string })?.habitId);
+  };
+  const ravisDays = (t: T) => Object.keys(t.dump()).filter((k) => k.startsWith("plogs/") && k.includes(":ravi:"));
+
+  it("patient, said by the owner in the group: everyone who never picked follows, and a tick 3 days late counts for its day", async () => {
+    const t = createTestKit({ today: "2026-11-10", hour: 20 });
+    await pact(t);
+    await t.message(habits, "patient", null, P);
+    expect(t.kit.settings.lateTicks).toBe(true);
+    expect(t.reactions).toEqual(["👍"]);
+    const polls = await days(t, ["2026-11-10", "2026-11-11", "2026-11-12", "2026-11-13"]);
     expect(polls.map((a) => a.open)).toEqual([true, true, true, true]);
     // Each names its day, as several are open at once.
     expect(polls[0].question).toBe("🌱 Did you Gym on Tue 10 Nov?  Test 🔥 0");
     await t.answer(habits, polls[0].ref, 0, ravi);
-    expect(Object.keys(t.dump()).filter((k) => k.startsWith("plogs/") && k.includes(":ravi:"))).toEqual([expect.stringMatching(/:ravi:2026-11-10$/)]);
+    expect(ravisDays(t)).toEqual([expect.stringMatching(/:ravi:2026-11-10$/)]);
   });
 
-  it("on the dot, a friend's tick on a poll 3 days old does not count", async () => {
+  it("punctual for everyone: an earlier poll closes, and a tick on it never reaches the app", async () => {
     const t = createTestKit({ today: "2026-11-10", hour: 20 });
     await pact(t);
-    // A friend can't change the owner's setting.
-    await t.message(habits, "in good time", null, P, ravi);
-    expect(t.kit.settings.lateTicks).not.toBe(true);
-    for (const day of ["2026-11-10", "2026-11-11", "2026-11-12", "2026-11-13"]) {
-      t.setToday(day);
-      await t.schedule(habits, "checkin");
-    }
-    const polls = t.asked.filter((a) => (a.ref as { habitId?: string })?.habitId);
+    const polls = await days(t, ["2026-11-10", "2026-11-11", "2026-11-12", "2026-11-13"]);
     expect(polls.map((a) => a.open)).toEqual([false, false, false, true]);
     expect(polls[0].question).toBe("🌱 Did you Gym today?  Test 🔥 0");
-    // Closed: Zelfred refuses the vote, and nothing reaches the app.
     await expect(t.answer(habits, polls[0].ref, 0, ravi)).rejects.toThrow(/no open question/);
-    expect(Object.keys(t.dump()).filter((k) => k.startsWith("plogs/") && k.includes(":ravi:"))).toEqual([]);
+    expect(ravisDays(t)).toEqual([]);
+  });
+
+  it("each person picks their own: a patient friend keeps the polls open, and the punctual owner's late tick isn't counted, said once", async () => {
+    const t = createTestKit({ today: "2026-11-10", hour: 20 });
+    await pact(t);
+    await t.message(habits, "Patient", null, P, ravi);
+    // The friend's pick is theirs alone: the owner's setting is unchanged.
+    expect(t.kit.settings.lateTicks).toBe(false);
+    expect(t.reactions).toEqual(["👍"]);
+    const polls = await days(t, ["2026-11-10", "2026-11-11", "2026-11-12", "2026-11-13"]);
+    expect(polls.map((a) => a.open)).toEqual([true, true, true, true]);
+    await t.answer(habits, polls[0].ref, 0, ravi);
+    expect(ravisDays(t)).toEqual([expect.stringMatching(/:ravi:2026-11-10$/)]);
+    t.sent.length = 0;
+    await t.answer(habits, polls[0].ref, 0);
+    expect(Object.keys(t.dump()).filter((k) => k.startsWith("plogs/") && k.includes(":owner:") && k.endsWith("2026-11-10"))).toEqual([]);
+    expect(t.sent.map((m) => m.text)).toEqual(["Test, you're punctual, so Tue 10 Nov closed for you when the next poll came. I haven't counted that tick."]);
+    // Once per person and poll.
+    await t.answer(habits, polls[0].ref, 1);
+    expect(t.sent).toHaveLength(1);
+    // Today's poll takes the owner's tick as always.
+    await t.answer(habits, polls[3].ref, 0);
+    expect(t.sent).toHaveLength(1);
+  });
+
+  it("a friend's own pick stays when the owner changes theirs, until the friend changes it", async () => {
+    const t = createTestKit({ today: "2026-11-10", hour: 20 });
+    await pact(t);
+    await t.message(habits, "punctual", null, P, ravi);
+    await t.message(habits, "patient", null, P);
+    const polls = await days(t, ["2026-11-10", "2026-11-11"]);
+    expect(polls.map((a) => a.open)).toEqual([true, true]);
+    t.sent.length = 0;
+    await t.answer(habits, polls[0].ref, 0, ravi);
+    expect(ravisDays(t)).toEqual([]);
+    expect(t.sent.map((m) => m.text)).toEqual(["Ravi, you're punctual, so Tue 10 Nov closed for you when the next poll came. I haven't counted that tick."]);
+    // The owner going back and forth doesn't move it.
+    await t.message(habits, "punctual", null, P);
+    await t.message(habits, "patient", null, P);
+    await t.answer(habits, polls[0].ref, 1, ravi);
+    expect(ravisDays(t)).toEqual([]);
+    // Ravi's own word does.
+    await t.message(habits, "patient", null, P, ravi);
+    await t.answer(habits, polls[0].ref, 0, ravi);
+    expect(ravisDays(t)).toEqual([expect.stringMatching(/:ravi:2026-11-10$/)]);
   });
 
   it("the together streak needs everyone, and a No breaks it", async () => {

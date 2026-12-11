@@ -24,6 +24,7 @@ import { askedOn, batchOf, batchWord, bestStreak, cleanName, isOn, LATE_DAYS, pa
  *   people   key = person id                      data = Person
  *   pasked   key = habit id                       data = the day of its latest check-in (before 4.0.0;
  *            read once more to close that poll, then removed)
+ *   refused  key = "<personId|owner>:<group>:<poll>:<day>" data = 1   sort = day   (told their tick on it wasn't counted)
  *   batches  key = "<group key>:<morning|evening>" data = Sent: the day that check-in last went
  *            out there and the refs of its polls ("" is the main group)
  */
@@ -63,6 +64,66 @@ interface Person {
   profile?: boolean;
   /** Someone else voted on their offer and was told it needs their own consent (said once). */
   told?: boolean;
+  /**
+   * Their own mode, once they said one: true patient (a poll takes their ticks for LATE_DAYS
+   * days), false punctual. Unset: the owner's (kit.settings.lateTicks). Kept when the owner
+   * changes theirs; only they change it (the Maker, 2026-12-11).
+   */
+  late?: boolean;
+}
+
+/** "patient" or "punctual" said on its own: the mode it picks, else null. */
+export function modeWord(lower: string): boolean | null {
+  const w = lower.replace(/[!.]+$/, "").trim();
+  return w === SAY.patient ? true : w === SAY.punctual ? false : null;
+}
+
+/** Someone picks their mode: the owner's is the setting (and everyone's who never picked), anyone else's their own. */
+export async function setMode(kit: Kit, sender: Sender | null | undefined, late: boolean): Promise<void> {
+  if (!sender || sender.owner) return void (await kit.setSettings({ lateTicks: late }));
+  const p = (await kit.store.get<Person>("people", sender.id)) ?? { name: sender.name };
+  await kit.store.put("people", sender.id, { ...p, name: sender.name, late } as unknown as Json);
+}
+
+/** Whether this person is patient: their own pick, or the owner's when they made none. */
+export async function isPatient(kit: Kit, sender: Sender | null | undefined): Promise<boolean> {
+  if (!sender || sender.owner) return kit.settings.lateTicks === true;
+  const p = await kit.store.get<Person>("people", sender.id);
+  return typeof p?.late === "boolean" ? p.late : kit.settings.lateTicks === true;
+}
+
+/** Anyone patient (the owner, or someone who picked it): then polls stay open for LATE_DAYS and name their day. */
+export async function anyPatient(kit: Kit): Promise<boolean> {
+  if (kit.settings.lateTicks === true) return true;
+  return (await kit.store.list<Person>("people")).some((p) => p.data.late === true);
+}
+
+/** Is this poll the latest its check-in sent to the group? */
+async function isLatest(kit: Kit, group: string, ref: Json): Promise<boolean> {
+  const want = JSON.stringify(ref);
+  for (const batch of ["morning", "evening"] as Batch[]) {
+    const sent = await kit.store.get<Sent>("batches", `${group}:${batch}`);
+    if (sent?.refs.some((r) => JSON.stringify(r) === want)) return true;
+  }
+  return false;
+}
+
+/**
+ * A punctual person's tick on a poll that is open only because someone else is patient: not
+ * counted, and said once per person and poll. True when refused.
+ */
+export async function closedFor(kit: Kit, sender: Sender | null | undefined, group: string, ref: Json & { day: string }): Promise<boolean> {
+  if (await isPatient(kit, sender)) return false;
+  if (await isLatest(kit, group, ref)) return false;
+  // The poll: a check-in's list (its batch and part) or one habit's question.
+  const r = ref as { batch?: string; part?: number; habitId?: string };
+  const poll = r.batch ? `${r.batch}.${r.part ?? 0}` : (r.habitId ?? "");
+  const key = `${sender && !sender.owner ? sender.id : OWNER}:${group}:${poll}:${ref.day}`;
+  if (!(await kit.store.get("refused", key))) {
+    await kit.store.put("refused", key, 1 as Json, ref.day);
+    kit.send(copy.closedForYou({ name: sender && !sender.owner ? first(sender.name) : kit.person.name ? first(kit.person.name) : null, day: askedOn(ref.day, true)! }));
+  }
+  return true;
 }
 
 export interface PactRef {
@@ -93,7 +154,7 @@ export const isBatchRef = (r: unknown): r is BatchRef =>
 
 /**
  * What a check-in last sent to a group: the day, and its polls' refs. They are closed when the
- * next one goes, unless late ticks are on (kit.settings.lateTicks): then the polls of the last
+ * next one goes, unless anyone is patient (the owner's kit.settings.lateTicks, or a person's own pick): then the polls of the last
  * LATE_DAYS days stay open, kept in `older`, so a day can be ticked after it is over.
  */
 export interface Sent {
@@ -417,9 +478,10 @@ export async function pactMessage(event: MessageEvent, kit: Kit, tools: Tools): 
   if (SET_UP.test(lower)) return setUp(kit, sender);
   // A group of one's own is made from one's own Zelfred, which means logging in first.
   if (!sender.owner && OWN_GROUP.test(lower)) return kit.send(copy.ownGroup());
-  // The owner's own setting, for every group of theirs: said here it counts as well.
-  if (sender.owner && (lower === SAY.inGoodTime || lower === SAY.onTheDot)) {
-    await kit.setSettings({ lateTicks: lower === SAY.inGoodTime });
+  // Patient or punctual: the owner's sets theirs and everyone's who never picked; anyone else's their own.
+  const mode = modeWord(lower);
+  if (mode !== null) {
+    await setMode(kit, sender, mode);
     return kit.react(SAVED);
   }
   if (await habitCommands(kit, pact, sender, text, tools)) return;
@@ -442,6 +504,11 @@ export async function friendMessage(event: MessageEvent, kit: Kit, tools: Tools,
   if (STANDINGS.test(lower)) return kit.send(await summary());
   if (SET_UP.test(lower)) return setUp(kit, sender);
   if (OWN_GROUP.test(lower)) return kit.send(copy.ownGroup());
+  const mode = modeWord(lower);
+  if (mode !== null) {
+    await setMode(kit, sender, mode);
+    return kit.react(SAVED);
+  }
   const pick = (which: string) => {
     const w = which.toLowerCase();
     return list.find((h) => h.name.toLowerCase() === w) ?? list.find((h) => h.name.toLowerCase().startsWith(w)) ?? list.find((h) => h.name.toLowerCase().includes(w));
@@ -606,7 +673,8 @@ export function distinct(labels: string[]): string[] {
  * Send a check-in's polls for several habits: twelve to a poll. Returns their refs, to close
  * when the next one goes out.
  */
-export function askBatch(kit: Kit, group: string, batch: Batch, due: Due[], shared: boolean): Json[] {
+/** `on`: the day the poll names, when anyone is patient (askedOn). */
+export function askBatch(kit: Kit, group: string, batch: Batch, due: Due[], shared: boolean, on: string | null): Json[] {
   const refs: Json[] = [];
   // Split evenly, so no poll is left with a single habit (a poll needs two options).
   const parts = Math.ceil(due.length / 12);
@@ -614,7 +682,7 @@ export function askBatch(kit: Kit, group: string, batch: Batch, due: Due[], shar
   for (let i = 0; i < parts; i++) {
     const page = due.slice(i * size, (i + 1) * size);
     const ref: BatchRef = { batch, day: kit.today, group, part: i, ids: page.map((d) => d.id), shared };
-    kit.ask(copy.checkinBatch({ batch, simple: kit.settings.quickLog === true, part: i + 1, parts, on: askedOn(kit.today, kit.settings.lateTicks === true) }), distinct(page.map((d) => d.label)), {
+    kit.ask(copy.checkinBatch({ batch, simple: kit.settings.quickLog === true, part: i + 1, parts, on }), distinct(page.map((d) => d.label)), {
       multiple: true,
       ref: ref as unknown as Json,
       ...(group ? { group } : {}),
@@ -639,7 +707,7 @@ export async function openBatch(kit: Kit, group: string, batch: Batch): Promise<
   if (last && last.day >= kit.today) return null;
   const earlier = last ? [{ day: last.day, refs: last.refs }, ...(last.older ?? [])] : [];
   // Turned off, every poll still open closes at the next check-in, as before.
-  const from = kit.settings.lateTicks === true ? kit.time.shiftDay(kit.today, -LATE_DAYS) : kit.today;
+  const from = (await anyPatient(kit)) ? kit.time.shiftDay(kit.today, -LATE_DAYS) : kit.today;
   const open = [];
   for (const sent of earlier) {
     if (sent.day >= from) open.push(sent);
@@ -750,6 +818,7 @@ export async function pactAnswer(event: AnswerEvent, kit: Kit): Promise<void> {
     return;
   }
   if (!isPactRef(ref)) return;
+  if (await closedFor(kit, sender, ref.pact, ref as unknown as Json & { day: string })) return;
   const habit = await kit.store.get<PactHabit>("phabits", ref.habitId);
   if (!habit || habit.archived || habit.pact !== ref.pact) return;
   await involve(kit, ref.pact, ref.habitId, sender, ref.day);
@@ -767,7 +836,7 @@ export function askOne(kit: Kit, group: string, habitId: string, question: strin
 /** A group habit's Yes or No question, with how everyone stands. */
 export async function oneQuestion(kit: Kit, id: string): Promise<string> {
   const habit = (await kit.store.get<PactHabit>("phabits", id))!;
-  return copy.checkinTogether({ habit: habit.name, ...forPoll(await standings(kit, id, habit.days)), limit: POLL_LIMIT, on: askedOn(kit.today, kit.settings.lateTicks === true) });
+  return copy.checkinTogether({ habit: habit.name, ...forPoll(await standings(kit, id, habit.days)), limit: POLL_LIMIT, on: askedOn(kit.today, await anyPatient(kit)) });
 }
 
 /** A check-in for the pacts: each group gets one poll with its habits that are due. */
@@ -777,7 +846,7 @@ export async function pactCheckins(kit: Kit, batch: Batch): Promise<void> {
     const older = await openBatch(kit, p.key, batch);
     if (!older) continue;
     const due = await dueInGroup(kit, p.key, batch);
-    const refs = due.length > 1 ? askBatch(kit, p.key, batch, due, true) : due.length ? [askOne(kit, p.key, due[0].id.slice(2), await oneQuestion(kit, due[0].id.slice(2)))] : [];
+    const refs = due.length > 1 ? askBatch(kit, p.key, batch, due, true, askedOn(kit.today, await anyPatient(kit))) : due.length ? [askOne(kit, p.key, due[0].id.slice(2), await oneQuestion(kit, due[0].id.slice(2)))] : [];
     await sentBatch(kit, p.key, batch, refs, older);
   }
 }
