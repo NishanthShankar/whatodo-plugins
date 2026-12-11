@@ -203,7 +203,7 @@ export const copy = {
     ].join("\n"),
   ]),
 
-  /** Someone punctual ticked a day whose poll is open only because someone else in the group is patient. Said once per person and poll. */
+  /** Someone punctual ticked a day whose poll is open only because someone else in the group is patient. Said once a day per person. */
   closedForYou: msg<{ name: string | null; day: string }>([
     ({ name, day }) => `${name ? `${name}, you're` : "You're"} punctual, so ${day} has closed for you. I haven't counted that tick.`,
   ]),
