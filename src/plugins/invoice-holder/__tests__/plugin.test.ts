@@ -1300,7 +1300,7 @@ describe.skipIf(!LEARN_SKIPS)("invoice-holder: 1.19.0, skips learnt", () => {
   it("salaries paid skip on their own, kept to read, and can be opened again for good", async () => {
     const t = kit();
     await add(t, [
-      { date: "2026-11-01", text: "NEFT DR-SALARY NOV-ASHA", amount: 25000 },
+      { date: "2026-11-01", text: "NEFT DR-SALARY NOV-AVNI", amount: 25000 },
       { date: "2026-11-02", text: "UPI-AIRTEL", amount: 499 },
     ]);
     const sal = lines(t).find((l) => l.text.includes("SALARY"))!;
@@ -1363,13 +1363,13 @@ describe("invoice-holder: 1.19.0, payouts", () => {
     expect(priya.every((l) => l.skip?.why === "payout" && l.skip.name === "Priya Nair" && l.skip.role === "consultant" && l.text)).toBe(true);
     expect(ls().find((l) => l.text.includes("AIRTEL"))!.quiet).toBe(false);
     // Naming a salary line goes by the person, not the word "salary".
-    await add([{ date: "2026-11-07", text: "NEFT DR-SALARY NOV-ASHA", amount: 30000 }]);
-    await t.act(plugin, "markPayout", { line: ls().find((l) => l.text.includes("ASHA"))!.id, name: "Asha", role: "employee" });
-    expect(t.dump()["skips/asha"]).toBeTruthy();
+    await add([{ date: "2026-11-07", text: "NEFT DR-SALARY NOV-AVNI", amount: 30000 }]);
+    await t.act(plugin, "markPayout", { line: ls().find((l) => l.text.includes("AVNI"))!.id, name: "Avni", role: "employee" });
+    expect(t.dump()["skips/avni"]).toBeTruthy();
     await add([{ date: "2026-12-01", text: "IMPS-PRIYA-DEC", amount: 5000 }]);
     expect(ls().find((l) => l.text === "IMPS-PRIYA-DEC")!.skip).toMatchObject({ why: "payout", name: "Priya Nair" });
     expect(((await t.load(plugin)) as { skips: { word: string; as: string; name: string; role: string }[] }).skips).toEqual([
-      { word: "asha", as: "payout", name: "Asha", role: "employee" },
+      { word: "avni", as: "payout", name: "Avni", role: "employee" },
       { word: "priya", as: "payout", name: "Priya Nair", role: "consultant" },
     ]);
   });

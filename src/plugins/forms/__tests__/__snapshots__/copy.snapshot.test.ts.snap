@@ -71,7 +71,7 @@ Send _last_ for the latest one or _address_ for the form's address.",
         "kind": "submission",
       },
       "text": "📬 *Contact*
-*name:* Asha",
+*name:* Avni",
     },
     {
       "group": "contact",
@@ -80,7 +80,7 @@ Send _last_ for the latest one or _address_ for the form's address.",
         "kind": "submission",
       },
       "text": "📬 *Contact*
-*name:* Asha",
+*name:* Avni",
     },
     {
       "group": "contact",
@@ -156,7 +156,7 @@ I'm making a WhatsApp group just for this form. Submissions will arrive there (h
         "kind": "submission",
       },
       "text": "📬 *Partner Applications For This Year*
-*name:* Asha",
+*name:* Avni",
     },
     {
       "group": "partner-applications-for-this",
@@ -365,7 +365,7 @@ Submissions will arrive here. Send _address old-one_ to see this again.",
         "kind": "submission",
       },
       "text": "📬 *Contact*
-*name:* Asha",
+*name:* Avni",
     },
     {
       "group": null,
@@ -374,7 +374,7 @@ Submissions will arrive here. Send _address old-one_ to see this again.",
         "kind": "submission",
       },
       "text": "📬 *Partner Applications*
-*name:* Asha",
+*name:* Avni",
     },
     {
       "group": null,
@@ -435,8 +435,8 @@ exports[`forms copy: submissions > fields, long values, many fields, files and n
         "kind": "submission",
       },
       "text": "📬 *Contact*
-*name:* Asha
-*email:* asha@example.com
+*name:* Avni
+*email:* avni@example.com
 *message:* Hello
 📎 id-proof.pdf (234 KB), photo.jpg (1.2 MB), note.txt (500 B)
 _Open the files on app.zelfred.com._",

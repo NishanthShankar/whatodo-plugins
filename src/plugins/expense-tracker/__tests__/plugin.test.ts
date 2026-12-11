@@ -130,7 +130,7 @@ describe("the first expense", () => {
   });
 
   it("keeps what Zelfred already knew about the person", async () => {
-    const t = createTestKit({ person: { name: "Asha", timezone: "Asia/Kolkata", currency: "EUR" } });
+    const t = createTestKit({ person: { name: "Avni", timezone: "Asia/Kolkata", currency: "EUR" } });
     await t.message(plugin, "lunch 45");
     expect(t.asked[0].options[0]).toBe("€ Euros");
     expect(t.asked[0].options).toHaveLength(5);
@@ -302,12 +302,12 @@ describe("ending a trip", () => {
 
 describe("friends in the group", () => {
   it("adds up what everyone sends and says who sent what", async () => {
-    const t = await started({ person: { name: "Asha", timezone: "Asia/Kolkata" } });
+    const t = await started({ person: { name: "Avni", timezone: "Asia/Kolkata" } });
     await t.message(plugin, "cab 300", null, null, "Ravi");
     await t.message(plugin, "chai 50", null, null, "Ravi");
     expect(t.reactions).toEqual(["👍", "👍"]);
     await t.message(plugin, "total", null, null, "Ravi");
-    expect(last(t)).toBe("*Trip 1, so far*\n\n1. lunch ₹450 · Asha\n2. cab ₹300 · Ravi\n3. chai ₹50 · Ravi\n\n*Total: ₹800* · 3 expenses\nAsha ₹450 · Ravi ₹350");
+    expect(last(t)).toBe("*Trip 1, so far*\n\n1. lunch ₹450 · Avni\n2. cab ₹300 · Ravi\n3. chai ₹50 · Ravi\n\n*Total: ₹800* · 3 expenses\nAvni ₹450 · Ravi ₹350");
   });
 
   it("takes a friend's answer for the trip, but learns nothing about the owner from it", async () => {
@@ -479,7 +479,7 @@ describe("a group the person already had", () => {
     const t = await started();
     await t.group(plugin, "joined", "x-flat", "Flat 4B");
     expect(t.sent.at(-1)).toMatchObject({ group: "x-flat", text: copy.joinedGroup() });
-    await t.message(plugin, "milk 60 rs", null, "x-flat", "Asha");
+    await t.message(plugin, "milk 60 rs", null, "x-flat", "Avni");
     expect(last(t)).toContain("Kept: milk, ₹60.");
     await t.message(plugin, "total", null, "x-flat");
     expect(last(t)).toContain("1. milk ₹60");
@@ -494,7 +494,7 @@ describe("a group the person already had", () => {
   it("stays quiet when people there just talk", async () => {
     const t = createTestKit();
     await t.group(plugin, "joined", "x-flat", "Flat 4B");
-    await t.message(plugin, "who is home tonight", null, "x-flat", "Asha");
+    await t.message(plugin, "who is home tonight", null, "x-flat", "Avni");
     expect(t.unsures).toEqual([]);
   });
 
@@ -543,13 +543,13 @@ describe("the page", () => {
 
   it("shows the open trip with its expenses, and who sent what once several did", async () => {
     const t = await started();
-    await t.message(plugin, "cab 300", null, null, "Asha");
+    await t.message(plugin, "cab 300", null, null, "Avni");
     const p = await load(t);
     expect(p.groups).toHaveLength(1);
     expect(p.groups[0]).toMatchObject({ key: null, past: [] });
     expect(p.groups[0].open).toMatchObject({ title: "Trip 1", count: 2, total: "₹750", open: true });
     expect(p.groups[0].open!.rows!.map((r) => [r.n, r.what, r.amount])).toEqual([[1, "lunch", "₹450"], [2, "cab", "₹300"]]);
-    expect(p.groups[0].open!.rows![1].who).toBe("Asha");
+    expect(p.groups[0].open!.rows![1].who).toBe("Avni");
     expect(p.groups[0].open!.people).toHaveLength(2);
   });
 
@@ -645,8 +645,8 @@ describe("a photo of the bill", () => {
   it("is not kept when it is just a photo: nothing is said and the file is deleted", async () => {
     const t = await started();
     const said = t.sent.length;
-    await t.message(plugin, "", null, null, "Asha", undefined, withPhoto("p1"));
-    await t.message(plugin, "sunset at the beach", null, null, "Asha", undefined, withPhoto("p2"));
+    await t.message(plugin, "", null, null, "Avni", undefined, withPhoto("p1"));
+    await t.message(plugin, "sunset at the beach", null, null, "Avni", undefined, withPhoto("p2"));
     expect(t.sent).toHaveLength(said);
     expect(t.unsures).toEqual([]);
     expect(t.removedFiles).toEqual(["p1", "p2"]);
@@ -713,7 +713,7 @@ describe("an emoji's group", () => {
     await t.message(plugin, "pizza 600");
     await t.message(plugin, "cab 300");
     await t.react(plugin, "🍕", t.marks[0]);
-    await t.react(plugin, "🍕", t.marks[1], null, "Asha");
+    await t.react(plugin, "🍕", t.marks[1], null, "Avni");
     await t.react(plugin, "🚕", t.marks[2]);
     expect(expenses(t).map((e) => e.mark)).toEqual(["🍕", "🍕", "🚕"]);
     await t.message(plugin, "total");
@@ -749,7 +749,7 @@ describe("who spent it", () => {
   const tag = (...who: string[]) => ({ mentions: who });
 
   it("gives an expense to the person tagged in a reply, and says how once", async () => {
-    const t = await started({ person: { name: "Asha", timezone: "Asia/Kolkata" } });
+    const t = await started({ person: { name: "Avni", timezone: "Asia/Kolkata" } });
     await t.message(plugin, "", refOf(t), null, undefined, undefined, tag("Ravi"));
     expect(expenses(t)[0]).toMatchObject({ what: "lunch", by: "ravi", name: "Ravi" });
     expect(last(t)).toBe(copy.firstWho({ what: "lunch", who: "Ravi" }));
@@ -762,18 +762,18 @@ describe("who spent it", () => {
 
   it("is taken with mine, me or I paid", async () => {
     for (const words of ["mine", "Me", "I paid", "it's mine!", "that was me"]) {
-      const t = await started({ person: { name: "Asha", timezone: "Asia/Kolkata" } });
+      const t = await started({ person: { name: "Avni", timezone: "Asia/Kolkata" } });
       await t.message(plugin, words, refOf(t), null, "Ravi");
       expect(expenses(t)[0], words).toMatchObject({ by: "ravi", name: "Ravi" });
     }
   });
 
   it("adds it to that person's sum", async () => {
-    const t = await started({ person: { name: "Asha", timezone: "Asia/Kolkata" } });
+    const t = await started({ person: { name: "Avni", timezone: "Asia/Kolkata" } });
     await t.message(plugin, "cab 300");
     await t.message(plugin, "mine", refOf(t, 1), null, "Ravi");
     await t.message(plugin, "total");
-    expect(last(t)).toContain("Asha ₹450 · Ravi ₹300");
+    expect(last(t)).toContain("Avni ₹450 · Ravi ₹300");
   });
 
   it("asks for one person when two are tagged", async () => {
@@ -800,24 +800,24 @@ describe("who spent it", () => {
   });
 
   it("names someone tagged before they ever wrote, as soon as they are heard", async () => {
-    const t = await started({ person: { name: "Asha", timezone: "Asia/Kolkata" } });
+    const t = await started({ person: { name: "Avni", timezone: "Asia/Kolkata" } });
     await t.message(plugin, "cab 300");
     await t.message(plugin, "", refOf(t, 1), null, undefined, undefined, { mentions: [{ id: "ravi", name: null }] });
     expect(last(t)).toBe(copy.firstWho({ what: "cab", who: null }));
     await t.message(plugin, "total");
     expect(last(t)).toContain("2. cab ₹300\n");
-    expect(last(t)).toContain("Asha ₹450 · Someone ₹300");
+    expect(last(t)).toContain("Avni ₹450 · Someone ₹300");
     // Anything they do here is enough: a line that is no expense, or a reaction.
     await t.message(plugin, "thanks all", null, null, { id: "ravi", name: "Ravi", owner: false });
     await t.message(plugin, "total");
     expect(last(t)).toContain("2. cab ₹300 · Ravi");
-    expect(last(t)).toContain("Asha ₹450 · Ravi ₹300");
+    expect(last(t)).toContain("Avni ₹450 · Ravi ₹300");
     const p = (await t.load(plugin)) as unknown as { groups: { open: { rows: { who: string | null }[]; dash: { people: { name: string }[] } } }[] };
-    expect(p.groups[0].open.dash.people.map((x) => x.name)).toEqual(["Asha", "Ravi"]);
+    expect(p.groups[0].open.dash.people.map((x) => x.name)).toEqual(["Avni", "Ravi"]);
   });
 
   it("can be set on the page, among the people on the trip", async () => {
-    const t = await started({ person: { name: "Asha", timezone: "Asia/Kolkata" } });
+    const t = await started({ person: { name: "Avni", timezone: "Asia/Kolkata" } });
     await t.message(plugin, "cab 300", null, null, "Ravi");
     const p = (await t.load(plugin)) as unknown as { groups: { open: { id: string; rows: { id: string; by: string }[]; dash: { people: { key: string; name: string; value: number }[] } } }[] };
     const trip = p.groups[0].open;
@@ -829,7 +829,7 @@ describe("who spent it", () => {
 
 describe("the page's numbers", () => {
   it("adds up each day, emoji, label and person in the trip's currency", async () => {
-    const t = await started({ person: { name: "Asha", timezone: "Asia/Kolkata" } });
+    const t = await started({ person: { name: "Avni", timezone: "Asia/Kolkata" } });
     await t.message(plugin, "cab 300 #commute", null, null, "Ravi");
     await t.message(plugin, "dinner 20 usd #food");
     const lunch = t.marks[0];
@@ -841,7 +841,7 @@ describe("the page's numbers", () => {
       days: [{ total: "₹750 + $20", value: 750, count: 3 }],
       marks: [{ key: "🍕", total: "₹450", value: 450, count: 1 }],
       labels: [{ key: "commute", total: "₹300", value: 300, count: 1 }, { key: "food", total: "$20", value: 0, count: 1 }],
-      people: [{ key: "owner", name: "Asha", total: "₹450 + $20", value: 450, count: 2 }, { key: "ravi", name: "Ravi", total: "₹300", value: 300, count: 1 }],
+      people: [{ key: "owner", name: "Avni", total: "₹450 + $20", value: 450, count: 2 }, { key: "ravi", name: "Ravi", total: "₹300", value: 300, count: 1 }],
       perDay: "₹750",
       span: 1,
       top: { what: "lunch", amount: "₹450" },
@@ -863,7 +863,7 @@ describe("the page's numbers", () => {
 
 describe("who owes whom", () => {
   const two = async () => {
-    const t = await started({ person: { name: "Asha", timezone: "Asia/Kolkata" } });
+    const t = await started({ person: { name: "Avni", timezone: "Asia/Kolkata" } });
     await t.message(plugin, "cab 300", null, null, "Ravi");
     return t;
   };
@@ -871,10 +871,10 @@ describe("who owes whom", () => {
   it("shares the trip equally and says the payment that settles it", async () => {
     const t = await two();
     await t.message(plugin, "split");
-    expect(last(t)).toContain("*Trip 1, shared equally by 2*\n₹375 each.\n\nRavi pays Asha ₹75");
+    expect(last(t)).toContain("*Trip 1, shared equally by 2*\n₹375 each.\n\nRavi pays Avni ₹75");
     for (const words of ["who owes whom?", "settle up", "tally"]) {
       await t.message(plugin, words);
-      expect(last(t), words).toContain("Ravi pays Asha ₹75");
+      expect(last(t), words).toContain("Ravi pays Avni ₹75");
     }
   });
 
@@ -882,11 +882,11 @@ describe("who owes whom", () => {
     const t = await two();
     await t.message(plugin, "thanks all", null, null, "Meena");
     await t.message(plugin, "split");
-    expect(last(t)).toContain("*Trip 1, shared equally by 3*\n₹250 each.\n\nMeena pays Asha ₹200\nMeena pays Ravi ₹50");
+    expect(last(t)).toContain("*Trip 1, shared equally by 3*\n₹250 each.\n\nMeena pays Avni ₹200\nMeena pays Ravi ₹50");
     await t.message(plugin, "", t.marks[0], null, undefined, undefined, { mentions: ["Kiran"] });
     await t.message(plugin, "split");
-    // lunch is Kiran's now: Kiran 450, Ravi 300, Asha and Meena nothing. 187.50 each.
-    expect(last(t)).toContain("*Trip 1, shared equally by 4*\n₹187.50 each.\n\nAsha pays Kiran ₹187.50\nMeena pays Kiran ₹75\nMeena pays Ravi ₹112.50");
+    // lunch is Kiran's now: Kiran 450, Ravi 300, Avni and Meena nothing. 187.50 each.
+    expect(last(t)).toContain("*Trip 1, shared equally by 4*\n₹187.50 each.\n\nAvni pays Kiran ₹187.50\nMeena pays Kiran ₹75\nMeena pays Ravi ₹112.50");
   });
 
   it("says so when everyone has paid their share, and when there is one person", async () => {
@@ -903,15 +903,15 @@ describe("who owes whom", () => {
     const t = await two();
     await t.message(plugin, "dinner 20 usd", null, null, "Ravi");
     await t.message(plugin, "split");
-    expect(last(t)).toContain("*Trip 1, shared equally by 2*\n₹375 + $10 each.\n\nRavi pays Asha ₹75\nAsha pays Ravi $10");
+    expect(last(t)).toContain("*Trip 1, shared equally by 2*\n₹375 + $10 each.\n\nRavi pays Avni ₹75\nAvni pays Ravi $10");
   });
 
   it("closes the list with it, and hands it to the page", async () => {
     const t = await two();
     const p = (await t.load(plugin)) as unknown as { groups: { open: { dash: { owes: unknown } } }[] };
-    expect(p.groups[0].open.dash.owes).toEqual({ n: 2, each: "₹375", pays: [{ from: "Ravi", to: "Asha", amount: "₹75" }], next: { who: "Ravi", short: "₹75" } });
+    expect(p.groups[0].open.dash.owes).toEqual({ n: 2, each: "₹375", pays: [{ from: "Ravi", to: "Avni", amount: "₹75" }], next: { who: "Ravi", short: "₹75" } });
     await t.message(plugin, "end trip");
-    expect(last(t)).toContain("Asha ₹450 · Ravi ₹300\n\nShared equally by 2, that is ₹375 each:\nRavi pays Asha ₹75\n\nThis list is closed.");
+    expect(last(t)).toContain("Avni ₹450 · Ravi ₹300\n\nShared equally by 2, that is ₹375 each:\nRavi pays Avni ₹75\n\nThis list is closed.");
     // The next trip starts with nobody on it.
     await t.message(plugin, "chai 40");
     await t.message(plugin, "split");
@@ -921,7 +921,7 @@ describe("who owes whom", () => {
 
 describe("who pays next", () => {
   const two = async () => {
-    const t = await started({ person: { name: "Asha", timezone: "Asia/Kolkata" } });
+    const t = await started({ person: { name: "Avni", timezone: "Asia/Kolkata" } });
     await t.message(plugin, "cab 300", null, null, "Ravi");
     return t;
   };
@@ -947,7 +947,7 @@ describe("who pays next", () => {
   it("is in the split too, while the trip is open", async () => {
     const t = await two();
     await t.message(plugin, "split");
-    expect(last(t)).toContain("Ravi pays Asha ₹75\n\nRavi should pay next, to even things out.");
+    expect(last(t)).toContain("Ravi pays Avni ₹75\n\nRavi should pay next, to even things out.");
     await t.message(plugin, "end trip");
     expect(last(t)).not.toContain("should pay next");
   });
@@ -955,7 +955,7 @@ describe("who pays next", () => {
 
 describe("the split at the end of the day", () => {
   const two = async () => {
-    const t = await started({ person: { name: "Asha", timezone: "Asia/Kolkata" } });
+    const t = await started({ person: { name: "Avni", timezone: "Asia/Kolkata" } });
     await t.message(plugin, "cab 300", null, null, "Ravi");
     return t;
   };
@@ -973,7 +973,7 @@ describe("the split at the end of the day", () => {
   it("comes by itself with more than two people, once a day, and says how to stop it the first time", async () => {
     const t = await three();
     const sent = await night(t);
-    expect(sent).toEqual(["*Trip 1 tonight, shared equally by 3*\n₹250 each.\n\nMeena pays Asha ₹200\nMeena pays Ravi ₹50\n\nMeena should pay next, to even things out.\n\nI send this at 9pm on a day when something was spent. _split off_ stops it."]);
+    expect(sent).toEqual(["*Trip 1 tonight, shared equally by 3*\n₹250 each.\n\nMeena pays Avni ₹200\nMeena pays Ravi ₹50\n\nMeena should pay next, to even things out.\n\nI send this at 9pm on a day when something was spent. _split off_ stops it."]);
     expect(await night(t)).toEqual([]);
   });
 
@@ -982,7 +982,7 @@ describe("the split at the end of the day", () => {
     expect(await night(t)).toEqual([]);
     await t.message(plugin, "split");
     expect(last(t)).toContain("From now on I'll send this at 9pm on a day when something was spent. _split off_ stops it.");
-    expect(await night(t)).toEqual(["*Trip 1 tonight, shared equally by 2*\n₹375 each.\n\nRavi pays Asha ₹75\n\nRavi should pay next, to even things out."]);
+    expect(await night(t)).toEqual(["*Trip 1 tonight, shared equally by 2*\n₹375 each.\n\nRavi pays Avni ₹75\n\nRavi should pay next, to even things out."]);
     await t.message(plugin, "split");
     expect(last(t)).not.toContain("From now on");
   });
@@ -993,8 +993,8 @@ describe("the split at the end of the day", () => {
     await t.message(plugin, "", t.marks[2], null, undefined, undefined, { mentions: ["Ravi"] });
     const sent = await night(t);
     expect(sent).toHaveLength(1);
-    // Asha 450, Ravi 300 and the tea: 425 each.
-    expect(sent[0]).toContain("Ravi pays Asha ₹25");
+    // Avni 450, Ravi 300 and the tea: 425 each.
+    expect(sent[0]).toContain("Ravi pays Avni ₹25");
     expect(sent[0]).toContain("_split off_ stops it.");
   });
 
@@ -1023,7 +1023,7 @@ describe("the split at the end of the day", () => {
   });
 
   it("goes to the group the trip is in", async () => {
-    const t = createTestKit({ person: { name: "Asha", timezone: "Asia/Kolkata" } });
+    const t = createTestKit({ person: { name: "Avni", timezone: "Asia/Kolkata" } });
     await t.group(plugin, "joined", "x-flat", "Flat");
     await t.message(plugin, "milk 60 rs", null, "x-flat");
     await t.message(plugin, "eggs 90", null, "x-flat", "Ravi");
@@ -1036,7 +1036,7 @@ describe("the split at the end of the day", () => {
 
 describe("a trip's own clock", () => {
   // The kit's moment is 21:00 UTC on 2026-11-15: 2:30am on the 16th in India, 4am in Bangkok, 6am in Tokyo.
-  const home = { person: { name: "Asha", timezone: "Asia/Kolkata", currency: "INR" } };
+  const home = { person: { name: "Avni", timezone: "Asia/Kolkata", currency: "INR" } };
   const NOW = Date.parse("2026-11-15T21:00:00Z");
 
   it("reads places, zone names, offsets and the time someone says it is", () => {
@@ -1127,7 +1127,7 @@ describe("a trip's own clock", () => {
   });
 
   it("keeps the first currency it guessed from the person's zone, and uses it again", async () => {
-    const t = createTestKit({ person: { name: "Asha", timezone: "Asia/Kolkata" } });
+    const t = createTestKit({ person: { name: "Avni", timezone: "Asia/Kolkata" } });
     await t.message(plugin, "lunch 450");
     expect(t.dump()["state/guessedCurrency"]).toBe("INR");
     // The test kit cannot move a zone between events. Changing the zone's name on the person stands in for a flight to
@@ -1137,7 +1137,7 @@ describe("a trip's own clock", () => {
     expect(last(t)).toBe(copy.countingNow({ currency: sign("INR") }));
     expect(t.dump()["state/guessedCurrency"]).toBe("INR");
     // The page reads a guess but keeps nothing.
-    const fresh = createTestKit({ person: { name: "Asha", timezone: "Asia/Kolkata" } });
+    const fresh = createTestKit({ person: { name: "Avni", timezone: "Asia/Kolkata" } });
     await fresh.load(plugin);
     expect(fresh.dump()["state/guessedCurrency"]).toBeUndefined();
   });
@@ -1166,7 +1166,7 @@ describe("a trip's own clock", () => {
 });
 
 describe("expenses in the small hours", () => {
-  const home = { person: { name: "Asha", timezone: "Asia/Kolkata", currency: "INR" } };
+  const home = { person: { name: "Avni", timezone: "Asia/Kolkata", currency: "INR" } };
   /** A started trip at 3am by the kit's clock, with the question just asked. */
   const asking = async () => {
     const t = await started(home);

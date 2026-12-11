@@ -50,7 +50,7 @@
 ## [1.6.0] - 2026-11-25
 
 ### Added
-- Who owes whom. `split` (also `settle`, `tally`, `who owes`) shares the open trip's cost equally among everyone on it and says the fewest payments that settle it, like "Ravi pays Asha ₹75". The same lines close the list when a trip ends, and the page shows them. Each currency is settled on its own.
+- Who owes whom. `split` (also `settle`, `tally`, `who owes`) shares the open trip's cost equally among everyone on it and says the fewest payments that settle it, like "Ravi pays Avni ₹75". The same lines close the list when a trip ends, and the page shows them. Each currency is settled on its own.
 - Who is on a trip: everyone who spent something, and everyone who wrote, reacted or was tagged in its group while it was open.
 
 ### Data

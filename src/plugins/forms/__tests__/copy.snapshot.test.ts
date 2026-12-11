@@ -49,8 +49,8 @@ describe("forms copy: making and listing", () => {
     await t.message(forms, "new form Contact");
     await t.message(forms, "new form Partner Applications");
     await t.message(forms, "new form Old One");
-    await t.hook(forms, "contact", { name: "Asha" });
-    await t.hook(forms, "partner-applications", { name: "Asha" });
+    await t.hook(forms, "contact", { name: "Avni" });
+    await t.hook(forms, "partner-applications", { name: "Avni" });
     await t.hook(forms, "partner-applications", { name: "Ravi" });
     await t.message(forms, "close old one");
     await t.message(forms, "forms");
@@ -88,7 +88,7 @@ describe("forms copy: submissions", () => {
     const t = T();
     await t.message(forms, "new form Contact");
     t.sent.length = 0;
-    await t.hook(forms, "contact", { name: "Asha", email: "asha@example.com", message: "Hello" }, [file("f1", "id-proof.pdf", 240_000), file("f2", "photo.jpg", 1_300_000), file("f3", "note.txt", 500)], "https://example.com");
+    await t.hook(forms, "contact", { name: "Avni", email: "avni@example.com", message: "Hello" }, [file("f1", "id-proof.pdf", 240_000), file("f2", "photo.jpg", 1_300_000), file("f3", "note.txt", 500)], "https://example.com");
     await t.hook(forms, "contact", { message: "x".repeat(400) });
     await t.hook(forms, "contact", Object.fromEntries(Array.from({ length: 15 }, (_, i) => [`field ${i + 1}`, `value ${i + 1}`])));
     await t.hook(forms, "contact", {});
@@ -124,7 +124,7 @@ describe("forms copy: submissions", () => {
   it("a tick marks one done and is ticked back; taking it off clears it; other emoji do nothing", async () => {
     const t = T();
     await t.message(forms, "new form Contact");
-    await t.hook(forms, "contact", { name: "Asha" });
+    await t.hook(forms, "contact", { name: "Avni" });
     const ref = t.sent.at(-1)!.ref;
     t.sent.length = 0;
     await t.react(forms, "✅", ref);
@@ -139,7 +139,7 @@ describe("forms copy: a form's own group", () => {
   it("made with the form, and the daily number said there", async () => {
     const t = T({ settings: { dailyMessages: 1 } });
     await t.message(forms, "new form Partner Applications For This Year in its own group");
-    await t.hook(forms, "partner-applications-for-this", { name: "Asha" });
+    await t.hook(forms, "partner-applications-for-this", { name: "Avni" });
     await t.hook(forms, "partner-applications-for-this", { name: "Ravi" });
     expect(said(t)).toMatchSnapshot();
   });
@@ -163,7 +163,7 @@ describe("forms copy: a form's own group", () => {
     await t.message(forms, "new form Contact in its own group");
     t.sent.length = 0;
     await t.message(forms, "last", null, "contact");
-    await t.hook(forms, "contact", { name: "Asha" });
+    await t.hook(forms, "contact", { name: "Avni" });
     await t.message(forms, "last", null, "contact");
     await t.message(forms, "address", null, "contact");
     await t.message(forms, "new address", null, "contact");

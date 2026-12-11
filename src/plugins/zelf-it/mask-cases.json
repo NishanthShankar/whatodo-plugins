@@ -117,8 +117,8 @@
       "hidden": 0
     },
     {
-      "in": "https://example.com/people/@asha/posts",
-      "out": "https://example.com/people/@asha/posts",
+      "in": "https://example.com/people/@avni/posts",
+      "out": "https://example.com/people/@avni/posts",
       "hidden": 0
     },
     {

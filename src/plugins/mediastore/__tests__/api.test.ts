@@ -14,7 +14,7 @@ const links = async (t: T, params: Record<string, string> = {}) => (await t.api(
 async function three(t: T) {
   await send(t, "https://youtu.be/aaa", [pasta]);
   await t.message(plugin, "new group recipes");
-  await send(t, "https://www.instagram.com/reel/bbb/", [yoga], "recipes", "Mira");
+  await send(t, "https://www.instagram.com/reel/bbb/", [yoga], "recipes", "Avni");
   await send(t, "https://example.com/fix-a-tap", [tap]);
 }
 
@@ -35,7 +35,7 @@ describe("reading links from another system", () => {
     await three(t);
     const inGroup = await links(t, { group: "Recipes" });
     expect(inGroup.links).toHaveLength(1);
-    expect(inGroup.links[0]).toMatchObject({ group: { key: "recipes", name: "recipes" }, savedBy: "Mira", liked: false });
+    expect(inGroup.links[0]).toMatchObject({ group: { key: "recipes", name: "recipes" }, savedBy: "Avni", liked: false });
     expect(JSON.stringify(inGroup)).not.toContain('"by"');
     expect((await links(t, { group: "main" })).total).toBe(2);
     expect((await links(t, { group: "nope" })).total).toBe(0);

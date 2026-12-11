@@ -883,7 +883,7 @@ interface PageRow {
 interface Part {
   /** The day ("2026-11-24"), the emoji, the label or the person's id. */
   key: string;
-  /** How it is said: "24 Nov", "🍕", "food", "Asha". */
+  /** How it is said: "24 Nov", "🍕", "food", "Avni". */
   name: string;
   /** Everything in it, each currency on its own: "₹450 + $20". */
   total: string;
@@ -920,7 +920,7 @@ interface PageTrip {
   total: string;
   /** The sign of what plain amounts are counted in. */
   currency: string;
-  /** What each person sent, when more than one did: "Asha ₹450". */
+  /** What each person sent, when more than one did: "Avni ₹450". */
   people: string[];
   /** What each label adds up to: "food ₹450". Only with `rows`. */
   labels: string[];

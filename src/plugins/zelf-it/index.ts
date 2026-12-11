@@ -1186,7 +1186,7 @@ export default definePlugin({
         await saveGroup(kit, String(key), { ...g, short: clean || null });
         await describe(kit, String(key), { ...g, short: clean || null });
       },
-      /** Who is in a group, by the names the person calls them. "tell asha" finds the one group Asha is in. */
+      /** Who is in a group, by the names the person calls them. "tell avni" finds the one group Avni is in. */
       async setAbout(kit, { key, about }) {
         const g = await kit.store.get<Group>("groups", String(key));
         if (!g) throw new Error(copy.errors.noSuchGroup());

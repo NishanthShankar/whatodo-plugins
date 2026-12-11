@@ -511,7 +511,7 @@ export function createTestKit(opts: TestKitOptions = {}) {
     },
     /**
      * `group`: the key of the extra group the message was sent in (null: the main group).
-     * `from`: who sent it. Leave out for the person who added the plugin; a name ("Asha") for
+     * `from`: who sent it. Leave out for the person who added the plugin; a name ("Avni") for
      * another member of the group, which needs the "members" permission.
      * `links`: what Zelfred read from the links in the message (build each with `link()`),
      * which needs the "links" permission.

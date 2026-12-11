@@ -38,7 +38,7 @@ On an expense you sent:
 | react with ❌ (also 🗑️ or 🚫) | Removed, as with `delete`. My 👍 comes off the message. Anyone in the group can. |
 | delete your message for everyone | The expenses it held are removed, and their bills. Nothing is said. |
 | reply with a photo | That photo is its bill (it replaces the one before). 👍. Works after the trip closed too. |
-| `split` (also `settle`, `tally`, `who owes`) | Who owes whom, with the trip shared equally by everyone on it: "Ravi pays Asha ₹75". Everyone on it means whoever spent, wrote, reacted or was tagged in the group while the trip was open. |
+| `split` (also `settle`, `tally`, `who owes`) | Who owes whom, with the trip shared equally by everyone on it: "Ravi pays Avni ₹75". Everyone on it means whoever spent, wrote, reacted or was tagged in the group while the trip was open. |
 | `next` (also `who?`, `who next`, `whose turn`) | Who should pay next to even things out: whoever is furthest under an equal share. |
 | `time zone tokyo` (also `timezone +7`, `it's 9pm here`) | Puts this trip on the time where you are. `time zone` alone says what it is on. A trip counted in a currency that isn't your own, like baht or yen, moves there by itself. |
 | (I ask) "Either you've travelled, or you keep hours I can only admire. Which is it?" | Asked once a trip, after the third message with an expense between 3am and 5am by the trip's clock, when nobody has said where the trip is. Answer in any words. At home: 👍. Travelling: I ask what time it is there, and the time or a place puts the trip on that clock. |

@@ -1,5 +1,10 @@
 # Changelog: Chores
 
+## [1.1.3] - 2026-12-10
+
+### Changed
+- The first example to send, and the other examples, use another name. Nothing changes in how it works.
+
 ## [1.1.2] - 2026-12-06
 
 ### Fixed
@@ -29,12 +34,12 @@
 ## [1.0.0] - 2026-11-25
 
 ### Added
-- A home's jobs, each with a rhythm (every day, some weekdays, every so many days, monthly on a date, or when needed) and a rota. Said in one line: `bins every day, Ravi Asha Kiran`.
+- A home's jobs, each with a rhythm (every day, some weekdays, every so many days, monthly on a date, or when needed) and a rota. Said in one line: `bins every day, Ravi Avni Kiran`.
 - Each morning, at the home's hour, the day's jobs as one tick list with whose turn each is. Whoever ticks a job gets the credit. A day with one job is a line to react to.
 - The turn moves on to the next person whoever did the job. A home can switch to the other rule, where the turn stays with you until you do it (`turns stay`); only the person who added the app can, and the change is said in the group.
 - A job nobody ticked stays with the same person and is on the next day's list, with one line saying so.
 - `today`, `jobs`, `whose turn is bins`, `bins done`, `bins not done`, `gas needed`, `who did what`.
-- `Ravi away till the 12th` and `Ravi back`, `swap bins with Asha`, `I'm Ravi`, `Mia is a child`.
+- `Ravi away till the 12th` and `Ravi back`, `swap bins with Avni`, `I'm Ravi`, `Mia is a child`.
 - `ideas`: a tick list of usual jobs to pick from.
 - A first five minutes that teaches by doing: the first job is ticked with a 👍 on its answer, the first tick is explained once, the usual jobs are offered once, and the first time someone does another person's job says where the credit and the turn went.
 - People tagged with an @ can stand for typed names in a rota.

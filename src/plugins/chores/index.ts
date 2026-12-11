@@ -795,7 +795,7 @@ async function command(c: Ctx, text: string, lower: string): Promise<boolean> {
     }
   }
 
-  // Swap: "swap bins with Asha" (mine with hers), "swap bins Ravi with Asha".
+  // Swap: "swap bins with Avni" (mine with hers), "swap bins Ravi with Avni".
   if ((m = text.match(/^swap\s+(?:the\s+)?(.+?)\s+(\p{L}+)\s+(?:with|and)\s+(\p{L}+)$/iu))) {
     const f = findJob(jobs, m[1]);
     const a = byName(folk, m[2]);
@@ -886,7 +886,7 @@ async function command(c: Ctx, text: string, lower: string): Promise<boolean> {
     }
   }
   // "bins every monday": a new rhythm for a job, or a new job.
-  // People tagged with an @ stand for typed names: "bins rota @Ravi @Asha".
+  // People tagged with an @ stand for typed names: "bins rota @Ravi @Avni".
   if (c.tagged.length && (m = text.match(/^(.+?)\s+(?:rota|turns)\s*[:,]?$/i))) {
     const f = findJob(jobs, m[1]);
     if (f) {
@@ -1005,13 +1005,13 @@ function namesOf(v: Json | undefined): string[] {
 
 export default definePlugin({
   id: "chores",
-  version: "1.1.2",
+  version: "1.1.3",
   sdk: "1",
   name: "Chores",
   icon: "🧹",
   tagline: "A home's jobs, taken in turns. The day's list arrives each morning.",
   description:
-    "For flatmates, couples and families. Tell the home's WhatsApp group each job, how often it comes round and who takes turns, like \"bins every day, Ravi Asha Kiran\". Each morning the day's jobs arrive as one list to tick. Whoever ticks a job did it, and the turn moves on to the next person. Nobody else in the home installs anything.",
+    "For flatmates, couples and families. Tell the home's WhatsApp group each job, how often it comes round and who takes turns, like \"bins every day, Ravi Avni Kiran\". Each morning the day's jobs arrive as one list to tick. Whoever ticks a job did it, and the turn moves on to the next person. Nobody else in the home installs anything.",
   groupName: copy.groupName(),
   price: 0,
   // Tier 1: a few jobs and people per home, and one list a day.

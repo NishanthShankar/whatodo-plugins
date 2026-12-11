@@ -43,12 +43,12 @@ describe("members and sender", () => {
   it("delivers another member's events to a plugin with the members permission", async () => {
     const { plugin, seen } = probe(["members"]);
     const t = createTestKit();
-    await t.message(plugin, "hello", null, null, "Asha Rao");
-    await t.react(plugin, "✅", { a: 1 }, null, "Asha Rao");
+    await t.message(plugin, "hello", null, null, "Avni Rao");
+    await t.react(plugin, "✅", { a: 1 }, null, "Avni Rao");
     await t.intent(plugin, "hello", "two", null, 1, { id: "u2", name: null });
     expect(seen).toEqual([
-      { id: "asha-rao", name: "Asha Rao", owner: false, profile: false },
-      { id: "asha-rao", name: "Asha Rao", owner: false, profile: false },
+      { id: "avni-rao", name: "Avni Rao", owner: false, profile: false },
+      { id: "avni-rao", name: "Avni Rao", owner: false, profile: false },
       { id: "u2", name: null, owner: false, profile: false },
     ]);
   });
@@ -57,7 +57,7 @@ describe("members and sender", () => {
     let person: unknown;
     const plugin = definePlugin({ ...base, permissions: ["members"], onMessage: async (_e, kit) => void (person = kit.person) });
     const t = createTestKit({ person: { name: "Nisha", timezone: "Asia/Kolkata" } });
-    await t.message(plugin, "hello", null, null, "Asha");
+    await t.message(plugin, "hello", null, null, "Avni");
     expect(person).toEqual({ id: "owner", name: "Nisha", timezone: "Asia/Kolkata", currency: null });
   });
 
@@ -77,8 +77,8 @@ describe("members and sender", () => {
   it("refuses another member's event without the permission", async () => {
     const { plugin, seen } = probe([]);
     const t = createTestKit();
-    await expect(t.message(plugin, "hello", null, null, "Asha")).rejects.toThrow(/"members" permission/);
-    await expect(t.react(plugin, "✅", { a: 1 }, null, "Asha")).rejects.toThrow(/"members" permission/);
+    await expect(t.message(plugin, "hello", null, null, "Avni")).rejects.toThrow(/"members" permission/);
+    await expect(t.react(plugin, "✅", { a: 1 }, null, "Avni")).rejects.toThrow(/"members" permission/);
     expect(seen).toEqual([]);
   });
 
@@ -124,13 +124,13 @@ describe("questions", () => {
     const { plugin, seen } = make(["members"]);
     const t = createTestKit();
     await t.message(plugin, "pick");
-    await t.answer(plugin, { pick: 1 }, 0, "Asha");
-    await t.answer(plugin, { pick: 1 }, 0, "Asha");
-    await t.answer(plugin, { pick: 1 }, 1, "Asha");
+    await t.answer(plugin, { pick: 1 }, 0, "Avni");
+    await t.answer(plugin, { pick: 1 }, 0, "Avni");
+    await t.answer(plugin, { pick: 1 }, 1, "Avni");
     await t.answer(plugin, { pick: 1 }, 1);
     expect(seen.map((e) => [(e as { sender: Sender }).sender.id, (e as { choice: number }).choice, (e as { changed?: boolean }).changed ?? false])).toEqual([
-      ["asha", 0, false],
-      ["asha", 1, true],
+      ["avni", 0, false],
+      ["avni", 1, true],
       ["owner", 1, false],
     ]);
     expect(t.sent).toEqual([]);
@@ -319,11 +319,11 @@ describe("profiles", () => {
     });
     const t = createTestKit();
     await t.message(plugin, "hi");
-    await t.message(plugin, "hi", null, null, "Asha");
-    await t.message(plugin, "yes", null, null, "Asha");
-    await t.message(plugin, "hi", null, null, "Asha");
+    await t.message(plugin, "hi", null, null, "Avni");
+    await t.message(plugin, "yes", null, null, "Avni");
+    await t.message(plugin, "hi", null, null, "Avni");
     expect(seen).toEqual([true, false, false, true]);
-    expect(t.signedUp).toEqual(["asha"]);
+    expect(t.signedUp).toEqual(["avni"]);
   });
 
   it("refuses to sign anyone up for a plugin without members", async () => {
@@ -337,7 +337,7 @@ describe("a member's page", () => {
   it("loads for the person asking, and needs members", async () => {
     const plugin = definePlugin({ ...base, permissions: ["members"], web: { load: async () => ({ all: true }), loadFor: async (_kit, sender) => ({ who: sender.id }) } });
     const t = createTestKit();
-    expect(await t.loadFor(plugin, "Asha")).toEqual({ who: "asha" });
+    expect(await t.loadFor(plugin, "Avni")).toEqual({ who: "avni" });
     expect(() => definePlugin({ ...base, web: { load: async () => ({}), loadFor: async () => ({}) } })).toThrow(/web.loadFor needs/);
   });
 });

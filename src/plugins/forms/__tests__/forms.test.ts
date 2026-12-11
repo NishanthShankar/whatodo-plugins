@@ -49,14 +49,14 @@ describe("forms: submissions", () => {
   it("stores a submission and posts its fields and file names", async () => {
     const t = T();
     await t.message(forms, "new form contact");
-    await t.hook(forms, "contact", { name: "Asha", email: "asha@example.com", message: "Hello" }, [file("f1", "id-proof.pdf"), file("f2", "photo.jpg", 1_300_000)], "https://example.com");
+    await t.hook(forms, "contact", { name: "Avni", email: "avni@example.com", message: "Hello" }, [file("f1", "id-proof.pdf"), file("f2", "photo.jpg", 1_300_000)], "https://example.com");
     expect(last(t)).toBe(
-      "📬 *contact*\n*name:* Asha\n*email:* asha@example.com\n*message:* Hello\n📎 id-proof.pdf (234 KB), photo.jpg (1.2 MB)\n_Open the files on app.zelfred.com._",
+      "📬 *contact*\n*name:* Avni\n*email:* avni@example.com\n*message:* Hello\n📎 id-proof.pdf (234 KB), photo.jpg (1.2 MB)\n_Open the files on app.zelfred.com._",
     );
     const page = (await t.load(forms)) as unknown as Page;
     expect(page.total).toBe(1);
     expect(page.forms[0]).toMatchObject({ key: "contact", count: 1, closed: false });
-    expect(page.submissions[0]).toMatchObject({ form: "contact", fields: { name: "Asha" }, done: false });
+    expect(page.submissions[0]).toMatchObject({ form: "contact", fields: { name: "Avni" }, done: false });
     expect(page.submissions[0].files.map((f) => f.id)).toEqual(["f1", "f2"]);
     expect(t.sent.at(-1)!.ref).toEqual({ kind: "submission", id: page.submissions[0].id });
   });
@@ -77,7 +77,7 @@ describe("forms: submissions", () => {
   it("✅ marks a submission done; taking it off undoes that", async () => {
     const t = T();
     await t.message(forms, "new form contact");
-    await t.hook(forms, "contact", { name: "Asha" });
+    await t.hook(forms, "contact", { name: "Avni" });
     const ref = t.sent.at(-1)!.ref;
     await t.react(forms, "✅", ref);
     expect(((await t.load(forms)) as unknown as Page).submissions[0].done).toBe(true);
@@ -92,13 +92,13 @@ describe("forms: submissions", () => {
     expect(last(t)).toBe("Nothing has come in yet.");
     await t.message(forms, "new form contact");
     await t.message(forms, "new form demo");
-    await t.hook(forms, "contact", { name: "Asha" });
+    await t.hook(forms, "contact", { name: "Avni" });
     t.setHour(11);
     await t.hook(forms, "demo", { name: "Ravi" });
     await t.message(forms, "last");
     expect(last(t)).toContain("*demo*\n*name:* Ravi");
     await t.message(forms, "last contact");
-    expect(last(t)).toContain("*contact*\n*name:* Asha");
+    expect(last(t)).toContain("*contact*\n*name:* Avni");
   });
 
   it("stops messaging after the daily number, says so once, and keeps everything", async () => {
@@ -122,7 +122,7 @@ describe("forms: a new address", () => {
   it("replaces the address and keeps what the form received", async () => {
     const t = T();
     await t.message(forms, "new form contact");
-    await t.hook(forms, "contact", { name: "Asha" }, [file("f1", "id.pdf")]);
+    await t.hook(forms, "contact", { name: "Avni" }, [file("f1", "id.pdf")]);
     // Watch the hook being closed and opened again: that is what gives it a new address.
     const calls: string[] = [];
     const { url, remove } = t.kit.hooks;
@@ -160,14 +160,14 @@ describe("forms: marking done from WhatsApp", () => {
     for (const emoji of ["✅", "✔️", "✔", "☑️", "✓", "👍", "👍🏽", "👌", "🆗"]) {
       const t = T();
       await t.message(forms, "new form contact");
-      await t.hook(forms, "contact", { name: "Asha" });
+      await t.hook(forms, "contact", { name: "Avni" });
       await t.react(forms, emoji, t.sent.at(-1)!.ref);
       expect(((await t.load(forms)) as unknown as Page).submissions[0].done, emoji).toBe(true);
       expect(t.reactions.at(-1), emoji).toBe("✅");
     }
     const t = T();
     await t.message(forms, "new form contact");
-    await t.hook(forms, "contact", { name: "Asha" });
+    await t.hook(forms, "contact", { name: "Avni" });
     const ref = t.sent.at(-1)!.ref;
     await t.react(forms, "❤️", ref);
     expect(((await t.load(forms)) as unknown as Page).submissions[0].done).toBe(false);
@@ -183,15 +183,15 @@ describe("forms: field order", () => {
   it("keeps the order the form sent, even when storage sorts the fields", async () => {
     const t = T();
     await t.message(forms, "new form contact");
-    await t.hook(forms, "contact", { name: "Asha", email: "a@example.com", city: "Pune" });
+    await t.hook(forms, "contact", { name: "Avni", email: "a@example.com", city: "Pune" });
     const page = (await t.load(forms)) as unknown as Page & { submissions: { order: string[] }[] };
     expect(page.submissions[0].order).toEqual(["name", "email", "city"]);
     // What a database that sorts object keys hands back: the order comes from `order`.
     const id = page.submissions[0].id;
     const row = (await t.kit.store.get<Record<string, unknown>>("submissions", id))!;
-    await t.kit.store.put("submissions", id, { ...row, fields: { city: "Pune", email: "a@example.com", name: "Asha" } }, row.at as number);
+    await t.kit.store.put("submissions", id, { ...row, fields: { city: "Pune", email: "a@example.com", name: "Avni" } }, row.at as number);
     await t.message(forms, "last");
-    expect(last(t)).toBe("📬 *contact*\n*name:* Asha\n*email:* a@example.com\n*city:* Pune");
+    expect(last(t)).toBe("📬 *contact*\n*name:* Avni\n*email:* a@example.com\n*city:* Pune");
     // A 1.0.0 row has no order: it still shows.
     await t.kit.store.put("submissions", id, { form: "contact", at: row.at as number, fields: { b: "2", a: "1" }, files: [], origin: null }, row.at as number);
     await t.message(forms, "last");
@@ -221,11 +221,11 @@ describe("forms: closing and deleting", () => {
     const t = T();
     expect(await t.act(forms, "createForm", { name: "KYC" })).toEqual({ key: "kyc", url: "https://hooks.test/kyc" });
     await expect(t.act(forms, "createForm", { name: "kyc" })).rejects.toThrow("already have a form");
-    await t.hook(forms, "kyc", { name: "Asha" }, [file("a1", "pan.pdf")]);
+    await t.hook(forms, "kyc", { name: "Avni" }, [file("a1", "pan.pdf")]);
     t.setHour(11);
     await t.hook(forms, "kyc", { name: "Ravi" }, [file("b1", "aadhaar.pdf"), file("b2", "selfie.jpg")]);
     let page = (await t.load(forms)) as unknown as Page;
-    expect(page.submissions.map((s) => s.fields.name)).toEqual(["Ravi", "Asha"]);
+    expect(page.submissions.map((s) => s.fields.name)).toEqual(["Ravi", "Avni"]);
     await t.act(forms, "setDone", { id: page.submissions[0].id, done: true });
     await t.act(forms, "deleteSubmission", { id: page.submissions[1].id });
     expect(t.removedFiles).toEqual(["a1"]);
@@ -247,8 +247,8 @@ describe("forms: a group per form", () => {
     expect(t.groups.get("kyc")).toMatchObject({ name: "📬 KYC" });
     expect(t.groups.get("kyc")!.hello).toContain("This group is for your form *KYC*");
     expect(last(t)).toContain("I'm making a WhatsApp group just for this form");
-    await t.hook(forms, "kyc", { name: "Asha" });
-    expect(t.sent.at(-1)).toMatchObject({ group: "kyc", text: "📬 *KYC*\n*name:* Asha" });
+    await t.hook(forms, "kyc", { name: "Avni" });
+    expect(t.sent.at(-1)).toMatchObject({ group: "kyc", text: "📬 *KYC*\n*name:* Avni" });
     // A form without its own group still posts in the main one.
     await t.message(forms, "new form contact");
     await t.hook(forms, "contact", { name: "Ravi" });
@@ -272,12 +272,12 @@ describe("forms: a group per form", () => {
     const t = T();
     await t.message(forms, "new form kyc in its own group");
     await t.message(forms, "new form contact");
-    await t.hook(forms, "kyc", { name: "Asha" });
+    await t.hook(forms, "kyc", { name: "Avni" });
     t.setHour(11);
     await t.hook(forms, "contact", { name: "Ravi" });
     await t.message(forms, "last", null, "kyc");
     expect(t.sent.at(-1)).toMatchObject({ group: "kyc" });
-    expect(last(t)).toContain("*kyc*\n*name:* Asha");
+    expect(last(t)).toContain("*kyc*\n*name:* Avni");
     await t.message(forms, "address", null, "kyc");
     expect(last(t)).toContain("https://hooks.test/kyc");
     await t.message(forms, "close", null, "kyc");
@@ -323,7 +323,7 @@ describe("forms: several forms in one group", () => {
     expect(last(t)).toBe("*demo* already arrives there.");
     await t.message(forms, "move demo to main group");
     expect(last(t)).toContain("main *📬 Forms* group again");
-    await t.hook(forms, "demo", { name: "Asha" });
+    await t.hook(forms, "demo", { name: "Avni" });
     expect(t.sent.at(-1)!.group).toBe(null);
     // Only one WhatsApp group was ever made.
     expect([...t.groups.keys()]).toEqual(["kyc"]);
@@ -363,11 +363,11 @@ describe("forms: several forms in one group", () => {
     await t.message(forms, "new form kyc in its own group");
     await t.message(forms, "new form demo", null, "kyc");
     await t.message(forms, "new form other");
-    await t.hook(forms, "kyc", { name: "Asha" });
+    await t.hook(forms, "kyc", { name: "Avni" });
     t.setHour(11);
     await t.hook(forms, "demo", { name: "Ravi" });
     t.setHour(12);
-    await t.hook(forms, "other", { name: "Mira" });
+    await t.hook(forms, "other", { name: "Avni" });
     await t.message(forms, "last", null, "kyc");
     expect(last(t)).toContain("*demo*\n*name:* Ravi");
     await t.message(forms, "address", null, "kyc");
@@ -504,7 +504,7 @@ describe("forms: read endpoints", () => {
   it("keep to the groups asked for, search and page", async () => {
     const t = T();
     await t.message(forms, "new form Contact");
-    for (const name of ["Asha", "Ravi", "Meena"]) await t.hook(forms, "contact", { name });
+    for (const name of ["Avni", "Ravi", "Meena"]) await t.hook(forms, "contact", { name });
     expect((await read(t, {}, ["other"])).total).toBe(0);
     expect((await read(t, {}, [])).total).toBe(0);
     expect((await read(t, {}, [null])).total).toBe(3);

@@ -237,8 +237,8 @@ describe("replying to a link", () => {
 
   it("keeps the reply as the note, and clears it", async () => {
     const { t, ref } = await one();
-    await t.message(plugin, "Cook this for Asha", ref);
-    expect(items(t)[0].note).toBe("Cook this for Asha");
+    await t.message(plugin, "Cook this for Avni", ref);
+    expect(items(t)[0].note).toBe("Cook this for Avni");
     expect(t.reactions).toEqual(["👍"]);
     await t.message(plugin, "no note", ref);
     expect(items(t)[0].note).toBeNull();
@@ -413,15 +413,15 @@ describe("shared groups", () => {
   it("remembers who sent each link, and hears other members", async () => {
     const t = createTestKit();
     await t.message(plugin, pasta.url, null, null, undefined, [pasta]);
-    await t.message(plugin, yoga.url, null, null, "Asha", [yoga]);
+    await t.message(plugin, yoga.url, null, null, "Avni", [yoga]);
     const by = items(t).map((i) => i.by);
     expect(by).toEqual([
       { id: "owner", name: "Test Person", owner: true },
-      { id: "asha", name: "Asha", owner: false },
+      { id: "avni", name: "Avni", owner: false },
     ]);
     const data = (await t.load(plugin)) as unknown as { links: { by: { name: string } | null }[] };
-    expect(data.links.map((l) => l.by?.name)).toEqual(["Asha", "Test Person"]);
-    await t.message(plugin, "find pasta", null, null, "Asha");
+    expect(data.links.map((l) => l.by?.name)).toEqual(["Avni", "Test Person"]);
+    await t.message(plugin, "find pasta", null, null, "Avni");
     expect(t.sent.at(-1)!.text).toContain(pasta.url);
   });
 
@@ -456,7 +456,7 @@ describe("plain sentences in a group", () => {
 });
 
 describe("moving a link to another group", () => {
-  const asha = { id: "asha", name: "Asha", owner: false, profile: true };
+  const avni = { id: "avni", name: "Avni", owner: false, profile: true };
   const moveAsk = (t: ReturnType<typeof createTestKit>) => t.asked.filter((a) => (a.ref as { move?: string[] })?.move).at(-1)!;
 
   it("asks which group with a poll, moves it on the answer, and says so", async () => {
@@ -489,20 +489,20 @@ describe("moving a link to another group", () => {
     const t = createTestKit();
     await t.message(plugin, "new group recipes");
     await t.message(plugin, "new group family");
-    // Asha shares a link in the main group. She has written nowhere else.
-    await t.message(plugin, yoga.url, null, null, asha, [yoga]);
+    // Avni shares a link in the main group. She has written nowhere else.
+    await t.message(plugin, yoga.url, null, null, avni, [yoga]);
     const ref = t.marks.at(-1)!;
-    await t.message(plugin, "move", ref, null, asha);
+    await t.message(plugin, "move", ref, null, avni);
     expect(t.sent.at(-1)!.text).toBe("No groups in common. You can move it on app.zelfred.com, or forward it to your own group.");
-    // The owner asking about Asha's link is held to the groups Asha is in as well.
+    // The owner asking about Avni's link is held to the groups Avni is in as well.
     await t.message(plugin, "move", ref);
     expect(t.sent.at(-1)!.text).toMatch(/^No groups in common/);
-    // Once Asha has written in the family group, it is the one they share.
-    await t.message(plugin, "hello", null, "family", asha);
+    // Once Avni has written in the family group, it is the one they share.
+    await t.message(plugin, "hello", null, "family", avni);
     await t.message(plugin, "move", ref);
     expect(moveAsk(t).options).toEqual(["family", "Leave it here"]);
     // Only the person who asked decides.
-    await t.answer(plugin, moveAsk(t).ref, 0, asha);
+    await t.answer(plugin, moveAsk(t).ref, 0, avni);
     expect(items(t)[0].group).toBeNull();
     await t.answer(plugin, moveAsk(t).ref, 0);
     expect(items(t)[0].group).toBe("family");
@@ -512,14 +512,14 @@ describe("moving a link to another group", () => {
     const t = createTestKit();
     await t.message(plugin, "new group recipes");
     await send(t, pasta.url, [pasta]);
-    await t.message(plugin, pasta.url, null, "recipes", asha, [pasta]);
+    await t.message(plugin, pasta.url, null, "recipes", avni, [pasta]);
     const all = items(t);
     expect(all).toHaveLength(2);
     const copy = all.find((i) => i.group === "recipes")!;
-    expect(copy.forwarded).toMatchObject({ by: { id: "asha", name: "Asha" }, from: null });
+    expect(copy.forwarded).toMatchObject({ by: { id: "avni", name: "Avni" }, from: null });
     expect(all.find((i) => i.group === null)!.forwarded).toBeUndefined();
     // Sent again in a group it is already in: still one copy there.
-    await t.message(plugin, pasta.url, null, "recipes", asha, [pasta]);
+    await t.message(plugin, pasta.url, null, "recipes", avni, [pasta]);
     expect(items(t)).toHaveLength(2);
     const page = (await t.load(plugin)) as unknown as { links: { group: string | null; forwarded: { from: string | null } | null }[] };
     expect(page.links.find((l) => l.group === "recipes")!.forwarded).toMatchObject({ from: null });

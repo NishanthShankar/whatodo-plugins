@@ -33,7 +33,7 @@ const dead = link("https://www.instagram.com/reel/ccc/", { canonical: "https://w
 /** A plain page nobody could say anything about: only its address is left to show. */
 const bare = link("https://example.com/bare");
 const long = link("https://example.com/long", { title: `A very long title ${"that goes on ".repeat(10)}and on` });
-const numbered = (n: number) => link(`https://example.com/pasta/${n}`, { title: `Pasta idea ${n}`, author: n % 2 ? "Asha" : null });
+const numbered = (n: number) => link(`https://example.com/pasta/${n}`, { title: `Pasta idea ${n}`, author: n % 2 ? "Avni" : null });
 
 const send = (t: T, text: string, links: ReturnType<typeof link>[], group: string | null = null, from?: string) => t.message(plugin, text, null, group, from, links);
 
@@ -288,11 +288,11 @@ describe("mediastore copy: moving a link", () => {
   it("with no group in common", async () => {
     const t = createTestKit();
     await t.message(plugin, "new group recipes");
-    await send(t, yoga.url, [yoga], null, "Asha");
+    await send(t, yoga.url, [yoga], null, "Avni");
     const ref = t.marks.at(-1)!;
     t.sent.length = 0;
     t.reactions.length = 0;
-    await t.message(plugin, "move", ref, null, "Asha");
+    await t.message(plugin, "move", ref, null, "Avni");
     await t.message(plugin, "move", ref);
     expect(said(t)).toMatchSnapshot();
   });

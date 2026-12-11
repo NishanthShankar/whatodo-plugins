@@ -1,5 +1,5 @@
 /**
- * Reading a job out of a message: "bins every day, Ravi Asha Kiran", "bathroom every Sunday,
+ * Reading a job out of a message: "bins every day, Ravi Avni Kiran", "bathroom every Sunday,
  * take turns", "gas when needed", "water filter every 90 days".
  */
 import { countOf, weekday, weekdayOf, type Rhythm } from "./when";
@@ -54,7 +54,7 @@ const RHYTHMS: [RegExp, (m: RegExpMatchArray, today: string) => Rhythm | null][]
 
 const NAME_WORD = /^\p{L}[\p{L}'.-]{0,19}$/u;
 
-/** "Ravi Asha Kiran", "Ravi, Asha and Kiran" → the names, or null when it isn't a list of names. */
+/** "Ravi Avni Kiran", "Ravi, Avni and Kiran" → the names, or null when it isn't a list of names. */
 export function readNames(words: string): string[] | null {
   const parts = (/[,;&/]/.test(words) ? words.split(/[,;&/]|\band\b|\bthen\b/i) : words.split(/\s+/))
     .map((p) => p.replace(/\s+/g, " ").trim())

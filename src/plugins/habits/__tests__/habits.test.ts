@@ -293,7 +293,7 @@ describe("habits", () => {
     await t.message(habits, "habits");
     expect(t.sent.at(-1)!.text).toContain("at 10pm about evening ones");
     // With a friend taking part it is everyone's poll, and goes back to the set hour.
-    await t.message(habits, "join meditate", null, null, { id: "asha", name: "Asha", owner: false, profile: true });
+    await t.message(habits, "join meditate", null, null, { id: "avni", name: "Avni", owner: false, profile: true });
     await day(8, null);
     expect(sentAt.at(-1)).toBe(20);
   });

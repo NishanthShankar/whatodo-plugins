@@ -14,8 +14,8 @@ Written to `docs/plugin-onboarding.md` in the `whatodo` repo. The lines are the 
 |---|---|
 | The promise | "Your home's jobs, taken in turns." |
 | The aside | "I remember whose turn it is, so nobody has to." |
-| The first thing to send | `bins every day, Ravi Asha Kiran` |
-| The first time line | When the first tick lands: "*Bins*: done by Ravi. Next time it is Asha's. That is all there is to it. Each morning at 8am I send the day's jobs here as one list. Whoever ticks a job did it, and the turn moves on. From now on I answer a tick with ✅ and say nothing more." |
+| The first thing to send | `bins every day, Ravi Avni Kiran` |
+| The first time line | When the first tick lands: "*Bins*: done by Ravi. Next time it is Avni's. That is all there is to it. Each morning at 8am I send the day's jobs here as one list. Whoever ticks a job did it, and the turn moves on. From now on I answer a tick with ✅ and say nothing more." |
 | The moment it clicks | Minutes in: the first job is due today, and a 👍 on Zelfred's answer ticks it. Then the first morning list, at 8am the next day. |
 | The setup steps | None beyond adding the app. |
 | What to learn | Which name in the first rota is the person who sent it. Taken from their WhatsApp name; asked once as a poll only when the name doesn't say. |
@@ -46,14 +46,14 @@ Send these in the home's group. Anyone in the group can, except where it says ot
 
 | Message | What happens |
 |---|---|
-| `bins every day, Ravi Asha Kiran` | The job is kept, and one line says what was understood: "*Bins*, every day. Ravi, Asha and Kiran take turns, Ravi first." The first job in a home starts the first five minutes above. |
-| `bins every day @Ravi @Asha` | People tagged with an @ are the rota, in place of typed names, and are known in the group from then on. `bins rota @Ravi @Asha` works the same. |
+| `bins every day, Ravi Avni Kiran` | The job is kept, and one line says what was understood: "*Bins*, every day. Ravi, Avni and Kiran take turns, Ravi first." The first job in a home starts the first five minutes above. |
+| `bins every day @Ravi @Avni` | People tagged with an @ are the rota, in place of typed names, and are known in the group from then on. `bins rota @Ravi @Avni` works the same. |
 | `bathroom every Sunday, take turns` | The rota is everyone known in the home so far. With fewer than two known, the job is kept for anyone and the line asks who takes turns. |
 | `dishes every mon, wed and fri`, `plants on weekdays`, `mopping weekly`, `sweeping every 3 days`, `sheets every other week` | Other rhythms. A list of weekdays needs "every", so "see you on Sunday" is not a job. |
 | `society bill monthly on the 5th`, `rent on the 1st of every month` | Monthly. A date the month doesn't have falls on its last day. |
 | `gas when needed` | A job with no fixed day. No name after the rhythm means anyone can do it. |
 | a job line whose name is a job already kept | That job gets the new rhythm (and the new rota when one is given). No second job. |
-| `bins rota Ravi Asha` | A new rota. The turn starts with the first name. |
+| `bins rota Ravi Avni` | A new rota. The turn starts with the first name. |
 | `rename bins to trash`, `remove bins` | 👍 |
 | `jobs` (also `chores`, `rota`) | Every job with its rhythm, whose turn is next and the rota. |
 | `today` | What is due today and whose turn, and what was ticked already. |
@@ -62,11 +62,11 @@ Send these in the home's group. Anyone in the group can, except where it says ot
 | `bins not done` (also `undo bins`) | Takes your own tick back. 👍 |
 | `gas needed` (also `gas finished`, `book the gas`) | A job with no fixed day joins the list, and one line says whose turn it is. |
 | `who did what` (also `count`, `who did what last month`) | How many jobs each person ticked this month, or last. |
-| `Ravi away till the 12th`, `I'm away for 3 days`, `Asha away until friday`, `Kiran away` | Skipped in every rota until that day, or until `Kiran back`. One line says the day back. |
+| `Ravi away till the 12th`, `I'm away for 3 days`, `Avni away until friday`, `Kiran away` | Skipped in every rota until that day, or until `Kiran back`. One line says the day back. |
 | `Ravi back`, `I'm back` | 👍 |
-| `swap bins with Asha` | Your next turn at bins and hers change places, once. `swap bins Ravi with Asha` does it for two others. |
+| `swap bins with Avni` | Your next turn at bins and hers change places, once. `swap bins Ravi with Avni` does it for two others. |
 | `I'm Ravi` | Says which name in the rotas the sender is, when their WhatsApp name didn't match. What they ticked before moves over. 👍 |
-| `remove Asha` | Takes a person out of the home and every rota. What they did stays counted. 👍 |
+| `remove Avni` | Takes a person out of the home and every rota. What they did stays counted. 👍 |
 | `ideas` | A tick list of jobs to pick from (below). |
 | `help` | The command list. |
 

@@ -62,10 +62,10 @@ describe("reading a job", () => {
   });
 
   it("reads the name and who takes turns", () => {
-    expect(readJob("bins every day, Ravi Asha Kiran", SUN)).toEqual({ name: "Bins", rhythm: { kind: "daily" }, rota: ["Ravi", "Asha", "Kiran"] });
+    expect(readJob("bins every day, Ravi Avni Kiran", SUN)).toEqual({ name: "Bins", rhythm: { kind: "daily" }, rota: ["Ravi", "Avni", "Kiran"] });
     expect(readJob("Bathroom every Sunday, take turns", SUN)?.rota).toBe("everyone");
     expect(readJob("book the gas when needed", SUN)).toEqual({ name: "Book the gas", rhythm: { kind: "asked" }, rota: null });
-    expect(readJob("bins every day: ravi, asha and mary ann", SUN)?.rota).toEqual(["Ravi", "Asha", "Mary Ann"]);
+    expect(readJob("bins every day: ravi, avni and mary ann", SUN)?.rota).toEqual(["Ravi", "Avni", "Mary Ann"]);
     expect(readJob("add job bins daily, anyone", SUN)).toEqual({ name: "Bins", rhythm: { kind: "daily" }, rota: null });
   });
 
@@ -116,16 +116,16 @@ describe("the first five minutes", () => {
 
   it("teaches the tick by doing it: the first job is today's, a 👍 does it, and the rest follows once", async () => {
     const t = fresh({ hour: 15 });
-    await t.message(chores, "bins every day, Ravi Asha Kiran");
+    await t.message(chores, "bins every day, Ravi Avni Kiran");
     // One message: what was understood, and the one thing to do now.
     expect(t.sent).toHaveLength(1);
-    expect(t.sent[0].text).toBe("*Bins*, every day. Ravi, Asha and Kiran take turns, Ravi first.\n\nIt is due today. React 👍 to this message once it's done.");
+    expect(t.sent[0].text).toBe("*Bins*, every day. Ravi, Avni and Kiran take turns, Ravi first.\n\nIt is due today. React 👍 to this message once it's done.");
     expect(t.asked).toHaveLength(0);
 
     await t.react(chores, "👍", t.sent[0].ref);
     expect(t.sent).toHaveLength(2);
     expect(t.sent[1].text).toBe(
-      "*Bins*: done by Ravi. Next time it is Asha's.\n\nThat is all there is to it. Each morning at 8am I send the day's jobs here as one list. Whoever ticks a job did it, and the turn moves on.\n\nFrom now on I answer a tick with ✅ and say nothing more.\n\nAsha and Kiran need to be in this group to tick their jobs. Add them here if they aren't yet. They install nothing.",
+      "*Bins*: done by Ravi. Next time it is Avni's.\n\nThat is all there is to it. Each morning at 8am I send the day's jobs here as one list. Whoever ticks a job did it, and the turn moves on.\n\nFrom now on I answer a tick with ✅ and say nothing more.\n\nAvni and Kiran need to be in this group to tick their jobs. Add them here if they aren't yet. They install nothing.",
     );
     // Then, once, the usual jobs to pick from. Bins is left out: the home has it.
     expect(ideas(t)).toMatchObject({ question: copy.ideasOffer(), intro: null, multiple: true });
@@ -139,7 +139,7 @@ describe("the first five minutes", () => {
     await t.schedule(chores, "day");
     expect(t.sent).toHaveLength(2);
     await morning(t, MON);
-    expect(openList(t).options).toEqual(["Bins (Asha)", "Dishes (anyone)"]);
+    expect(openList(t).options).toEqual(["Bins (Avni)", "Dishes (anyone)"]);
     // The first list after the first real day mentions the page, once. How the list works was learnt already.
     expect(openList(t).intro).toBe(copy.thePage());
     await morning(t, TUE);
@@ -147,8 +147,8 @@ describe("the first five minutes", () => {
     t.setToday(MON);
 
     // From here on a job that is added, and a tick, get the short answer.
-    await t.message(chores, "bathroom every sunday, Ravi Asha");
-    expect(last(t)).toBe("*Bathroom*, every Sunday. Ravi and Asha take turns, Ravi first.");
+    await t.message(chores, "bathroom every sunday, Ravi Avni");
+    expect(last(t)).toBe("*Bathroom*, every Sunday. Ravi and Avni take turns, Ravi first.");
     await t.message(chores, "dishes done");
     expect(t.reactions).toEqual(["✅"]);
     expect(t.asked.filter((a) => (a.ref as { kind?: string })?.kind === "ideas")).toHaveLength(1);
@@ -156,41 +156,41 @@ describe("the first five minutes", () => {
 
   it("asks which name is theirs when their WhatsApp name doesn't say, before anything else", async () => {
     const t = fresh({ hour: 15, name: "Nishanth" });
-    await t.message(chores, "bins every day, Nish Asha");
-    expect(t.sent.map((s) => s.text)).toEqual(["*Bins*, every day. Nish and Asha take turns, Nish first."]);
-    expect(t.asked[0]).toMatchObject({ question: "Which of these is you?", options: ["Nish", "Asha", "None of them"], confirm: false });
+    await t.message(chores, "bins every day, Nish Avni");
+    expect(t.sent.map((s) => s.text)).toEqual(["*Bins*, every day. Nish and Avni take turns, Nish first."]);
+    expect(t.asked[0]).toMatchObject({ question: "Which of these is you?", options: ["Nish", "Avni", "None of them"], confirm: false });
     // Someone else tapping it changes nothing.
-    await t.answer(chores, t.asked[0].ref, 1, "Asha");
+    await t.answer(chores, t.asked[0].ref, 1, "Avni");
     expect(t.sent).toHaveLength(1);
     await t.answer(chores, t.asked[0].ref, 0);
     expect(t.asked[0].open).toBe(false);
     expect(last(t)).toBe("Noted. You are Nish here.\n\nIt is due today. React 👍 to this message once it's done.");
     await t.react(chores, "👍", t.sent.at(-1)!.ref);
     expect(done(t)[0].who).toBe("Nish");
-    expect(people(t).map((p) => p.name)).toEqual(["Nish", "Asha"]);
+    expect(people(t).map((p) => p.name)).toEqual(["Nish", "Avni"]);
     // His own turn, done by him: nothing is said about someone covering.
-    expect(last(t)).toContain("*Bins*: done by Nish. Next time it is Asha's.");
+    expect(last(t)).toContain("*Bins*: done by Nish. Next time it is Avni's.");
   });
 
   it("takes a typed 'I'm Nish' as the answer too, and 'None of them' as nobody", async () => {
     const t = fresh({ hour: 15, name: "Nishanth" });
-    await t.message(chores, "bins every day, Nish Asha");
+    await t.message(chores, "bins every day, Nish Avni");
     await t.message(chores, "I'm Nish");
     expect(t.asked[0].open).toBe(false);
     expect(last(t)).toContain("Noted. You are Nish here.");
 
     const u = fresh({ hour: 15, name: "Nishanth" });
-    await u.message(chores, "bins every day, Meera Asha");
+    await u.message(chores, "bins every day, Meera Avni");
     await u.answer(chores, u.asked[0].ref, 2);
     expect(last(u)).toBe("It is due today. React 👍 to this message once it's done.");
-    expect(people(u).map((p) => p.name)).toEqual(["Meera", "Asha", "Nishanth"]);
+    expect(people(u).map((p) => p.name)).toEqual(["Meera", "Avni", "Nishanth"]);
   });
 
   it("says when the first job comes up when that isn't today, and offers the usual jobs then", async () => {
     const t = fresh();
-    await t.message(chores, "bathroom every saturday, Ravi Asha");
+    await t.message(chores, "bathroom every saturday, Ravi Avni");
     expect(t.sent[0].text).toBe(
-      "*Bathroom*, every Saturday. Ravi and Asha take turns, Ravi first.\n\nIt first comes up on Sat 21 Nov. That morning at 8am I send it here to tick. Whoever ticks a job did it, and the turn moves on.\n\nAsha needs to be in this group to tick a job. Add them here if they aren't yet. They install nothing.",
+      "*Bathroom*, every Saturday. Ravi and Avni take turns, Ravi first.\n\nIt first comes up on Sat 21 Nov. That morning at 8am I send it here to tick. Whoever ticks a job did it, and the turn moves on.\n\nAvni needs to be in this group to tick a job. Add them here if they aren't yet. They install nothing.",
     );
     expect(t.sent[0].ref).toBeNull();
     expect(ideas(t)!.options).toHaveLength(IDEA_JOBS.length - 1);
@@ -202,11 +202,11 @@ describe("the first five minutes", () => {
 
   it("explains credit and turns the first time someone does another person's job, once", async () => {
     const t = home({ hour: 7 });
-    await t.message(chores, "bins daily, Ravi Asha Kiran");
-    await t.message(chores, "dishes daily, Asha Ravi");
+    await t.message(chores, "bins daily, Ravi Avni Kiran");
+    await t.message(chores, "dishes daily, Avni Ravi");
     await morning(t, SUN);
-    await t.answer(chores, openList(t).ref, [0], "Asha");
-    expect(last(t)).toBe("Asha did *Bins*, which was Ravi's turn. The credit is Asha's, and the turn moves on to Asha all the same. Ravi can change that with _turns stay_.");
+    await t.answer(chores, openList(t).ref, [0], "Avni");
+    expect(last(t)).toBe("Avni did *Bins*, which was Ravi's turn. The credit is Avni's, and the turn moves on to Avni all the same. Ravi can change that with _turns stay_.");
     const said = t.sent.length;
     await morning(t, MON);
     await t.answer(chores, openList(t).ref, [0, 1], "Kiran");
@@ -215,27 +215,27 @@ describe("the first five minutes", () => {
 
   it("takes people tagged with an @ as the rota, and knows them from then on", async () => {
     const t = fresh({ hour: 15 });
-    const tagged = { mentions: [{ id: "asha", name: "Asha Rao", owner: false }, { id: "kiran", name: "Kiran", owner: false }] };
+    const tagged = { mentions: [{ id: "avni", name: "Avni Rao", owner: false }, { id: "kiran", name: "Kiran", owner: false }] };
     await t.message(chores, "bins every day", null, null, undefined, undefined, tagged);
-    expect(t.sent[0].text).toContain("*Bins*, every day. Asha and Kiran take turns, Asha first.");
-    expect(people(t).map((p) => [p.name, p.sender])).toEqual([["Asha", "asha"], ["Kiran", "kiran"]]);
+    expect(t.sent[0].text).toContain("*Bins*, every day. Avni and Kiran take turns, Avni first.");
+    expect(people(t).map((p) => [p.name, p.sender])).toEqual([["Avni", "avni"], ["Kiran", "kiran"]]);
     // Ravi isn't in it and everyone in it is known, so nothing is asked.
     expect(t.asked).toHaveLength(0);
     await t.message(chores, "dishes daily");
     await t.message(chores, "dishes rota", null, null, undefined, undefined, tagged);
-    expect(last(t)).toBe("*Dishes*, every day. Asha and Kiran take turns, Asha first.");
+    expect(last(t)).toBe("*Dishes*, every day. Avni and Kiran take turns, Avni first.");
   });
 
   it("says the same in a group the home already had, to whoever starts", async () => {
     const t = fresh({ hour: 15 });
     await t.group(chores, "joined", "x-flat", "Flat 4B");
     expect(last(t)).not.toContain("?");
-    await t.message(chores, "bins every day, Ravi Asha", null, "x-flat", "Asha");
-    expect(t.sent.at(-1)).toMatchObject({ group: "x-flat", text: "*Bins*, every day. Ravi and Asha take turns, Ravi first.\n\nIt is due today. React 👍 to this message once it's done." });
-    await t.react(chores, "✅", t.sent.at(-1)!.ref, "x-flat", "Asha");
+    await t.message(chores, "bins every day, Ravi Avni", null, "x-flat", "Avni");
+    expect(t.sent.at(-1)).toMatchObject({ group: "x-flat", text: "*Bins*, every day. Ravi and Avni take turns, Ravi first.\n\nIt is due today. React 👍 to this message once it's done." });
+    await t.react(chores, "✅", t.sent.at(-1)!.ref, "x-flat", "Avni");
     // Everyone is in such a group already: nobody is told to add anyone.
     expect(last(t)).not.toContain("Add them");
-    expect(last(t)).toContain("*Bins*: done by Asha.");
+    expect(last(t)).toContain("*Bins*: done by Avni.");
   });
 });
 
@@ -243,7 +243,7 @@ describe("setting a home up on the page", () => {
   const setup = (t: T, more: Record<string, Json> = {}) =>
     t.act(chores, "setup", {
       home: null,
-      people: ["Ravi", "Asha", "Kiran"],
+      people: ["Ravi", "Avni", "Kiran"],
       jobs: [
         { name: "Bins", rhythm: { kind: "daily" }, turns: true },
         { name: "Dishes", rhythm: { kind: "daily" }, turns: true },
@@ -258,13 +258,13 @@ describe("setting a home up on the page", () => {
     await setup(t);
     expect(jobs(t).map((j) => [j.name, j.rota.length, j.at])).toEqual([["Bins", 3, 0], ["Dishes", 3, 1], ["Book the gas", 0, 0]]);
     // The first name is the person who set it up.
-    expect(people(t).map((p) => [p.name, p.sender])).toEqual([["Ravi", "owner"], ["Asha", null], ["Kiran", null]]);
+    expect(people(t).map((p) => [p.name, p.sender])).toEqual([["Ravi", "owner"], ["Avni", null], ["Kiran", null]]);
     expect(t.sent).toHaveLength(1);
     expect(t.sent[0].text).toBe(
-      "This home is set up: Bins, Dishes and Book the gas, taken in turns by Ravi, Asha and Kiran. Send _jobs_ to see whose turn each is.\n\nToday's jobs are next. Whoever ticks a job did it, and the turn moves on.\n\nAsha and Kiran need to be in this group to tick their jobs. Add them here if they aren't yet. They install nothing.",
+      "This home is set up: Bins, Dishes and Book the gas, taken in turns by Ravi, Avni and Kiran. Send _jobs_ to see whose turn each is.\n\nToday's jobs are next. Whoever ticks a job did it, and the turn moves on.\n\nAvni and Kiran need to be in this group to tick their jobs. Add them here if they aren't yet. They install nothing.",
     );
     // Each job starts one person further on.
-    expect(openList(t)).toMatchObject({ options: ["Bins (Ravi)", "Dishes (Asha)"], intro: copy.teachList() });
+    expect(openList(t)).toMatchObject({ options: ["Bins (Ravi)", "Dishes (Avni)"], intro: copy.teachList() });
     // Nothing more that day, no question about who he is, and no offer of jobs he already chose from.
     t.setHour(16);
     await t.schedule(chores, "day");
@@ -302,10 +302,10 @@ describe("setting a home up on the page", () => {
 describe("jobs", () => {
   it("keeps a job and says what it understood", async () => {
     const t = home();
-    await t.message(chores, "bins every day, Ravi Asha Kiran");
-    expect(last(t)).toBe("*Bins*, every day. Ravi, Asha and Kiran take turns, Ravi first.");
+    await t.message(chores, "bins every day, Ravi Avni Kiran");
+    expect(last(t)).toBe("*Bins*, every day. Ravi, Avni and Kiran take turns, Ravi first.");
     expect(job(t, "Bins").rota).toHaveLength(3);
-    expect(people(t).map((p) => p.name)).toEqual(["Ravi", "Asha", "Kiran"]);
+    expect(people(t).map((p) => p.name)).toEqual(["Ravi", "Avni", "Kiran"]);
 
     await t.message(chores, "book the gas when needed");
     expect(last(t)).toBe("*Book the gas*, when needed. Anyone can do it.");
@@ -314,33 +314,33 @@ describe("jobs", () => {
 
   it("changes the job that has that name instead of keeping a second one", async () => {
     const t = home();
-    await t.message(chores, "bins every day, Ravi Asha");
+    await t.message(chores, "bins every day, Ravi Avni");
     await t.message(chores, "bins every monday");
     expect(jobs(t)).toHaveLength(1);
     expect(job(t, "Bins").rhythm).toEqual({ kind: "weekdays", days: [1] });
     expect(job(t, "Bins").rota).toHaveLength(2);
-    await t.message(chores, "bins rota Kiran, Asha");
-    expect(last(t)).toContain("Kiran and Asha take turns, Kiran first.");
+    await t.message(chores, "bins rota Kiran, Avni");
+    expect(last(t)).toContain("Kiran and Avni take turns, Kiran first.");
   });
 
   it("asks who takes turns when it knows fewer than two people", async () => {
     const t = home();
     await t.message(chores, "bathroom every sunday, take turns");
     expect(last(t)).toContain("*Bathroom* is kept, for anyone to do.");
-    expect(last(t)).toContain("bathroom rota Ravi Asha Kiran");
-    await t.message(chores, "bins daily, Ravi Asha");
+    expect(last(t)).toContain("bathroom rota Ravi Avni Kiran");
+    await t.message(chores, "bins daily, Ravi Avni");
     await t.message(chores, "bathroom every sunday, take turns");
-    expect(last(t)).toContain("Ravi and Asha take turns");
+    expect(last(t)).toContain("Ravi and Avni take turns");
   });
 
   it("lists, renames and removes", async () => {
     const t = home();
     await t.message(chores, "jobs");
     expect(last(t)).toBe(copy.noJobs());
-    await t.message(chores, "bins every day, Ravi Asha");
+    await t.message(chores, "bins every day, Ravi Avni");
     await t.message(chores, "gas when needed");
     await t.message(chores, "jobs");
-    expect(last(t)).toBe("*Jobs*\n\n1. Bins · every day · Ravi next (Ravi, Asha)\n2. Gas · when needed · anyone");
+    expect(last(t)).toBe("*Jobs*\n\n1. Bins · every day · Ravi next (Ravi, Avni)\n2. Gas · when needed · anyone");
     await t.message(chores, "rename bins to trash");
     expect(job(t, "Trash")).toBeTruthy();
     await t.message(chores, "remove trash");
@@ -359,8 +359,8 @@ describe("jobs", () => {
 
 describe("the morning list", () => {
   async function two(t: T) {
-    await t.message(chores, "bins every day, Ravi Asha Kiran");
-    await t.message(chores, "dishes every day, Asha Ravi");
+    await t.message(chores, "bins every day, Ravi Avni Kiran");
+    await t.message(chores, "dishes every day, Avni Ravi");
   }
 
   it("sends the day's jobs as one tick list at the home's hour, once", async () => {
@@ -373,7 +373,7 @@ describe("the morning list", () => {
     t.setHour(8);
     await t.schedule(chores, "day");
     expect(t.asked).toHaveLength(1);
-    expect(t.asked[0]).toMatchObject({ question: "Today's jobs. Tick what you did.", options: ["Bins (Ravi)", "Dishes (Asha)"], multiple: true, intro: copy.teachList() });
+    expect(t.asked[0]).toMatchObject({ question: "Today's jobs. Tick what you did.", options: ["Bins (Ravi)", "Dishes (Avni)"], multiple: true, intro: copy.teachList() });
     t.setHour(9);
     await t.schedule(chores, "day");
     expect(t.asked).toHaveLength(1);
@@ -390,7 +390,7 @@ describe("the morning list", () => {
 
   it("sends nothing on a day with nothing due", async () => {
     const t = home();
-    await t.message(chores, "bathroom every sunday, Ravi Asha");
+    await t.message(chores, "bathroom every sunday, Ravi Avni");
     const before = t.sent.length;
     await morning(t, MON);
     expect(t.asked).toHaveLength(0);
@@ -430,7 +430,7 @@ describe("the morning list", () => {
 
   it("opens a job that was due only on a day the list never came", async () => {
     const t = home();
-    await t.message(chores, "bathroom every monday, Ravi Asha");
+    await t.message(chores, "bathroom every monday, Ravi Avni");
     await morning(t, SUN);
     const before = t.sent.length;
     // Flown far east: Monday never had a morning.
@@ -471,7 +471,7 @@ describe("the morning list", () => {
 
   it("names the day for a single job left on an earlier day", async () => {
     const t = home();
-    await t.message(chores, "bins every day, Ravi Asha");
+    await t.message(chores, "bins every day, Ravi Avni");
     await morning(t, MON);
     await morning(t, "2026-11-18");
     expect(last(t)).toContain("*Bins* (Ravi) wasn't ticked on Mon 16 Nov, so it is today's job again.");
@@ -482,13 +482,13 @@ describe("the morning list", () => {
     const t = home();
     await two(t);
     await morning(t, MON);
-    // Asha ticks Ravi's bins.
-    await t.answer(chores, openList(t).ref, [0], "Asha");
-    expect(done(t)).toEqual([expect.objectContaining({ name: "Bins", who: "Asha" })]);
+    // Avni ticks Ravi's bins.
+    await t.answer(chores, openList(t).ref, [0], "Avni");
+    expect(done(t)).toEqual([expect.objectContaining({ name: "Bins", who: "Avni" })]);
     expect(job(t, "Bins").open).toBeNull();
     await morning(t, TUE);
-    // The turn moved on from Ravi all the same. Dishes wasn't ticked and stays with Asha.
-    expect(openList(t).options).toEqual(["Bins (Asha)", "Dishes (Asha)"]);
+    // The turn moved on from Ravi all the same. Dishes wasn't ticked and stays with Avni.
+    expect(openList(t).options).toEqual(["Bins (Avni)", "Dishes (Avni)"]);
     expect(openList(t).intro).toBe(copy.missed({ names: ["Dishes"] }));
     expect(t.asked[0].open).toBe(false);
   });
@@ -496,19 +496,19 @@ describe("the morning list", () => {
   it("keeps the turn with you under the other rule, and says the change in the group", async () => {
     const t = home();
     await two(t);
-    await t.message(chores, "turns stay", null, null, "Asha");
+    await t.message(chores, "turns stay", null, null, "Avni");
     expect(last(t)).toBe(copy.ownerOnly({ owner: "Ravi" }));
     await t.message(chores, "turns stay");
     expect(last(t)).toBe(copy.turnsChanged({ turns: "stay" }));
     await morning(t, MON);
-    await t.answer(chores, openList(t).ref, [0], "Asha");
-    expect(done(t)[0].who).toBe("Asha");
+    await t.answer(chores, openList(t).ref, [0], "Avni");
+    expect(done(t)[0].who).toBe("Avni");
     await morning(t, TUE);
     expect(openList(t).options[0]).toBe("Bins (Ravi)");
     // Ravi does it himself: now it moves on.
     await t.answer(chores, openList(t).ref, [0]);
     await morning(t, "2026-11-18");
-    expect(openList(t).options[0]).toBe("Bins (Asha)");
+    expect(openList(t).options[0]).toBe("Bins (Avni)");
   });
 
   it("takes a tick back when it is unticked, by the one who ticked", async () => {
@@ -516,32 +516,32 @@ describe("the morning list", () => {
     await two(t);
     await morning(t, MON);
     const ref = openList(t).ref;
-    await t.answer(chores, ref, [0], "Asha");
+    await t.answer(chores, ref, [0], "Avni");
     await t.answer(chores, ref, [0, 1], "Kiran");
-    expect(done(t).map((d) => d.who)).toEqual(expect.arrayContaining(["Asha", "Kiran"]));
-    // Kiran can't untick what Asha ticked.
+    expect(done(t).map((d) => d.who)).toEqual(expect.arrayContaining(["Avni", "Kiran"]));
+    // Kiran can't untick what Avni ticked.
     await t.answer(chores, ref, [], "Kiran");
     expect(done(t).map((d) => d.name)).toEqual(["Bins"]);
-    await t.answer(chores, ref, [], "Asha");
+    await t.answer(chores, ref, [], "Avni");
     expect(done(t)).toEqual([]);
     expect(job(t, "Bins")).toMatchObject({ open: MON, at: 0, last: null });
   });
 
   it("sends a single job as a line to react to", async () => {
     const t = home();
-    await t.message(chores, "bins every day, Ravi Asha");
+    await t.message(chores, "bins every day, Ravi Avni");
     await morning(t, MON);
     expect(t.asked).toHaveLength(0);
     const line = t.sent.at(-1)!;
     expect(line.text).toBe("Today: *Bins* (Ravi). React 👍 when it's done. Whoever reacts did it, and the turn moves on to the next person.");
     await t.react(chores, "😂", line.ref);
     expect(done(t)).toEqual([]);
-    await t.react(chores, "👍", line.ref, null, "Asha");
-    expect(done(t)[0].who).toBe("Asha");
+    await t.react(chores, "👍", line.ref, null, "Avni");
+    expect(done(t)[0].who).toBe("Avni");
     // The first tick in a home is answered in words, once.
-    expect(last(t)).toContain("*Bins*: done by Asha. Next time it is Asha's.");
+    expect(last(t)).toContain("*Bins*: done by Avni. Next time it is Avni's.");
     expect(t.reactions).toEqual([]);
-    await t.react(chores, null, line.ref, null, "Asha");
+    await t.react(chores, null, line.ref, null, "Avni");
     expect(done(t)).toEqual([]);
     // A reaction on a line about a job that is gone does nothing.
     await t.react(chores, "👍", { kind: "one", home: "main", day: MON, job: "nope" });
@@ -576,42 +576,42 @@ describe("the morning list", () => {
 
   it("sends the count on Mondays only when the home asked for it", async () => {
     const t = home({ hour: 7 });
-    await t.message(chores, "bins daily, Ravi Asha");
-    await t.message(chores, "dishes daily, Ravi Asha");
+    await t.message(chores, "bins daily, Ravi Avni");
+    await t.message(chores, "dishes daily, Ravi Avni");
     await morning(t, SUN);
-    await t.answer(chores, openList(t).ref, [0, 1], "Asha");
+    await t.answer(chores, openList(t).ref, [0, 1], "Avni");
     await morning(t, MON);
     expect(t.sent.some((s) => s.text.includes("Who did what"))).toBe(false);
-    await t.answer(chores, openList(t).ref, [0, 1], "Asha");
+    await t.answer(chores, openList(t).ref, [0, 1], "Avni");
     await t.message(chores, "weekly count on");
     expect(last(t)).toBe(copy.weeklyOn());
     await morning(t, "2026-11-23");
-    expect(t.sent.find((s) => s.text.includes("Who did what"))!.text).toBe("*Who did what, last week*\n\nAsha 2\n\n2 jobs in all.");
+    expect(t.sent.find((s) => s.text.includes("Who did what"))!.text).toBe("*Who did what, last week*\n\nAvni 2\n\n2 jobs in all.");
   });
 });
 
 describe("ticking with words", () => {
   it("explains the first time, then answers with a ✅", async () => {
     const t = home({ hour: 7 });
-    await t.message(chores, "bins daily, Ravi Asha");
-    await t.message(chores, "dishes daily, Asha Ravi");
+    await t.message(chores, "bins daily, Ravi Avni");
+    await t.message(chores, "dishes daily, Avni Ravi");
     // Before the list has gone out, a job due today can already be ticked.
-    await t.message(chores, "bins done", null, null, "Asha");
-    expect(last(t)).toBe("*Bins*: done by Asha. Next time it is Asha's.\n\nThat is all there is to it. Each morning at 8am I send the day's jobs here as one list. Whoever ticks a job did it, and the turn moves on.\n\nFrom now on I answer a tick with ✅ and say nothing more.");
-    await t.message(chores, "did the dishes", null, null, "Asha");
+    await t.message(chores, "bins done", null, null, "Avni");
+    expect(last(t)).toBe("*Bins*: done by Avni. Next time it is Avni's.\n\nThat is all there is to it. Each morning at 8am I send the day's jobs here as one list. Whoever ticks a job did it, and the turn moves on.\n\nFrom now on I answer a tick with ✅ and say nothing more.");
+    await t.message(chores, "did the dishes", null, null, "Avni");
     expect(t.reactions).toEqual(["✅"]);
     await t.message(chores, "bins done");
-    expect(last(t)).toBe("*Bins* is already ticked, by Asha.");
+    expect(last(t)).toBe("*Bins* is already ticked, by Avni.");
     // The morning list doesn't ask again for what was done.
     await morning(t, SUN);
     expect(t.asked).toHaveLength(0);
     await t.message(chores, "today");
-    expect(last(t)).toBe("*Today*\n\n✅ Bins · Asha\n✅ Dishes · Asha");
+    expect(last(t)).toBe("*Today*\n\n✅ Bins · Avni\n✅ Dishes · Avni");
   });
 
   it("says when a job isn't on today's list", async () => {
     const t = home();
-    await t.message(chores, "bathroom every saturday, Ravi Asha");
+    await t.message(chores, "bathroom every saturday, Ravi Avni");
     await t.message(chores, "bathroom done");
     expect(last(t)).toBe("*Bathroom* isn't on today's list. It is next due on Sat 21 Nov, with Ravi.");
     await t.message(chores, "whose turn is the bathroom?");
@@ -622,7 +622,7 @@ describe("ticking with words", () => {
 
   it("takes a job with no fixed day when it is needed", async () => {
     const t = home();
-    await t.message(chores, "book the gas when needed, Ravi Asha");
+    await t.message(chores, "book the gas when needed, Ravi Avni");
     await t.message(chores, "today");
     expect(last(t)).toBe(copy.nothingToday());
     await t.message(chores, "gas finished");
@@ -642,27 +642,27 @@ describe("ticking with words", () => {
 describe("people", () => {
   it("skips someone who is away until they are back", async () => {
     const t = home({ hour: 7 });
-    await t.message(chores, "bins daily, Asha Ravi Kiran");
-    await t.message(chores, "dishes daily, Kiran Asha");
-    await t.message(chores, "Asha away till the 17th");
-    expect(last(t)).toBe("Asha is away until Tue 17 Nov. I skip Asha in every rota till then.");
+    await t.message(chores, "bins daily, Avni Ravi Kiran");
+    await t.message(chores, "dishes daily, Kiran Avni");
+    await t.message(chores, "Avni away till the 17th");
+    expect(last(t)).toBe("Avni is away until Tue 17 Nov. I skip Avni in every rota till then.");
     await morning(t, SUN);
     expect(openList(t).options).toEqual(["Bins (Ravi)", "Dishes (Kiran)"]);
     await morning(t, TUE);
-    expect(openList(t).options[0]).toBe("Bins (Asha)");
+    expect(openList(t).options[0]).toBe("Bins (Avni)");
     await t.message(chores, "I'm away", null, null, "Kiran");
     expect(last(t)).toBe("Kiran is away. I skip Kiran in every rota until someone says _Kiran back_.");
     await t.message(chores, "today");
-    expect(last(t)).toContain("☐ Dishes (Asha)");
+    expect(last(t)).toContain("☐ Dishes (Avni)");
     await t.message(chores, "kiran is back");
     expect(people(t).find((p) => p.name === "Kiran")!.back).toBeNull();
-    await t.message(chores, "Asha away because of things");
+    await t.message(chores, "Avni away because of things");
     expect(last(t)).toBe(copy.awayWhen());
   });
 
   it("swaps two turns, once", async () => {
     const t = home({ hour: 7 });
-    await t.message(chores, "bins daily, Ravi Asha Kiran");
+    await t.message(chores, "bins daily, Ravi Avni Kiran");
     await t.message(chores, "dishes daily");
     await t.message(chores, "swap bins with Kiran");
     expect(last(t)).toBe("Swapped, once: Kiran takes Ravi's next turn at Bins, and Ravi takes Kiran's.");
@@ -673,37 +673,37 @@ describe("people", () => {
       return label;
     };
     expect(await who(SUN)).toBe("Bins (Kiran)");
-    expect(await who(MON)).toBe("Bins (Asha)");
+    expect(await who(MON)).toBe("Bins (Avni)");
     expect(await who(TUE)).toBe("Bins (Ravi)");
     expect(await who("2026-11-18")).toBe("Bins (Ravi)");
     await t.message(chores, "swap bins Ravi with Meera");
-    await t.message(chores, "swap dishes with Asha");
+    await t.message(chores, "swap dishes with Avni");
     expect(last(t)).toBe(copy.notInRota({ name: "Ravi", job: "Dishes" }));
   });
 
   it("joins a WhatsApp name to the name in the rota, and takes 'I'm Ravi' when they differ", async () => {
     const t = home({ hour: 7 });
-    await t.message(chores, "bins daily, Ravi Asha Kiran");
+    await t.message(chores, "bins daily, Ravi Avni Kiran");
     await t.message(chores, "dishes daily");
     await morning(t, SUN);
     // "Kiran Rao" is the Kiran of the rota. "KK" is nobody yet.
     await t.answer(chores, openList(t).ref, [1], "Kiran Rao");
     expect(people(t).find((p) => p.name === "Kiran")!.sender).toBe("kiran-rao");
     await t.answer(chores, openList(t).ref, [0], "AK");
-    expect(people(t).map((p) => p.name)).toEqual(["Ravi", "Asha", "Kiran", "AK"]);
-    await t.message(chores, "I'm Asha", null, null, "AK");
+    expect(people(t).map((p) => p.name)).toEqual(["Ravi", "Avni", "Kiran", "AK"]);
+    await t.message(chores, "I'm Avni", null, null, "AK");
     expect(t.reactions.at(-1)).toBe("👍");
-    expect(people(t).map((p) => p.name)).toEqual(["Ravi", "Asha", "Kiran"]);
-    expect(done(t).find((d) => d.name === "Bins")!.who).toBe("Asha");
-    await t.message(chores, "I'm Asha", null, null, "Someone Else");
-    expect(last(t)).toBe(copy.nameTaken({ name: "Asha" }));
+    expect(people(t).map((p) => p.name)).toEqual(["Ravi", "Avni", "Kiran"]);
+    expect(done(t).find((d) => d.name === "Bins")!.who).toBe("Avni");
+    await t.message(chores, "I'm Avni", null, null, "Someone Else");
+    expect(last(t)).toBe(copy.nameTaken({ name: "Avni" }));
   });
 
   it("counts nothing for a child, and only the person who added the app can say who is one", async () => {
     const t = home({ hour: 7 });
     await t.message(chores, "bins daily, Ravi Mia");
     await t.message(chores, "dishes daily, Mia Ravi");
-    await t.message(chores, "Mia is a child", null, null, "Asha");
+    await t.message(chores, "Mia is a child", null, null, "Avni");
     expect(last(t)).toBe(copy.ownerOnly({ owner: "Ravi" }));
     await t.message(chores, "Mia is a child");
     await morning(t, SUN);
@@ -717,8 +717,8 @@ describe("people", () => {
 
   it("removes a person from the home and from every rota", async () => {
     const t = home();
-    await t.message(chores, "bins daily, Ravi Asha Kiran");
-    await t.message(chores, "remove Asha");
+    await t.message(chores, "bins daily, Ravi Avni Kiran");
+    await t.message(chores, "remove Avni");
     expect(people(t).map((p) => p.name)).toEqual(["Ravi", "Kiran"]);
     expect(job(t, "Bins").rota).toHaveLength(2);
   });
@@ -727,16 +727,16 @@ describe("people", () => {
 describe("the count", () => {
   it("shows who did how many this month, only when asked", async () => {
     const t = home({ hour: 7 });
-    await t.message(chores, "bins daily, Ravi Asha");
-    await t.message(chores, "dishes daily, Ravi Asha");
+    await t.message(chores, "bins daily, Ravi Avni");
+    await t.message(chores, "dishes daily, Ravi Avni");
     await t.message(chores, "who did what");
     expect(last(t)).toBe("Nothing was ticked in November.");
     await morning(t, SUN);
-    await t.answer(chores, openList(t).ref, [0, 1], "Asha");
+    await t.answer(chores, openList(t).ref, [0, 1], "Avni");
     await morning(t, MON);
     await t.answer(chores, openList(t).ref, [0]);
     await t.message(chores, "who did what this month?");
-    expect(last(t)).toBe("*Who did what, November*\n\nAsha 2\nRavi 1\n\n3 jobs in all.");
+    expect(last(t)).toBe("*Who did what, November*\n\nAvni 2\nRavi 1\n\n3 jobs in all.");
     await t.message(chores, "who did what last month");
     expect(last(t)).toBe("Nothing was ticked in October.");
   });
@@ -747,7 +747,7 @@ describe("settings", () => {
     const t = home();
     await t.message(chores, "bins daily");
     await t.message(chores, "dishes daily");
-    await t.message(chores, "list at 7am", null, null, "Asha");
+    await t.message(chores, "list at 7am", null, null, "Avni");
     expect(last(t)).toBe(copy.ownerOnly({ owner: "Ravi" }));
     await t.message(chores, "list at 7am");
     expect(last(t)).toBe("I'll send the day's list at 7am.");
@@ -773,7 +773,7 @@ describe("ideas", () => {
     await t.answer(chores, q.ref, [0, 5, 8]);
     expect(jobs(t).map((j) => j.name).sort()).toEqual(["Bins", "Book the gas", "Water filter"]);
     expect(job(t, "Water filter").rhythm).toEqual({ kind: "every", n: 90, from: SUN });
-    await t.message(chores, "bins rota Ravi Asha");
+    await t.message(chores, "bins rota Ravi Avni");
     // Bins has a rota now, so unticking leaves it. The gas goes.
     await t.answer(chores, q.ref, [8]);
     expect(jobs(t).map((j) => j.name).sort()).toEqual(["Bins", "Water filter"]);
@@ -786,20 +786,20 @@ describe("a group the home already had", () => {
     await t.message(chores, "plants daily");
     await t.group(chores, "joined", "x-flat", "Flat 4B");
     expect(t.sent.at(-1)).toMatchObject({ group: "x-flat", text: copy.joinedGroup() });
-    await t.message(chores, "bins every day, Ravi Asha", null, "x-flat", "Asha");
-    await t.message(chores, "dishes every day, Asha Ravi", null, "x-flat");
+    await t.message(chores, "bins every day, Ravi Avni", null, "x-flat", "Avni");
+    await t.message(chores, "dishes every day, Avni Ravi", null, "x-flat");
     await t.message(chores, "jobs", null, "x-flat");
     expect(last(t)).not.toContain("Plants");
 
     // People talk in such a group.
     const before = t.sent.length;
-    await t.message(chores, "who is coming for dinner", null, "x-flat", "Asha");
-    await t.message(chores, "I'm tired", null, "x-flat", "Asha");
-    await t.message(chores, "ok done", null, "x-flat", "Asha");
+    await t.message(chores, "who is coming for dinner", null, "x-flat", "Avni");
+    await t.message(chores, "I'm tired", null, "x-flat", "Avni");
+    await t.message(chores, "ok done", null, "x-flat", "Avni");
     expect(t.sent).toHaveLength(before);
     expect(t.unsures).toEqual([]);
     // Unless the message names a job.
-    await t.message(chores, "ugh the bins again", null, "x-flat", "Asha");
+    await t.message(chores, "ugh the bins again", null, "x-flat", "Avni");
     expect(t.unsures).toEqual([copy.unsure()]);
 
     // The group's first job was due that day, so its line to react to was that day's list.
@@ -808,7 +808,7 @@ describe("a group the home already had", () => {
     expect(t.sent.at(-1)).toMatchObject({ group: null });
     expect(t.sent.at(-1)!.text).toContain("*Plants*");
     await morning(t, MON);
-    expect(openList(t)).toMatchObject({ group: "x-flat", options: ["Bins (Ravi)", "Dishes (Asha)"] });
+    expect(openList(t)).toMatchObject({ group: "x-flat", options: ["Bins (Ravi)", "Dishes (Avni)"] });
 
     await t.group(chores, "left", "x-flat", "Flat 4B");
     const asked = t.asked.length;
@@ -819,8 +819,8 @@ describe("a group the home already had", () => {
   it("opens only today's jobs when the home comes back after leaving", async () => {
     const t = home({ hour: 7 });
     await t.group(chores, "joined", "x-flat", "Flat 4B");
-    await t.message(chores, "bins every day, Ravi Asha", null, "x-flat", "Asha");
-    await t.message(chores, "bathroom every thursday, Asha Ravi", null, "x-flat");
+    await t.message(chores, "bins every day, Ravi Avni", null, "x-flat", "Avni");
+    await t.message(chores, "bathroom every thursday, Avni Ravi", null, "x-flat");
     await t.group(chores, "left", "x-flat", "Flat 4B");
     // Away Monday to Thursday, back on Friday: Thursday's bathroom is not opened.
     t.setToday("2026-11-20");
@@ -842,7 +842,7 @@ describe("a group the home already had", () => {
 describe("unclear messages", () => {
   it("handles each intent", async () => {
     const t = home({ hour: 7 });
-    await t.intent(chores, "can you add taking the bins out every day, Ravi Asha", "add_job");
+    await t.intent(chores, "can you add taking the bins out every day, Ravi Avni", "add_job");
     expect(job(t, "Taking the bins out")).toBeTruthy();
     await t.message(chores, "rename taking the bins out to bins");
     await t.intent(chores, "we should do bins only on weekdays", "add_job");
@@ -858,9 +858,9 @@ describe("unclear messages", () => {
     expect(last(t)).toBe(copy.whichJob());
     await t.intent(chores, "whose go is it", "whose_turn", key);
     expect(last(t)).toBe("*Bins*: Ravi, today.");
-    await t.intent(chores, "I took the bins out", "done", null, 1, "Asha");
-    expect(done(t)[0].who).toBe("Asha");
-    await t.intent(chores, "oops I didn't do the bins", "undo", key, 1, "Asha");
+    await t.intent(chores, "I took the bins out", "done", null, 1, "Avni");
+    expect(done(t)[0].who).toBe("Avni");
+    await t.intent(chores, "oops I didn't do the bins", "undo", key, 1, "Avni");
     expect(done(t)).toEqual([]);
     await t.intent(chores, "what do we have today", "today");
     expect(last(t)).toBe("*Today*\n\n☐ Bins (Ravi)");
@@ -868,10 +868,10 @@ describe("unclear messages", () => {
     expect(last(t)).toContain("*Jobs*");
     await t.intent(chores, "who is doing the most", "count");
     expect(last(t)).toBe("Nothing was ticked in November.");
-    await t.intent(chores, "asha is travelling until friday", "away");
-    expect(last(t)).toBe("Asha is away until Fri 20 Nov. I skip Asha in every rota till then.");
-    await t.intent(chores, "asha has returned", "back");
-    expect(people(t).find((p) => p.name === "Asha")!.back).toBeNull();
+    await t.intent(chores, "avni is travelling until friday", "away");
+    expect(last(t)).toBe("Avni is away until Fri 20 Nov. I skip Avni in every rota till then.");
+    await t.intent(chores, "avni has returned", "back");
+    expect(people(t).find((p) => p.name === "Avni")!.back).toBeNull();
     await t.intent(chores, "we don't need bins any more", "remove_job");
     expect(jobs(t)).toEqual([]);
   });
@@ -890,8 +890,8 @@ describe("the page", () => {
 
   it("shows today, the week ahead with whose turn, the people and the count", async () => {
     const t = home({ hour: 7 });
-    await t.message(chores, "bins daily, Ravi Asha Kiran");
-    await t.message(chores, "bathroom every wednesday, Asha Ravi");
+    await t.message(chores, "bins daily, Ravi Avni Kiran");
+    await t.message(chores, "bathroom every wednesday, Avni Ravi");
     await t.message(chores, "Kiran away till the 18th");
     await t.group(chores, "joined", "x-flat", "Flat 4B");
     const p = await load(t);
@@ -899,9 +899,9 @@ describe("the page", () => {
     const h = p.homes[0];
     expect(h.today).toEqual([{ id: expect.any(String), name: "Bins", who: "Ravi" }]);
     // Kiran is skipped while away, and is back in the rota on the 18th.
-    expect(h.week.map((d) => d.jobs.map((j) => `${j.name}:${j.who}`).join(","))).toEqual(["Bins:Asha", "Bins:Ravi", "Bins:Asha,Bathroom:Asha", "Bins:Kiran", "Bins:Ravi", "Bins:Asha"]);
+    expect(h.week.map((d) => d.jobs.map((j) => `${j.name}:${j.who}`).join(","))).toEqual(["Bins:Avni", "Bins:Ravi", "Bins:Avni,Bathroom:Avni", "Bins:Kiran", "Bins:Ravi", "Bins:Avni"]);
     expect(h.people.find((x) => x.name === "Kiran")).toMatchObject({ away: true, back: "2026-11-18", linked: false });
-    expect(h.jobs[1]).toMatchObject({ name: "Bathroom", next: "Asha", nextDay: "2026-11-18" });
+    expect(h.jobs[1]).toMatchObject({ name: "Bathroom", next: "Avni", nextDay: "2026-11-18" });
 
     await t.act(chores, "tick", { home: null, id: h.today[0].id });
     const after = (await load(t)).homes[0];
@@ -917,7 +917,7 @@ describe("the page", () => {
 
   it("adds, changes and removes jobs and people", async () => {
     const t = home();
-    const { id } = (await t.act(chores, "addJob", { home: null, name: "bins", rhythm: { kind: "daily" }, rota: ["Ravi", "asha"] })) as { id: string };
+    const { id } = (await t.act(chores, "addJob", { home: null, name: "bins", rhythm: { kind: "daily" }, rota: ["Ravi", "avni"] })) as { id: string };
     expect(job(t, "Bins").rota).toHaveLength(2);
     await expect(t.act(chores, "addJob", { home: null, name: "Bins", rhythm: { kind: "daily" }, rota: [] })).rejects.toThrow("already a job");
     await expect(t.act(chores, "addJob", { home: null, name: "", rhythm: { kind: "daily" }, rota: [] })).rejects.toThrow("short name");
@@ -925,26 +925,26 @@ describe("the page", () => {
     await expect(t.act(chores, "addJob", { home: null, name: "y", rhythm: { kind: "daily" }, rota: ["r2d2"] })).rejects.toThrow("letters only");
     await expect(t.act(chores, "addJob", { home: "x-nope", name: "y", rhythm: { kind: "daily" }, rota: [] })).rejects.toThrow("isn't kept by Chores");
 
-    await t.act(chores, "setJob", { home: null, id, name: "Trash", rhythm: { kind: "weekdays", days: [6, 0, 0] }, rota: ["Asha", "Kiran", "Ravi"] });
+    await t.act(chores, "setJob", { home: null, id, name: "Trash", rhythm: { kind: "weekdays", days: [6, 0, 0] }, rota: ["Avni", "Kiran", "Ravi"] });
     expect(job(t, "Trash")).toMatchObject({ rhythm: { kind: "weekdays", days: [0, 6] }, at: 2 });
     await expect(t.act(chores, "setJob", { home: null, id: "nope", name: "Z" })).rejects.toThrow("isn't kept any more");
 
-    const asha = people(t).find((p) => p.name === "Asha")!.id;
-    await t.act(chores, "setAway", { home: null, id: asha, back: "open" });
-    await expect(t.act(chores, "setAway", { home: null, id: asha, back: SUN })).rejects.toThrow("after today");
-    await t.act(chores, "setChild", { home: null, id: asha, child: true });
-    expect(people(t).find((p) => p.id === asha)).toMatchObject({ back: "open", child: true });
-    await t.act(chores, "setAway", { home: null, id: asha, back: null });
-    await t.act(chores, "setChild", { home: null, id: asha, child: false });
-    expect(people(t).find((p) => p.id === asha)).toMatchObject({ name: "Asha", sender: null, back: null });
-    expect(people(t).find((p) => p.id === asha)!.child).toBeUndefined();
+    const avni = people(t).find((p) => p.name === "Avni")!.id;
+    await t.act(chores, "setAway", { home: null, id: avni, back: "open" });
+    await expect(t.act(chores, "setAway", { home: null, id: avni, back: SUN })).rejects.toThrow("after today");
+    await t.act(chores, "setChild", { home: null, id: avni, child: true });
+    expect(people(t).find((p) => p.id === avni)).toMatchObject({ back: "open", child: true });
+    await t.act(chores, "setAway", { home: null, id: avni, back: null });
+    await t.act(chores, "setChild", { home: null, id: avni, child: false });
+    expect(people(t).find((p) => p.id === avni)).toMatchObject({ name: "Avni", sender: null, back: null });
+    expect(people(t).find((p) => p.id === avni)!.child).toBeUndefined();
 
     const added = (await t.act(chores, "addPerson", { home: null, name: "meera" })) as { id: string };
     await expect(t.act(chores, "addPerson", { home: null, name: "Meera" })).rejects.toThrow("already in this home");
     await t.act(chores, "removePerson", { home: null, id: added.id });
-    await t.act(chores, "removePerson", { home: null, id: asha });
+    await t.act(chores, "removePerson", { home: null, id: avni });
     expect(job(t, "Trash").rota).toHaveLength(2);
-    await expect(t.act(chores, "removePerson", { home: null, id: asha })).rejects.toThrow("isn't in this home");
+    await expect(t.act(chores, "removePerson", { home: null, id: avni })).rejects.toThrow("isn't in this home");
 
     const gas = (await t.act(chores, "addJob", { home: null, name: "Gas", rhythm: { kind: "asked" }, rota: [] })) as { id: string };
     await t.act(chores, "need", { home: null, id: gas.id });

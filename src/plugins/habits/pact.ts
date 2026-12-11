@@ -10,7 +10,7 @@ import { batchOf, batchWord, bestStreak, cleanName, isOn, parseDays, scanDays, s
  * the poll is the scoreboard and nothing is posted per answer.
  *
  * Whose answers are kept: the person who made the pact, and anyone with a Zelfred profile.
- * Someone without one is offered a profile on their first answer ("Good start Asha. Let me create an
+ * Someone without one is offered a profile on their first answer ("Good start Avni. Let me create an
  * account for you..."); on their yes their streak is kept from that day, on "not now" what they
  * answered is forgotten and they are not asked again ("set me up" brings it back).
  *

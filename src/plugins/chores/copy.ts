@@ -12,7 +12,7 @@ import { weekday, type Rhythm } from "./when";
 
 /** The platform's own word: it sends this plugin's help. */
 export const HELP = fixed("help");
-export const EXAMPLE = fixed("bins every day, Ravi Asha Kiran");
+export const EXAMPLE = fixed("bins every day, Ravi Avni Kiran");
 export const EXAMPLE_TURNS = fixed("bathroom every Sunday, take turns");
 export const EXAMPLE_ASKED = fixed("gas when needed");
 export const EXAMPLE_MONTHLY = fixed("society bill monthly on the 5th");
@@ -25,8 +25,8 @@ export const NEEDED_EXAMPLE = fixed("gas needed");
 export const TURN_EXAMPLE = fixed("whose turn is bins");
 export const AWAY_EXAMPLE = fixed("Ravi away till the 12th");
 export const BACK_EXAMPLE = fixed("Ravi back");
-export const SWAP_EXAMPLE = fixed("swap bins with Asha");
-export const ROTA_EXAMPLE = fixed("bins rota Ravi Asha Kiran");
+export const SWAP_EXAMPLE = fixed("swap bins with Avni");
+export const ROTA_EXAMPLE = fixed("bins rota Ravi Avni Kiran");
 export const REMOVE_EXAMPLE = fixed("remove bins");
 export const ME_EXAMPLE = fixed("I'm Ravi");
 export const HOUR_EXAMPLE = fixed("list at 7am");
@@ -213,7 +213,7 @@ export const copy = {
 
   /** "take turns" was said and fewer than two people are known here. */
   whoTakesTurns: msg<{ name: string; known: string[] }>([
-    ({ name, known }) => `*${name}* is kept, for anyone to do. ${known.length ? `I only know ${and(known)} here so far.` : "I don't know who lives here yet."} Tell me who takes turns, like _${name.toLowerCase()} rota Ravi Asha Kiran_.`,
+    ({ name, known }) => `*${name}* is kept, for anyone to do. ${known.length ? `I only know ${and(known)} here so far.` : "I don't know who lives here yet."} Tell me who takes turns, like _${name.toLowerCase()} rota Ravi Avni Kiran_.`,
   ]),
   jobs: msg<{ jobs: JobRow[] }>([
     ({ jobs }) => `*Jobs*\n\n${jobs.map((j, i) => `${i + 1}. ${j.name} · ${sayRhythm(j.rhythm)} · ${j.rota.length ? `${who(j.next)} next (${j.rota.join(", ")})` : "anyone"}`).join("\n")}`,

@@ -51,24 +51,24 @@ All notable changes to this plugin. The format follows [Keep a Changelog](https:
 ## [3.5.3] - 2026-11-18
 
 ### Added
-- If someone else votes on a person's profile offer, telcurio says once: "I need consent from Asha for this, so only Asha's vote counts here."
+- If someone else votes on a person's profile offer, telcurio says once: "I need consent from Avni for this, so only Avni's vote counts here."
 
 ## [3.5.2] - 2026-11-18
 
 ### Changed
-- The profile offer is one poll again, with the person's WhatsApp name and no tag: "Good start Asha. Let me create an account for you, so you can join the streak race too. Just vote Yes and I'll set it all up."
+- The profile offer is one poll again, with the person's WhatsApp name and no tag: "Good start Avni. Let me create an account for you, so you can join the streak race too. Just vote Yes and I'll set it all up."
 
 ## [3.5.1] - 2026-11-18
 
 ### Changed
-- The profile offer tags the person and reads: "Good start @Asha. Let me create an account for you, so you can join the streak race too. Just vote *Yes* and I'll set it all up." The poll under it asks "Create your telcurio account?" with Yes and Not now.
+- The profile offer tags the person and reads: "Good start @Avni. Let me create an account for you, so you can join the streak race too. Just vote *Yes* and I'll set it all up." The poll under it asks "Create your telcurio account?" with Yes and Not now.
 
 ## [3.5.0] - 2026-11-18
 
 ### Changed
 - Stopping a habit other people do stops it for you only. _stop gym_ and _leave gym_ now mean the same, in WhatsApp and with "Stop tracking" on the web: you step out and it goes on for everyone else. A habit is stopped altogether only when the last person doing it steps out. Your own habits in your main group still stop when you stop them.
 - Everyone who takes part gets a streak, with or without a telcurio profile. Saying Not now to the profile offer no longer deletes what you answered: your streak stays and shows with everyone's, in the group and on the web.
-- The profile offer now reads: "Asha, you've started forming a habit. Want your own telcurio profile, so you can see your streak on the web too? Tap Yes and I'll set you up. Nothing else to do."
+- The profile offer now reads: "Avni, you've started forming a habit. Want your own telcurio profile, so you can see your streak on the web too? Tap Yes and I'll set you up. Nothing else to do."
 
 ### Data
 - `pwait` is no longer written. Entries from earlier versions become ordinary `pjoins` rows the next time that person answers the offer or asks to be set up.
@@ -99,7 +99,7 @@ All notable changes to this plugin. The format follows [Keep a Changelog](https:
 
 ### Added
 - Friends you add to your own Habits group are heard there too. They take part in any of your habits by answering its poll, with their own streak, and can send _habits_, _done read_, _undo read_, _join read_ and _leave read_. The list stays yours: only you add or change habits there.
-- A habit with friends taking part shows everyone in its check-in ("🌱 Did you Read today?  Together 🔥 3 · Asha 🔥 5 · Ravi 🔥 3"), goes out even when you have already answered, and its poll always stays.
+- A habit with friends taking part shows everyone in its check-in ("🌱 Did you Read today?  Together 🔥 3 · Avni 🔥 5 · Ravi 🔥 3"), goes out even when you have already answered, and its poll always stays.
 - A friend who asks for a group of their own is told to log in at app.whatodo.today and add Habits.
 - A friend who logs in to telcurio sees the habits they take part in, with their own days and how everyone stands (`web.loadFor`).
 

@@ -4,7 +4,7 @@ import habits from "../index";
 
 type T = ReturnType<typeof createTestKit>;
 const P = "gym-buddies";
-const asha = { id: "asha", name: "Asha Rao", owner: false, profile: false };
+const avni = { id: "avni", name: "Avni Rao", owner: false, profile: false };
 const ravi = { id: "ravi", name: "Ravi", owner: false, profile: true };
 
 async function pact(t: T) {
@@ -23,7 +23,7 @@ describe("a group the person already had", () => {
     await t.group(habits, "joined", "x-fam", "Family");
     expect(t.sent.at(-1)).toMatchObject({ group: "x-fam" });
     expect(t.sent.at(-1)!.text).toContain("keeping habits in this group");
-    await t.message(habits, "add walk", asha, "x-fam");
+    await t.message(habits, "add walk", avni, "x-fam");
     expect((await web(t))[0]).toMatchObject({ key: "x-fam", name: "Family", closed: false, habits: [{ name: "Walk" }] });
     await t.message(habits, "pacts");
     expect(t.sent.at(-1)!.text).toContain("*Family*: 1 habit");
@@ -196,60 +196,60 @@ describe("a friend without a profile", () => {
     const t = createTestKit({ hour: 20 });
     await pact(t);
     await t.schedule(habits, "checkin");
-    await t.answer(habits, checkin(t).ref, 0, asha);
-    const o = offer(t, "asha")!;
-    expect(o.question).toBe("Good start Asha. Let me create an account for you, so you can join the streak race too. Just vote Yes and I'll set it all up.");
+    await t.answer(habits, checkin(t).ref, 0, avni);
+    const o = offer(t, "avni")!;
+    expect(o.question).toBe("Good start Avni. Let me create an account for you, so you can join the streak race too. Just vote Yes and I'll set it all up.");
     expect(o).toMatchObject({ intro: null, mention: null });
     expect(o).toMatchObject({ options: ["Yes", "Not now"], group: P, keep: false });
     // Counted already: the streak doesn't wait for the answer.
-    expect((await web(t))[0].habits[0].people.find((p) => p.id === "asha")).toMatchObject({ name: "Asha Rao", streak: 1 });
+    expect((await web(t))[0].habits[0].people.find((p) => p.id === "avni")).toMatchObject({ name: "Avni Rao", streak: 1 });
     // Someone else tapping her offer changes nothing, and is told why, once.
     await t.answer(habits, o.ref, 0, ravi);
     expect(t.signedUp).toEqual([]);
-    expect(t.sent.at(-1)!.text).toBe("I need consent from Asha for this, so only Asha's vote counts here.");
+    expect(t.sent.at(-1)!.text).toBe("I need consent from Avni for this, so only Avni's vote counts here.");
     const said = t.sent.length;
     await t.answer(habits, o.ref, 1, ravi);
     expect(t.sent.length).toBe(said);
-    await t.answer(habits, o.ref, 0, asha);
-    expect(t.signedUp).toEqual(["asha"]);
-    expect(t.sent.at(-1)!.text).toBe("Asha, you're set up. I'm keeping your streak from here on.");
+    await t.answer(habits, o.ref, 0, avni);
+    expect(t.signedUp).toEqual(["avni"]);
+    expect(t.sent.at(-1)!.text).toBe("Avni, you're set up. I'm keeping your streak from here on.");
     expect(o.open).toBe(false);
     // Not asked again.
-    await t.answer(habits, checkin(t).ref, 1, asha);
-    expect(t.asked.filter((a) => (a.ref as { offer?: string })?.offer === "asha")).toHaveLength(1);
+    await t.answer(habits, checkin(t).ref, 1, avni);
+    expect(t.asked.filter((a) => (a.ref as { offer?: string })?.offer === "avni")).toHaveLength(1);
   });
 
   it("on not now, keeps their streak, makes no profile and never asks again", async () => {
     const t = createTestKit({ today: "2026-11-10", hour: 20 });
     await pact(t);
     await t.schedule(habits, "checkin");
-    await t.answer(habits, checkin(t).ref, 0, asha);
-    await t.answer(habits, offer(t, "asha")!.ref, 1, asha);
-    expect(t.sent.at(-1)!.text).toBe("No problem, Asha. Just ask me to set it up for you later if you change your mind.");
+    await t.answer(habits, checkin(t).ref, 0, avni);
+    await t.answer(habits, offer(t, "avni")!.ref, 1, avni);
+    expect(t.sent.at(-1)!.text).toBe("No problem, Avni. Just ask me to set it up for you later if you change your mind.");
     expect(t.signedUp).toEqual([]);
     t.setToday("2026-11-11");
     await t.schedule(habits, "checkin");
-    await t.answer(habits, checkin(t).ref, 0, asha);
-    expect(t.asked.filter((a) => (a.ref as { offer?: string })?.offer === "asha")).toHaveLength(1);
+    await t.answer(habits, checkin(t).ref, 0, avni);
+    expect(t.asked.filter((a) => (a.ref as { offer?: string })?.offer === "avni")).toHaveLength(1);
     // Still counted, with everyone else.
-    expect((await web(t))[0].habits[0].people.find((p) => p.id === "asha")!.streak).toBe(2);
+    expect((await web(t))[0].habits[0].people.find((p) => p.id === "avni")!.streak).toBe(2);
     // "track me" is no longer a way in.
-    await t.message(habits, "track me", null, P, asha);
+    await t.message(habits, "track me", null, P, avni);
     expect(t.signedUp).toEqual([]);
     // They can ask to be set up later, in a few words or their own.
-    await t.message(habits, "Hook me up!", null, P, asha);
-    expect(t.signedUp).toEqual(["asha"]);
-    expect(t.sent.at(-1)!.text).toBe("Asha, you're set up. I'm keeping your streak from here on.");
+    await t.message(habits, "Hook me up!", null, P, avni);
+    expect(t.signedUp).toEqual(["avni"]);
+    expect(t.sent.at(-1)!.text).toBe("Avni, you're set up. I'm keeping your streak from here on.");
   });
 
   it("understands being asked to set someone up in their own words", async () => {
     const t = createTestKit({ hour: 20 });
     await pact(t);
-    await t.intent(habits, "ok can you set it up for me now", "set_me_up", null, 1, asha, P);
-    expect(t.signedUp).toEqual(["asha"]);
+    await t.intent(habits, "ok can you set it up for me now", "set_me_up", null, 1, avni, P);
+    expect(t.signedUp).toEqual(["avni"]);
     // The owner asking in their private group changes nothing.
     await t.intent(habits, "set me up", "set_me_up");
-    expect(t.signedUp).toEqual(["asha"]);
+    expect(t.signedUp).toEqual(["avni"]);
   });
 
   it("someone who already has a profile is counted straight away, with no offer", async () => {
@@ -363,11 +363,11 @@ describe("a friend in the private Habits group", () => {
     const t = createTestKit({ hour: 20 });
     await t.message(habits, "add read");
     await t.schedule(habits, "checkin");
-    await t.answer(habits, t.asked[0].ref, 0, asha);
-    const o = offer(t, "asha")!;
+    await t.answer(habits, t.asked[0].ref, 0, avni);
+    const o = offer(t, "avni")!;
     expect(o.group).toBeNull();
-    await t.answer(habits, o.ref, 1, asha);
-    expect(t.sent.at(-1)!.text).toMatch(/^No problem, Asha\./);
+    await t.answer(habits, o.ref, 1, avni);
+    expect(t.sent.at(-1)!.text).toMatch(/^No problem, Avni\./);
   });
 
   it("can log, undo, join, leave and see the list, in a few words or their own", async () => {
@@ -418,7 +418,7 @@ describe("a friend in the private Habits group", () => {
     expect(page.groups[1].habits[0]).toMatchObject({ streak: 1, together: 1 });
     expect(page.groups[1].habits[0].people.find((p) => p.me)).toMatchObject({ name: null, streak: 1 });
     // Someone who takes part in nothing sees nothing.
-    expect(((await t.loadFor(habits, asha)) as unknown as { groups: unknown[] }).groups).toEqual([]);
+    expect(((await t.loadFor(habits, avni)) as unknown as { groups: unknown[] }).groups).toEqual([]);
   });
 });
 

@@ -177,17 +177,17 @@ describe("several lists in one chat", () => {
   it("lets someone else in the group add and tick, but not delete, rename or share", async () => {
     const t = createTestKit();
     await t.group(plugin, "joined", "x-home", "Home");
-    await send(t, lamp.url, [lamp], "x-home", "Asha");
-    await t.react(plugin, "✅", t.marks[0], "x-home", "Asha");
+    await send(t, lamp.url, [lamp], "x-home", "Avni");
+    await t.react(plugin, "✅", t.marks[0], "x-home", "Avni");
     expect(items(t)[0].bought).toBe(true);
     const before = t.sent.length;
-    for (const said of ["share", "stop sharing", "delete list home", "rename home to Ours", "new group gifts", "currency usd"]) await t.message(plugin, said, null, "x-home", "Asha");
+    for (const said of ["share", "stop sharing", "delete list home", "rename home to Ours", "new group gifts", "currency usd"]) await t.message(plugin, said, null, "x-home", "Avni");
     expect(t.sent.slice(before).map((m) => m.text)).toEqual(Array(6).fill(expect.stringMatching(/^Only the person who added Wishlist/)));
     expect(t.shares.size).toBe(0);
     expect(t.asked).toEqual([]);
     expect(lists(t).map((l) => l.name)).toEqual(["Wishlist", "Home"]);
     // A new list in the chat they are in is theirs to start.
-    await t.message(plugin, "new list snacks", null, "x-home", "Asha");
+    await t.message(plugin, "new list snacks", null, "x-home", "Avni");
     expect(lists(t).map((l) => l.name)).toContain("snacks");
   });
 
@@ -213,8 +213,8 @@ describe("several lists in one chat", () => {
     const t = createTestKit();
     await t.group(plugin, "joined", "x-home", "Home stuff");
     expect(last(t)).toMatch(/keeping a wishlist for this group now, called \*Home stuff\*/);
-    await send(t, lamp.url, [lamp], "x-home", "Asha");
-    expect(items(t)[0]).toMatchObject({ list: listId(t, "Home stuff"), by: { id: "asha", name: "Asha", owner: false } });
+    await send(t, lamp.url, [lamp], "x-home", "Avni");
+    expect(items(t)[0]).toMatchObject({ list: listId(t, "Home stuff"), by: { id: "avni", name: "Avni", owner: false } });
     await t.group(plugin, "left", "x-home", "Home stuff");
     expect(lists(t).find((l) => l.name === "Home stuff")!.home).toBeNull();
     expect(items(t)).toHaveLength(1);
@@ -302,10 +302,10 @@ describe("on something already added", () => {
     const t = createTestKit();
     await t.group(plugin, "joined", "x-home", "Home");
     await send(t, lamp.url, [lamp], "x-home");
-    await t.react(plugin, "😍", t.marks[0], "x-home", "Asha");
+    await t.react(plugin, "😍", t.marks[0], "x-home", "Avni");
     expect(items(t)[0].mark ?? null).toBeNull();
     await t.react(plugin, "⭐", t.marks[0], "x-home");
-    await t.react(plugin, null, t.marks[0], "x-home", "Asha");
+    await t.react(plugin, null, t.marks[0], "x-home", "Avni");
     expect(items(t)[0].mark).toBe("⭐");
   });
 
@@ -545,7 +545,7 @@ describe("the currency a price is in", () => {
   const old = (price: number | null, currency: string | null) => ({ list: "main", name: "kettle", url: null, canonical: null, site: null, title: null, image: null, price, currency, bought: false, note: null, tags: [], at: 1 });
 
   it("reads the person's currency before guessing from their zone", async () => {
-    const t = createTestKit({ person: { name: "Asha", timezone: "Asia/Tokyo", currency: "INR" } });
+    const t = createTestKit({ person: { name: "Avni", timezone: "Asia/Tokyo", currency: "INR" } });
     await t.message(plugin, "socks 300");
     expect(items(t)[0]).toMatchObject({ price: 300, currency: "INR" });
     await t.message(plugin, "list");
@@ -553,7 +553,7 @@ describe("the currency a price is in", () => {
   });
 
   it("still lets the app's own setting win over the person's currency", async () => {
-    const t = createTestKit({ person: { name: "Asha", timezone: "Asia/Kolkata", currency: "INR" } });
+    const t = createTestKit({ person: { name: "Avni", timezone: "Asia/Kolkata", currency: "INR" } });
     await t.message(plugin, "currency usd");
     await t.message(plugin, "socks 300");
     expect(items(t)[0]).toMatchObject({ currency: "USD" });
@@ -585,7 +585,7 @@ describe("the currency a price is in", () => {
   });
 
   it("guesses nothing when the person's currency is known", async () => {
-    const t = createTestKit({ person: { name: "Asha", timezone: "Asia/Tokyo", currency: "INR" } });
+    const t = createTestKit({ person: { name: "Avni", timezone: "Asia/Tokyo", currency: "INR" } });
     await t.message(plugin, "socks 300");
     expect(t.dump()["state/guessedCurrency"]).toBeUndefined();
   });
@@ -623,7 +623,7 @@ describe("the currency a price is in", () => {
   });
 
   it("on upgrade, stamps a price kept with no currency with the one it shows today, once", async () => {
-    const t = createTestKit({ person: { name: "Asha", timezone: "Asia/Tokyo", currency: "INR" } });
+    const t = createTestKit({ person: { name: "Avni", timezone: "Asia/Tokyo", currency: "INR" } });
     await t.kit.store.put("items", "a", old(300, null), 1);
     await t.kit.store.put("items", "b", old(20, "USD"), 2);
     await t.kit.store.put("items", "c", old(null, null), 3);
@@ -636,7 +636,7 @@ describe("the currency a price is in", () => {
   });
 
   it("on upgrade, uses the guess kept before over one from the zone now", async () => {
-    const t = createTestKit({ person: { name: "Asha", timezone: "Asia/Tokyo" } });
+    const t = createTestKit({ person: { name: "Avni", timezone: "Asia/Tokyo" } });
     // The zone moved after the guess was kept: the kit can't move a zone between events, so the
     // kept guess is put in the store by hand and the person starts in Tokyo.
     await t.kit.store.put("state", "guessedCurrency", "INR");

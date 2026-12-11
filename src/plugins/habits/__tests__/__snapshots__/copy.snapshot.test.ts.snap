@@ -116,9 +116,9 @@ exports[`habits: every reply, word for word > a crowd in the person's own habit,
           "Yes",
           "Not now",
         ],
-        "question": "Good start Asha. Let me create an account for you, so you can join the streak race too. Just vote Yes and I'll set it all up.",
+        "question": "Good start Avni. Let me create an account for you, so you can join the streak race too. Just vote Yes and I'll set it all up.",
         "ref": {
-          "offer": "asha",
+          "offer": "avni",
         },
       },
     ],
@@ -126,7 +126,7 @@ exports[`habits: every reply, word for word > a crowd in the person's own habit,
       "✅",
     ],
     "sent": [],
-    "step": "asha: done meditate",
+    "step": "avni: done meditate",
     "unsures": [],
   },
   {
@@ -139,7 +139,7 @@ exports[`habits: every reply, word for word > a crowd in the person's own habit,
         "text": "*Meditate* is someone else's habit, so only they can change when it's asked.",
       },
     ],
-    "step": "asha: time meditate 7am",
+    "step": "avni: time meditate 7am",
     "unsures": [],
   },
   {
@@ -161,7 +161,7 @@ exports[`habits: every reply, word for word > a crowd in the person's own habit,
         "text": "*Yoga* was added by someone else, so only they or the person whose group this is can change its time.",
       },
     ],
-    "step": "asha: time yoga 7am",
+    "step": "avni: time yoga 7am",
     "unsures": [],
   },
   {
@@ -174,7 +174,7 @@ exports[`habits: every reply, word for word > a crowd in the person's own habit,
         "text": "*Yoga* was added by someone else, so only they or the person whose group this is can change its days.",
       },
     ],
-    "step": "asha: days yoga tue",
+    "step": "avni: days yoga tue",
     "unsures": [],
   },
   {
@@ -189,7 +189,7 @@ exports[`habits: every reply, word for word > a crowd in the person's own habit,
 1. *Meditate*
 ⬜
 Together 🔥 0
-Asha Rao  🔥 1
+Avni Rao  🔥 1
 
 2. *Yoga*
 Ravi  🔥 0
@@ -244,7 +244,7 @@ _I ask at 6am about morning habits (🌅) and at 8pm about evening ones (🌙). 
 1. *Meditate*
 ⬜
 Together 🔥 0
-Asha Rao  🔥 1
+Avni Rao  🔥 1
 
 2. *Yoga*
 Ravi  🔥 0
@@ -252,7 +252,7 @@ Ravi  🔥 0
 _I ask at 6am about morning habits (🌅) and at 8pm about evening ones (🌙). A habit without a mark is asked about in the evening._",
       },
     ],
-    "step": "asha means list: how is it going",
+    "step": "avni means list: how is it going",
     "unsures": [],
   },
   {
@@ -466,7 +466,7 @@ _I ask at 6am about morning habits (🌅) and at 8pm about evening ones (🌙). 
 1. *Meditate*
 ⬜⬜⬜
 Together 🔥 0
-Asha Rao  🔥 0
+Avni Rao  🔥 0
 Participant01 Surname  🔥 0
 Participant02 Surname  🔥 0
 Participant03 Surname  🔥 0
@@ -542,7 +542,7 @@ exports[`habits: every reply, word for word > a friend's plain sentences in the 
 _I ask at 6am about morning habits (🌅) and at 8pm about evening ones (🌙). A habit without a mark is asked about in the evening._",
       },
     ],
-    "step": "asha means list: how is it going",
+    "step": "avni means list: how is it going",
     "unsures": [],
   },
   {
@@ -560,7 +560,7 @@ _I ask at 6am about morning habits (🌅) and at 8pm about evening ones (🌙). 
 _I ask at 6am about morning habits (🌅) and at 8pm about evening ones (🌙). A habit without a mark is asked about in the evening._",
       },
     ],
-    "step": "asha means help: what can I do here",
+    "step": "avni means help: what can I do here",
     "unsures": [],
   },
   {
@@ -573,7 +573,7 @@ _I ask at 6am about morning habits (🌅) and at 8pm about evening ones (🌙). 
         "text": "What should I call it? Like _add gym on mon wed fri_.",
       },
     ],
-    "step": "asha means add_habit: I want to start a habit",
+    "step": "avni means add_habit: I want to start a habit",
     "unsures": [],
   },
   {
@@ -589,9 +589,9 @@ _I ask at 6am about morning habits (🌅) and at 8pm about evening ones (🌙). 
           "Yes",
           "Not now",
         ],
-        "question": "Good start Asha. Let me create an account for you, so you can join the streak race too. Just vote Yes and I'll set it all up.",
+        "question": "Good start Avni. Let me create an account for you, so you can join the streak race too. Just vote Yes and I'll set it all up.",
         "ref": {
-          "offer": "asha",
+          "offer": "avni",
         },
       },
     ],
@@ -599,7 +599,7 @@ _I ask at 6am about morning habits (🌅) and at 8pm about evening ones (🌙). 
       "👍",
     ],
     "sent": [],
-    "step": "asha means add_habit: I want to meditate daily",
+    "step": "avni means add_habit: I want to meditate daily",
     "unsures": [],
   },
   {
@@ -608,7 +608,7 @@ _I ask at 6am about morning habits (🌅) and at 8pm about evening ones (🌙). 
       "✅",
     ],
     "sent": [],
-    "step": "asha means log_done: did it",
+    "step": "avni means log_done: did it",
     "unsures": [],
   },
   {
@@ -617,7 +617,7 @@ _I ask at 6am about morning habits (🌅) and at 8pm about evening ones (🌙). 
       "👍",
     ],
     "sent": [],
-    "step": "asha means add_habit: I want to track yoga every day at 6am",
+    "step": "avni means add_habit: I want to track yoga every day at 6am",
     "unsures": [],
   },
   {
@@ -630,7 +630,7 @@ _I ask at 6am about morning habits (🌅) and at 8pm about evening ones (🌙). 
         "text": "Which habit? Send _habits_ to see them.",
       },
     ],
-    "step": "asha means log_done: did it",
+    "step": "avni means log_done: did it",
     "unsures": [],
   },
   {
@@ -639,7 +639,7 @@ _I ask at 6am about morning habits (🌅) and at 8pm about evening ones (🌙). 
       "✅",
     ],
     "sent": [],
-    "step": "asha means log_done: did my yoga",
+    "step": "avni means log_done: did my yoga",
     "unsures": [],
   },
   {
@@ -648,7 +648,7 @@ _I ask at 6am about morning habits (🌅) and at 8pm about evening ones (🌙). 
       "👍",
     ],
     "sent": [],
-    "step": "asha means missed: skipped yoga",
+    "step": "avni means missed: skipped yoga",
     "unsures": [],
   },
   {
@@ -657,7 +657,7 @@ _I ask at 6am about morning habits (🌅) and at 8pm about evening ones (🌙). 
       "👍",
     ],
     "sent": [],
-    "step": "asha means undo_done: undo yoga",
+    "step": "avni means undo_done: undo yoga",
     "unsures": [],
   },
   {
@@ -672,15 +672,15 @@ _I ask at 6am about morning habits (🌅) and at 8pm about evening ones (🌙). 
 1. *Meditate*
 ⬜
 Together 🔥 0
-Asha Rao  🔥 1
+Avni Rao  🔥 1
 
 2. *Yoga*  🌅
-Asha Rao  🔥 0
+Avni Rao  🔥 0
 
 _I ask at 6am about morning habits (🌅) and at 8pm about evening ones (🌙). A habit without a mark is asked about in the evening._",
       },
     ],
-    "step": "asha means set_time: move yoga to 7",
+    "step": "avni means set_time: move yoga to 7",
     "unsures": [],
   },
   {
@@ -693,7 +693,7 @@ _I ask at 6am about morning habits (🌅) and at 8pm about evening ones (🌙). 
         "text": "That's the most habits one group can hold (12). Stop one first.",
       },
     ],
-    "step": "asha means add_habit: I want to swim",
+    "step": "avni means add_habit: I want to swim",
     "unsures": [],
   },
   {
@@ -706,7 +706,7 @@ _I ask at 6am about morning habits (🌅) and at 8pm about evening ones (🌙). 
         "text": "That's the most habits one group can hold (12). Stop one first.",
       },
     ],
-    "step": "asha: add swim",
+    "step": "avni: add swim",
     "unsures": [],
   },
 ]
@@ -791,15 +791,15 @@ exports[`habits: every reply, word for word > a habit group's daily check-in, it
           "Yes",
           "Not now",
         ],
-        "question": "Good start Asha. Let me create an account for you, so you can join the streak race too. Just vote Yes and I'll set it all up.",
+        "question": "Good start Avni. Let me create an account for you, so you can join the streak race too. Just vote Yes and I'll set it all up.",
         "ref": {
-          "offer": "asha",
+          "offer": "avni",
         },
       },
     ],
     "reactions": [],
     "sent": [],
-    "step": "asha votes 0 on Gym",
+    "step": "avni votes 0 on Gym",
     "unsures": [],
   },
   {
@@ -840,17 +840,17 @@ exports[`habits: every reply, word for word > a habit group's daily check-in, it
       {
         "group": "gym-buddies",
         "ref": null,
-        "text": "I need consent from Asha for this, so only Asha's vote counts here.",
+        "text": "I need consent from Avni for this, so only Avni's vote counts here.",
       },
     ],
-    "step": "ravi votes 0 on Asha's offer",
+    "step": "ravi votes 0 on Avni's offer",
     "unsures": [],
   },
   {
     "asked": [],
     "reactions": [],
     "sent": [],
-    "step": "anon votes 0 on Asha's offer",
+    "step": "anon votes 0 on Avni's offer",
     "unsures": [],
   },
   {
@@ -873,10 +873,10 @@ exports[`habits: every reply, word for word > a habit group's daily check-in, it
       {
         "group": "gym-buddies",
         "ref": null,
-        "text": "Asha, you're set up. I'm keeping your streak from here on.",
+        "text": "Avni, you're set up. I'm keeping your streak from here on.",
       },
     ],
-    "step": "asha votes 0 on Asha's offer",
+    "step": "avni votes 0 on Avni's offer",
     "unsures": [],
   },
   {
@@ -968,7 +968,7 @@ exports[`habits: every reply, word for word > a habit group's daily check-in, it
           "Yes",
           "No",
         ],
-        "question": "🌱 Did you Gym today?  Together 🔥 0 · Asha 🔥 1 · Meera 🔥 1 · Ravi 🔥 1 · Test 🔥 1 · Someone 🔥 0",
+        "question": "🌱 Did you Gym today?  Together 🔥 0 · Avni 🔥 1 · Meera 🔥 1 · Ravi 🔥 1 · Test 🔥 1 · Someone 🔥 0",
         "ref": {
           "day": "2026-11-10",
           "habitId": "id1",
@@ -1120,7 +1120,7 @@ exports[`habits: every reply, word for word > a habit group's daily check-in, it
           "Yes",
           "No",
         ],
-        "question": "🌱 Did you Gym today?  Together 🔥 0 · Someone 🔥 0 · Asha 🔥 0 · Meera 🔥 0 · Participant01 🔥 0 · Participant02 🔥 0 · Participant03 🔥 0 · Participant04 🔥 0 · Participant05 🔥 0 · Participant06 🔥 0 · Participant07 🔥 0 · Participant08 🔥 0",
+        "question": "🌱 Did you Gym today?  Together 🔥 0 · Someone 🔥 0 · Avni 🔥 0 · Meera 🔥 0 · Participant01 🔥 0 · Participant02 🔥 0 · Participant03 🔥 0 · Participant04 🔥 0 · Participant05 🔥 0 · Participant06 🔥 0 · Participant07 🔥 0 · Participant08 🔥 0",
         "ref": {
           "day": "2026-11-11",
           "habitId": "id1",
@@ -1139,7 +1139,7 @@ exports[`habits: every reply, word for word > a habit group's daily check-in, it
       "👍",
     ],
     "sent": [],
-    "step": "asha in gym-buddies: add plank",
+    "step": "avni in gym-buddies: add plank",
     "unsures": [],
   },
   {
@@ -1178,14 +1178,14 @@ exports[`habits: every reply, word for word > a habit group's daily check-in, it
     "asked": [],
     "reactions": [],
     "sent": [],
-    "step": "asha ticks [0, 1] on the group's evening poll",
+    "step": "avni ticks [0, 1] on the group's evening poll",
     "unsures": [],
   },
   {
     "asked": [],
     "reactions": [],
     "sent": [],
-    "step": "asha ticks [1] on the group's evening poll",
+    "step": "avni ticks [1] on the group's evening poll",
     "unsures": [],
   },
   {
@@ -1232,7 +1232,7 @@ exports[`habits: every reply, word for word > a habit group's daily check-in, it
 Tara  🔥 1
 Test Person  🔥 1
 Someone  🔥 0
-Asha Rao  🔥 0
+Avni Rao  🔥 0
 Meera Nair  🔥 0
 Participant01 Surname  🔥 0
 Participant02 Surname  🔥 0
@@ -1254,7 +1254,7 @@ Ravi  🔥 0
 Test Person  🔥 0
 
 3. *Plank*
-Asha Rao  🔥 1",
+Avni Rao  🔥 1",
       },
     ],
     "step": "owner in gym-buddies: habits",
@@ -1313,9 +1313,9 @@ exports[`habits: every reply, word for word > everyone in a habit group 1`] = `
           "Yes",
           "Not now",
         ],
-        "question": "Good start Asha. Let me create an account for you, so you can join the streak race too. Just vote Yes and I'll set it all up.",
+        "question": "Good start Avni. Let me create an account for you, so you can join the streak race too. Just vote Yes and I'll set it all up.",
         "ref": {
-          "offer": "asha",
+          "offer": "avni",
         },
       },
     ],
@@ -1323,7 +1323,7 @@ exports[`habits: every reply, word for word > everyone in a habit group 1`] = `
       "✅",
     ],
     "sent": [],
-    "step": "asha in gym-buddies: done gym",
+    "step": "avni in gym-buddies: done gym",
     "unsures": [],
   },
   {
@@ -1371,7 +1371,7 @@ exports[`habits: every reply, word for word > everyone in a habit group 1`] = `
         "text": "🌱 *gym buddies*
 
 1. *Gym*  Together 🔥 0
-Asha Rao  🔥 1
+Avni Rao  🔥 1
 Someone  🔥 0
 Test Person  🔥 0
 
@@ -1392,7 +1392,7 @@ Ravi  🔥 0",
         "text": "🌱 *gym buddies*
 
 1. *Gym*  Together 🔥 0
-Asha Rao  🔥 1
+Avni Rao  🔥 1
 Someone  🔥 0
 Test Person  🔥 0
 
@@ -1400,7 +1400,7 @@ Test Person  🔥 0
 Ravi  🔥 0",
       },
     ],
-    "step": "asha in gym-buddies: standings",
+    "step": "avni in gym-buddies: standings",
     "unsures": [],
   },
   {
@@ -1410,10 +1410,10 @@ Ravi  🔥 0",
       {
         "group": "gym-buddies",
         "ref": null,
-        "text": "I need consent from Asha for this, so only Asha's vote counts here.",
+        "text": "I need consent from Avni for this, so only Avni's vote counts here.",
       },
     ],
-    "step": "anon votes 1 on Asha's offer",
+    "step": "anon votes 1 on Avni's offer",
     "unsures": [],
   },
   {
@@ -1426,7 +1426,7 @@ Ravi  🔥 0",
         "text": "I need consent from the person I asked, so only their vote counts here.",
       },
     ],
-    "step": "asha votes 1 on the nameless offer",
+    "step": "avni votes 1 on the nameless offer",
     "unsures": [],
   },
   {
@@ -1436,10 +1436,10 @@ Ravi  🔥 0",
       {
         "group": "gym-buddies",
         "ref": null,
-        "text": "Asha, you're set up. I'm keeping your streak from here on.",
+        "text": "Avni, you're set up. I'm keeping your streak from here on.",
       },
     ],
-    "step": "asha in gym-buddies: set me up",
+    "step": "avni in gym-buddies: set me up",
     "unsures": [],
   },
   {
@@ -1483,14 +1483,14 @@ Ravi  🔥 0",
         "text": "To have a group of your own, log in at app.zelfred.com and add Habits there. It takes a minute, and then I'll make it for you.",
       },
     ],
-    "step": "asha in gym-buddies: create my own group",
+    "step": "avni in gym-buddies: create my own group",
     "unsures": [],
   },
   {
     "asked": [],
     "reactions": [],
     "sent": [],
-    "step": "asha in gym-buddies: what is this",
+    "step": "avni in gym-buddies: what is this",
     "unsures": [
       "I didn't get that. Tell me a habit to add here, or send _habits_ to see how it's going.",
     ],
@@ -1593,7 +1593,7 @@ Ravi  🔥 0",
         "text": "*Run* was added by someone else, so only they or Test can change its time.",
       },
     ],
-    "step": "asha in gym-buddies: time run 7am",
+    "step": "avni in gym-buddies: time run 7am",
     "unsures": [],
   },
   {
@@ -1606,7 +1606,7 @@ Ravi  🔥 0",
         "text": "*Run* was added by someone else, so only they or Test can change its days.",
       },
     ],
-    "step": "asha in gym-buddies: days run tue",
+    "step": "avni in gym-buddies: days run tue",
     "unsures": [],
   },
   {
@@ -1740,7 +1740,7 @@ Ravi  🔥 0",
 _Nobody has answered yet._
 
 2. *Gym*  Together 🔥 0
-Asha Rao  🔥 1
+Avni Rao  🔥 1
 Someone  🔥 0
 Meera Nair  🔥 0
 Test Person  🔥 0
@@ -1839,7 +1839,7 @@ exports[`habits: every reply, word for word > friends in the person's own Habits
 _I ask at 6am about morning habits (🌅) and at 8pm about evening ones (🌙). A habit without a mark is asked about in the evening._",
       },
     ],
-    "step": "asha: habits",
+    "step": "avni: habits",
     "unsures": [],
   },
   {
@@ -1855,9 +1855,9 @@ _I ask at 6am about morning habits (🌅) and at 8pm about evening ones (🌙). 
           "Yes",
           "Not now",
         ],
-        "question": "Good start Asha. Let me create an account for you, so you can join the streak race too. Just vote Yes and I'll set it all up.",
+        "question": "Good start Avni. Let me create an account for you, so you can join the streak race too. Just vote Yes and I'll set it all up.",
         "ref": {
-          "offer": "asha",
+          "offer": "avni",
         },
       },
     ],
@@ -1865,7 +1865,7 @@ _I ask at 6am about morning habits (🌅) and at 8pm about evening ones (🌙). 
       "✅",
     ],
     "sent": [],
-    "step": "asha: done meditate",
+    "step": "avni: done meditate",
     "unsures": [],
   },
   {
@@ -1936,17 +1936,17 @@ _I ask at 6am about morning habits (🌅) and at 8pm about evening ones (🌙). 
       {
         "group": null,
         "ref": null,
-        "text": "I need consent from Asha for this, so only Asha's vote counts here.",
+        "text": "I need consent from Avni for this, so only Avni's vote counts here.",
       },
     ],
-    "step": "ravi votes 0 on Asha's offer",
+    "step": "ravi votes 0 on Avni's offer",
     "unsures": [],
   },
   {
     "asked": [],
     "reactions": [],
     "sent": [],
-    "step": "meera votes 1 on Asha's offer",
+    "step": "meera votes 1 on Avni's offer",
     "unsures": [],
   },
   {
@@ -1969,10 +1969,10 @@ _I ask at 6am about morning habits (🌅) and at 8pm about evening ones (🌙). 
       {
         "group": null,
         "ref": null,
-        "text": "Asha, you're set up. I'm keeping your streak from here on.",
+        "text": "Avni, you're set up. I'm keeping your streak from here on.",
       },
     ],
-    "step": "asha votes 0 on Asha's offer",
+    "step": "avni votes 0 on Avni's offer",
     "unsures": [],
   },
   {
@@ -2057,7 +2057,7 @@ _I ask at 6am about morning habits (🌅) and at 8pm about evening ones (🌙). 
 1. *Meditate*  🔥 1
 🟩
 Together 🔥 0
-Asha Rao  🔥 1
+Avni Rao  🔥 1
 Ravi  🔥 1
 Someone  🔥 0
 
@@ -2084,7 +2084,7 @@ _I ask at 6am about morning habits (🌅) and at 8pm about evening ones (🌙). 
 1. *Meditate*  🔥 1
 🟩
 Together 🔥 0
-Asha Rao  🔥 1
+Avni Rao  🔥 1
 Ravi  🔥 1
 Someone  🔥 0
 
@@ -2096,7 +2096,7 @@ Meera Nair  🔥 0
 _I ask at 6am about morning habits (🌅) and at 8pm about evening ones (🌙). A habit without a mark is asked about in the evening._",
       },
     ],
-    "step": "asha: habits",
+    "step": "avni: habits",
     "unsures": [],
   },
   {
@@ -2105,7 +2105,7 @@ _I ask at 6am about morning habits (🌅) and at 8pm about evening ones (🌙). 
       "👍",
     ],
     "sent": [],
-    "step": "asha: undo meditate",
+    "step": "avni: undo meditate",
     "unsures": [],
   },
   {
@@ -2114,7 +2114,7 @@ _I ask at 6am about morning habits (🌅) and at 8pm about evening ones (🌙). 
       "👍",
     ],
     "sent": [],
-    "step": "asha: leave meditate",
+    "step": "avni: leave meditate",
     "unsures": [],
   },
   {
@@ -2123,7 +2123,7 @@ _I ask at 6am about morning habits (🌅) and at 8pm about evening ones (🌙). 
       "👍",
     ],
     "sent": [],
-    "step": "asha: join meditate",
+    "step": "avni: join meditate",
     "unsures": [],
   },
   {
@@ -2132,7 +2132,7 @@ _I ask at 6am about morning habits (🌅) and at 8pm about evening ones (🌙). 
       "✅",
     ],
     "sent": [],
-    "step": "asha: done meditate",
+    "step": "avni: done meditate",
     "unsures": [],
   },
   {
@@ -2145,7 +2145,7 @@ _I ask at 6am about morning habits (🌅) and at 8pm about evening ones (🌙). 
         "text": "*Meditate* is Test's habit, so only they can change when it's asked.",
       },
     ],
-    "step": "asha: time meditate 7am",
+    "step": "avni: time meditate 7am",
     "unsures": [],
   },
   {
@@ -2154,7 +2154,7 @@ _I ask at 6am about morning habits (🌅) and at 8pm about evening ones (🌙). 
       "👍",
     ],
     "sent": [],
-    "step": "asha: add meditate",
+    "step": "avni: add meditate",
     "unsures": [],
   },
   {
@@ -2167,14 +2167,14 @@ _I ask at 6am about morning habits (🌅) and at 8pm about evening ones (🌙). 
         "text": "To have a group of your own, log in at app.zelfred.com and add Habits there. It takes a minute, and then I'll make it for you.",
       },
     ],
-    "step": "asha: make a group",
+    "step": "avni: make a group",
     "unsures": [],
   },
   {
     "asked": [],
     "reactions": [],
     "sent": [],
-    "step": "asha: what is this",
+    "step": "avni: what is this",
     "unsures": [
       "I didn't get that. Tell me a habit to add, answer a poll to take part in one, or send _habits_ to see how it's going.",
     ],
@@ -2194,7 +2194,7 @@ _I ask at 6am about morning habits (🌅) and at 8pm about evening ones (🌙). 
       "👍",
     ],
     "sent": [],
-    "step": "asha: add yoga",
+    "step": "avni: add yoga",
     "unsures": [],
   },
   {
@@ -2207,7 +2207,7 @@ _I ask at 6am about morning habits (🌅) and at 8pm about evening ones (🌙). 
         "text": "*Stretch* was added by someone else, so only they or Test can change its time.",
       },
     ],
-    "step": "asha: time stretch 8am",
+    "step": "avni: time stretch 8am",
     "unsures": [],
   },
   {
@@ -2220,7 +2220,7 @@ _I ask at 6am about morning habits (🌅) and at 8pm about evening ones (🌙). 
         "text": "*Stretch* was added by someone else, so only they or Test can change its days.",
       },
     ],
-    "step": "asha: days stretch tue",
+    "step": "avni: days stretch tue",
     "unsures": [],
   },
   {
@@ -2312,7 +2312,7 @@ _I ask at 6am about morning habits (🌅) and at 8pm about evening ones (🌙). 
         "text": "Name the habit, like _add gym_.",
       },
     ],
-    "step": "asha: add ...",
+    "step": "avni: add ...",
     "unsures": [],
   },
   {
@@ -2325,7 +2325,7 @@ _I ask at 6am about morning habits (🌅) and at 8pm about evening ones (🌙). 
         "text": "I can't find "nothing" here. Send _habits_ to see them.",
       },
     ],
-    "step": "asha: done nothing",
+    "step": "avni: done nothing",
     "unsures": [],
   },
   {
@@ -2338,7 +2338,7 @@ _I ask at 6am about morning habits (🌅) and at 8pm about evening ones (🌙). 
         "text": "I can't find "nothing" here. Send _habits_ to see them.",
       },
     ],
-    "step": "asha: undo nothing",
+    "step": "avni: undo nothing",
     "unsures": [],
   },
   {
@@ -2351,7 +2351,7 @@ _I ask at 6am about morning habits (🌅) and at 8pm about evening ones (🌙). 
         "text": "I can't find "nothing" here. Send _habits_ to see them.",
       },
     ],
-    "step": "asha: join nothing",
+    "step": "avni: join nothing",
     "unsures": [],
   },
   {
@@ -2364,7 +2364,7 @@ _I ask at 6am about morning habits (🌅) and at 8pm about evening ones (🌙). 
         "text": "I can't find "nothing" here. Send _habits_ to see them.",
       },
     ],
-    "step": "asha: leave nothing",
+    "step": "avni: leave nothing",
     "unsures": [],
   },
   {
@@ -2373,7 +2373,7 @@ _I ask at 6am about morning habits (🌅) and at 8pm about evening ones (🌙). 
       "✅",
     ],
     "sent": [],
-    "step": "asha: done yoga",
+    "step": "avni: done yoga",
     "unsures": [],
   },
   {
@@ -2382,7 +2382,7 @@ _I ask at 6am about morning habits (🌅) and at 8pm about evening ones (🌙). 
       "👍",
     ],
     "sent": [],
-    "step": "asha: undo yoga",
+    "step": "avni: undo yoga",
     "unsures": [],
   },
   {
@@ -2391,7 +2391,7 @@ _I ask at 6am about morning habits (🌅) and at 8pm about evening ones (🌙). 
       "👍",
     ],
     "sent": [],
-    "step": "asha: join stretch",
+    "step": "avni: join stretch",
     "unsures": [],
   },
   {
@@ -2400,7 +2400,7 @@ _I ask at 6am about morning habits (🌅) and at 8pm about evening ones (🌙). 
       "👍",
     ],
     "sent": [],
-    "step": "asha: leave stretch",
+    "step": "avni: leave stretch",
     "unsures": [],
   },
   {
@@ -2433,7 +2433,7 @@ _I ask at 6am about morning habits (🌅) and at 8pm about evening ones (🌙). 
 1. *Meditate*  🔥 1
 🟩
 Together 🔥 0
-Asha Rao  🔥 1
+Avni Rao  🔥 1
 Ravi  🔥 1
 Someone  🔥 0
 
@@ -2447,7 +2447,7 @@ _Nobody has answered yet._
 
 4. *Yoga*  Together 🔥 0
 Test Person  🔥 1
-Asha Rao  🔥 0
+Avni Rao  🔥 0
 
 5. *Stretch*  🌅  📅 Tue, Thu
 Ravi  🔥 0
@@ -2503,14 +2503,14 @@ _I ask at 6am about morning habits (🌅) and at 8pm about evening ones (🌙). 
     "asked": [],
     "reactions": [],
     "sent": [],
-    "step": "asha ticks [0, 1] on the evening poll",
+    "step": "avni ticks [0, 1] on the evening poll",
     "unsures": [],
   },
   {
     "asked": [],
     "reactions": [],
     "sent": [],
-    "step": "asha ticks [0] on the evening poll",
+    "step": "avni ticks [0] on the evening poll",
     "unsures": [],
   },
   {
@@ -2592,7 +2592,7 @@ _I ask at 6am about morning habits (🌅) and at 8pm about evening ones (🌙). 
 1. *Meditate*  🔥 1
 🟩⬜
 Together 🔥 0
-Asha Rao  🔥 1
+Avni Rao  🔥 1
 Ravi  🔥 1
 Someone  🔥 0
 
@@ -2603,12 +2603,12 @@ Meera Nair  🔥 0
 
 3. *Ghost*  Together 🔥 0
 Tara  🔥 1
-Asha Rao  🔥 0
+Avni Rao  🔥 0
 
 4. *Yoga*  Together 🔥 0
 Tara  🔥 1
 Test Person  🔥 1
-Asha Rao  🔥 0
+Avni Rao  🔥 0
 
 5. *Stretch*  🌅  📅 Tue, Thu
 Ravi  🔥 0
@@ -3145,7 +3145,7 @@ exports[`habits: every reply, word for word > plain sentences in a habit group 1
         "text": "There are no habits here yet. Add one, like _add gym_.",
       },
     ],
-    "step": "asha in gym-buddies means log_done: did it",
+    "step": "avni in gym-buddies means log_done: did it",
     "unsures": [],
   },
   {
@@ -3155,10 +3155,10 @@ exports[`habits: every reply, word for word > plain sentences in a habit group 1
       {
         "group": "gym-buddies",
         "ref": null,
-        "text": "Asha, you're set up. I'm keeping your streak from here on.",
+        "text": "Avni, you're set up. I'm keeping your streak from here on.",
       },
     ],
-    "step": "asha in gym-buddies means set_me_up: set me up please",
+    "step": "avni in gym-buddies means set_me_up: set me up please",
     "unsures": [],
   },
   {
@@ -3180,7 +3180,7 @@ exports[`habits: every reply, word for word > plain sentences in a habit group 1
         "text": "What should I call it? Like _add gym on mon wed fri_.",
       },
     ],
-    "step": "asha in gym-buddies means add_habit: I want to start a habit",
+    "step": "avni in gym-buddies means add_habit: I want to start a habit",
     "unsures": [],
   },
   {
@@ -3189,7 +3189,7 @@ exports[`habits: every reply, word for word > plain sentences in a habit group 1
       "👍",
     ],
     "sent": [],
-    "step": "asha in gym-buddies means add_habit: I want to go to the gym on weekdays at 7am",
+    "step": "avni in gym-buddies means add_habit: I want to go to the gym on weekdays at 7am",
     "unsures": [],
   },
   {
@@ -3278,7 +3278,7 @@ exports[`habits: every reply, word for word > plain sentences in a habit group 1
 
 1. *Gym*  Together 🔥 0  🌅  📅 weekdays
 Meera Nair  🔥 1
-Asha Rao  🔥 0
+Avni Rao  🔥 0
 Ravi  🔥 0
 
 2. *Read*
@@ -3299,7 +3299,7 @@ Test Person  🔥 0",
 
 1. *Gym*  Together 🔥 0  🌅  📅 weekdays
 Meera Nair  🔥 1
-Asha Rao  🔥 0
+Avni Rao  🔥 0
 Ravi  🔥 0
 
 2. *Read*

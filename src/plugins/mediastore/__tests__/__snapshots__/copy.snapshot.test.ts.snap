@@ -119,7 +119,7 @@ exports[`mediastore copy: finding and listing > more results than fit in one mes
       "text": "🔎 *pasta*: 7 found
 
 1. *Pasta idea 1*
-Asha · example.com
+Avni · example.com
 _pasta_
 https://example.com/pasta/1
 
@@ -129,7 +129,7 @@ _pasta_
 https://example.com/pasta/2
 
 3. *Pasta idea 3*
-Asha · example.com
+Avni · example.com
 _pasta_
 https://example.com/pasta/3
 
@@ -139,7 +139,7 @@ _pasta_
 https://example.com/pasta/4
 
 5. *Pasta idea 5*
-Asha · example.com
+Avni · example.com
 _pasta_
 https://example.com/pasta/5
 
@@ -151,7 +151,7 @@ _2 more on app.zelfred.com._",
       "text": "🎬 *Latest*
 
 1. *Pasta idea 7*
-Asha · example.com
+Avni · example.com
 _pasta_
 https://example.com/pasta/7
 
@@ -161,7 +161,7 @@ _pasta_
 https://example.com/pasta/6
 
 3. *Pasta idea 5*
-Asha · example.com
+Avni · example.com
 _pasta_
 https://example.com/pasta/5
 
@@ -171,7 +171,7 @@ _pasta_
 https://example.com/pasta/4
 
 5. *Pasta idea 3*
-Asha · example.com
+Avni · example.com
 _pasta_
 https://example.com/pasta/3
 

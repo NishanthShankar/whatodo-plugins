@@ -68,9 +68,9 @@ describe("the first time", () => {
 
   it("does not hand a friend's currency to Zelfred", async () => {
     const t = createTestKit();
-    await t.message(plugin, "netflix $15 monthly on the 5th", null, null, "Asha");
+    await t.message(plugin, "netflix $15 monthly on the 5th", null, null, "Avni");
     expect(t.kit.person.currency).toBeNull();
-    expect(sub(t, "netflix")).toMatchObject({ currency: "USD", by: "asha" });
+    expect(sub(t, "netflix")).toMatchObject({ currency: "USD", by: "avni" });
   });
 });
 
@@ -155,11 +155,11 @@ describe("adding", () => {
 describe("a group with friends in it", () => {
   it("says how to send one once, then stays quiet while people talk, until something is kept", async () => {
     const t = await started();
-    await t.message(plugin, "who paid for dinner", null, null, "Asha");
+    await t.message(plugin, "who paid for dinner", null, null, "Avni");
     await t.message(plugin, "not me", null, null, "Ravi");
     await t.message(plugin, "ok ok");
     expect(t.unsures).toHaveLength(1);
-    await t.message(plugin, "Netflix 649 monthly on the 5th", null, null, "Asha");
+    await t.message(plugin, "Netflix 649 monthly on the 5th", null, null, "Avni");
     await t.message(plugin, "great", null, null, "Ravi");
     expect(t.unsures).toHaveLength(2);
   });
@@ -398,7 +398,7 @@ describe("a renewal", () => {
     await t.message(plugin, "Netflix 649 monthly on the 5th");
     await morning(t, "2026-12-02");
     const ref = open(t)[0].ref;
-    await t.answer(plugin, ref, 2, "Asha");
+    await t.answer(plugin, ref, 2, "Avni");
     await t.answer(plugin, ref, 0);
     await morning(t, "2026-12-04");
     expect(last(t)).toBe("Netflix renews tomorrow, ₹649.");
@@ -517,7 +517,7 @@ describe("something that expires", () => {
     await t.react(plugin, "👍", notice);
     expect(open(t)[0]).toMatchObject({ question: "Is car insurance done, or did you mean okay?", options: ["Done", "Just okay"] });
     // Someone else can't say what the person meant.
-    await t.answer(plugin, open(t)[0].ref, 1, "Asha");
+    await t.answer(plugin, open(t)[0].ref, 1, "Avni");
     expect(t.dump()["thumbs/owner"]).toBeUndefined();
     await t.answer(plugin, open(t)[0].ref, 0);
     expect(t.dump()["thumbs/owner"]).toBe("done");

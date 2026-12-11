@@ -90,7 +90,7 @@ export interface Shown {
   rows: Row[];
   /** The number of the first row shown. */
   from: number;
-  /** What each person sent, when more than one did: "Asha ₹450". */
+  /** What each person sent, when more than one did: "Avni ₹450". */
   people: string[];
   /** What each label adds up to, when any expense has one: "food ₹450". */
   labels?: string[];

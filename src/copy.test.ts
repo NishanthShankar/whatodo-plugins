@@ -16,7 +16,7 @@ describe("a message", () => {
 
   it("hands its data to a function wording", () => {
     const hello = msg<{ name: string; n: number }>([({ name, n }) => `Hi ${name}, ${n} left.`]);
-    expect(hello({ name: "Asha", n: 3 })).toBe("Hi Asha, 3 left.");
+    expect(hello({ name: "Avni", n: 3 })).toBe("Hi Avni, 3 left.");
   });
 
   it("with several wordings only ever returns one of them", () => {
@@ -31,9 +31,9 @@ describe("a message", () => {
     const got = [];
     for (let i = 0; i < m.wordings; i++) {
       useRandom(() => i / m.wordings);
-      got.push(m({ name: "Asha" }));
+      got.push(m({ name: "Avni" }));
     }
-    expect(got).toEqual(["Done.", "Done, Asha.", "Asha: done."]);
+    expect(got).toEqual(["Done.", "Done, Avni.", "Avni: done."]);
   });
 
   it("stays inside the list whatever the random source returns", () => {
