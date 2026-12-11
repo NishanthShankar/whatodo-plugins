@@ -187,7 +187,7 @@ describe("checking in together", () => {
     await t.answer(habits, polls[2].ref, 0);
     expect(Object.keys(t.dump()).filter((k) => k.startsWith("plogs/") && k.includes(":owner:"))).toEqual([]);
     // Once a day, however many earlier polls.
-    expect(t.sent.map((m) => m.text)).toEqual(["Test, you're punctual, so Wed 11 Nov closed for you when the next poll came. I haven't counted that tick."]);
+    expect(t.sent.map((m) => m.text)).toEqual(["Test, you're punctual, so Wed 11 Nov has closed for you. I haven't counted that tick."]);
     // Today's poll takes the owner's tick as always.
     await t.answer(habits, polls[3].ref, 0);
     expect(t.sent).toHaveLength(1);
@@ -218,7 +218,7 @@ describe("checking in together", () => {
     t.sent.length = 0;
     await t.answer(habits, polls[0].ref, 0, ravi);
     expect(ravisDays(t)).toEqual([]);
-    expect(t.sent.map((m) => m.text)).toEqual(["Ravi, you're punctual, so Tue 10 Nov closed for you when the next poll came. I haven't counted that tick."]);
+    expect(t.sent.map((m) => m.text)).toEqual(["Ravi, you're punctual, so Tue 10 Nov has closed for you. I haven't counted that tick."]);
     // The owner going back and forth doesn't move it.
     await t.message(habits, "punctual", null, P);
     await t.message(habits, "patient", null, P);

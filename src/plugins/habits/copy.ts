@@ -205,7 +205,7 @@ export const copy = {
 
   /** Someone punctual ticked a day whose poll is open only because someone else in the group is patient. Said once per person and poll. */
   closedForYou: msg<{ name: string | null; day: string }>([
-    ({ name, day }) => `${name ? `${name}, you're` : "You're"} punctual, so ${day} closed for you when the next poll came. I haven't counted that tick.`,
+    ({ name, day }) => `${name ? `${name}, you're` : "You're"} punctual, so ${day} has closed for you. I haven't counted that tick.`,
   ]),
 
   // Not understood
