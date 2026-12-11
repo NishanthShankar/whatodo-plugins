@@ -160,3 +160,10 @@ export function batchWord(text: string): number | null {
 
 /** With late ticks on ("in good time"), a check-in's poll takes ticks for this many days after its own. */
 export const LATE_DAYS = 7;
+
+const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+/** The weekday a check-in names, like "Thursday": only when its poll stays open for days. */
+export function askedOn(today: string, lateTicks: boolean): string | null {
+  return lateTicks ? WEEKDAY_NAMES[weekday(today)] : null;
+}

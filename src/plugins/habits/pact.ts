@@ -1,6 +1,6 @@
 import type { AnswerEvent, IntentEvent, Json, Kit, MessageEvent, Sender } from "../../sdk";
-import { CHECKIN_OPTIONS, copy, LOGGED, OFFER_OPTIONS, SAVED, type GroupHabit, type Streaker } from "./copy";
-import { batchOf, batchWord, bestStreak, cleanName, isOn, LATE_DAYS, parseDays, scanDays, streak, type Batch } from "./streaks";
+import { CHECKIN_OPTIONS, copy, LOGGED, OFFER_OPTIONS, SAVED, SAY, type GroupHabit, type Streaker } from "./copy";
+import { askedOn, batchOf, batchWord, bestStreak, cleanName, isOn, LATE_DAYS, parseDays, scanDays, streak, type Batch } from "./streaks";
 
 /**
  * Pacts: a habit kept together. A pact is its own WhatsApp group (one of the install's extra
@@ -417,6 +417,11 @@ export async function pactMessage(event: MessageEvent, kit: Kit, tools: Tools): 
   if (SET_UP.test(lower)) return setUp(kit, sender);
   // A group of one's own is made from one's own Zelfred, which means logging in first.
   if (!sender.owner && OWN_GROUP.test(lower)) return kit.send(copy.ownGroup());
+  // The owner's own setting, for every group of theirs: said here it counts as well.
+  if (sender.owner && (lower === SAY.inGoodTime || lower === SAY.onTheDot)) {
+    await kit.setSettings({ lateTicks: lower === SAY.inGoodTime });
+    return kit.react(SAVED);
+  }
   if (await habitCommands(kit, pact, sender, text, tools)) return;
   kit.unsure(copy.unsureInGroup());
 }
@@ -609,7 +614,7 @@ export function askBatch(kit: Kit, group: string, batch: Batch, due: Due[], shar
   for (let i = 0; i < parts; i++) {
     const page = due.slice(i * size, (i + 1) * size);
     const ref: BatchRef = { batch, day: kit.today, group, part: i, ids: page.map((d) => d.id), shared };
-    kit.ask(copy.checkinBatch({ batch, simple: kit.settings.quickLog === true, part: i + 1, parts }), distinct(page.map((d) => d.label)), {
+    kit.ask(copy.checkinBatch({ batch, simple: kit.settings.quickLog === true, part: i + 1, parts, on: askedOn(kit.today, kit.settings.lateTicks === true) }), distinct(page.map((d) => d.label)), {
       multiple: true,
       ref: ref as unknown as Json,
       ...(group ? { group } : {}),
@@ -762,7 +767,7 @@ export function askOne(kit: Kit, group: string, habitId: string, question: strin
 /** A group habit's Yes or No question, with how everyone stands. */
 export async function oneQuestion(kit: Kit, id: string): Promise<string> {
   const habit = (await kit.store.get<PactHabit>("phabits", id))!;
-  return copy.checkinTogether({ habit: habit.name, ...forPoll(await standings(kit, id, habit.days)), limit: POLL_LIMIT });
+  return copy.checkinTogether({ habit: habit.name, ...forPoll(await standings(kit, id, habit.days)), limit: POLL_LIMIT, on: askedOn(kit.today, kit.settings.lateTicks === true) });
 }
 
 /** A check-in for the pacts: each group gets one poll with its habits that are due. */

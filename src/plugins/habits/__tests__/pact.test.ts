@@ -135,6 +135,42 @@ describe("checking in together", () => {
     expect(gym.together).toBe(1);
   });
 
+  it("in good time, said by the owner in the group: a friend ticks a poll 3 days old and it counts for its day", async () => {
+    const t = createTestKit({ today: "2026-11-10", hour: 20 });
+    await pact(t);
+    await t.message(habits, "in good time", null, P);
+    expect(t.kit.settings.lateTicks).toBe(true);
+    expect(t.reactions).toEqual(["👍"]);
+    for (const day of ["2026-11-10", "2026-11-11", "2026-11-12", "2026-11-13"]) {
+      t.setToday(day);
+      await t.schedule(habits, "checkin");
+    }
+    const polls = t.asked.filter((a) => (a.ref as { habitId?: string })?.habitId);
+    expect(polls.map((a) => a.open)).toEqual([true, true, true, true]);
+    // Each names its day, as several are open at once.
+    expect(polls[0].question).toBe("🌱 Did you Gym on Tuesday?  Test 🔥 0");
+    await t.answer(habits, polls[0].ref, 0, ravi);
+    expect(Object.keys(t.dump()).filter((k) => k.startsWith("plogs/") && k.includes(":ravi:"))).toEqual([expect.stringMatching(/:ravi:2026-11-10$/)]);
+  });
+
+  it("on the dot, a friend's tick on a poll 3 days old does not count", async () => {
+    const t = createTestKit({ today: "2026-11-10", hour: 20 });
+    await pact(t);
+    // A friend can't change the owner's setting.
+    await t.message(habits, "in good time", null, P, ravi);
+    expect(t.kit.settings.lateTicks).not.toBe(true);
+    for (const day of ["2026-11-10", "2026-11-11", "2026-11-12", "2026-11-13"]) {
+      t.setToday(day);
+      await t.schedule(habits, "checkin");
+    }
+    const polls = t.asked.filter((a) => (a.ref as { habitId?: string })?.habitId);
+    expect(polls.map((a) => a.open)).toEqual([false, false, false, true]);
+    expect(polls[0].question).toBe("🌱 Did you Gym today?  Test 🔥 0");
+    // Closed: Zelfred refuses the vote, and nothing reaches the app.
+    await expect(t.answer(habits, polls[0].ref, 0, ravi)).rejects.toThrow(/no open question/);
+    expect(Object.keys(t.dump()).filter((k) => k.startsWith("plogs/") && k.includes(":ravi:"))).toEqual([]);
+  });
+
   it("the together streak needs everyone, and a No breaks it", async () => {
     const t = createTestKit({ today: "2026-11-10", hour: 20 });
     await pact(t);

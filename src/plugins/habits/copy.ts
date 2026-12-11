@@ -140,7 +140,9 @@ const groupHabitLines = (n: number, h: GroupHabit): string[] => [
   ...h.people.map(streakLine),
 ];
 
-const didYou = (habit: string) => `🌱 Did you ${habit} today?`;
+/** `on`: the weekday a poll is for, named when polls stay open for days ("in good time"), so several open ones tell apart. */
+const didYou = (habit: string, on?: string | null) => (on ? `🌱 Did you ${habit} on ${on}?` : `🌱 Did you ${habit} today?`);
+const onDay = (habit: string, on?: string | null) => (on ? `${on}: ${habit}` : habit);
 
 /** The standings added to a check-in's question, for as many people as fit in `limit` characters. */
 function withStandings(question: string, s: { together: number; people: Streaker[] }, limit: number): string {
@@ -157,6 +159,7 @@ function withStandings(question: string, s: { together: number; people: Streaker
 /** A check-in shared with friends: the habit, everyone's standing, and the most characters a poll's question allows. */
 interface SharedCheckin {
   habit: string;
+  on?: string | null;
   together: number;
   /** Named by their first name. */
   people: Streaker[];
@@ -239,16 +242,17 @@ export const copy = {
   whichDaysFor: msg<{ habit: string }>([({ habit }) => `Which days? Like _${sayDays(habit)}_.`]),
 
   // The daily check-in
-  checkin: msg<{ habit: string; streak: number }>([({ habit, streak }) => `${didYou(habit)}  🔥 ${streak}`]),
-  checkinSimple: msg<{ habit: string; streak: number }>([({ habit, streak }) => `${habit}  🔥 ${streak}`]),
-  checkinTogether: msg<SharedCheckin>([({ habit, limit, ...s }) => withStandings(didYou(habit), s, limit)]),
-  checkinTogetherSimple: msg<SharedCheckin>([({ habit, limit, ...s }) => withStandings(habit, s, limit)]),
+  checkin: msg<{ habit: string; streak: number; on?: string | null }>([({ habit, streak, on }) => `${didYou(habit, on)}  🔥 ${streak}`]),
+  checkinSimple: msg<{ habit: string; streak: number; on?: string | null }>([({ habit, streak, on }) => `${onDay(habit, on)}  🔥 ${streak}`]),
+  checkinTogether: msg<SharedCheckin>([({ habit, limit, on, ...s }) => withStandings(didYou(habit, on), s, limit)]),
+  checkinTogetherSimple: msg<SharedCheckin>([({ habit, limit, on, ...s }) => withStandings(onDay(habit, on), s, limit)]),
   checkinConfirm: msg<{ habit: string }>([({ habit }) => `*${habit}*: ${OPTION}`]),
   /** The question of a check-in with more than one habit: a poll where each habit done is ticked. */
-  checkinBatch: msg<{ batch: Batch; simple: boolean; part: number; parts: number }>([
-    ({ batch, simple, part, parts }) => {
-      const title = batch === "morning" ? "Morning habits" : "Evening habits";
-      const ask = simple ? title : batch === "morning" ? `🌱 ${title}. Tick each one you do today.` : `🌱 ${title}. Tick the ones you did today.`;
+  checkinBatch: msg<{ batch: Batch; simple: boolean; part: number; parts: number; on?: string | null }>([
+    ({ batch, simple, part, parts, on }) => {
+      const title = on ? `${on} ${batch} habits` : batch === "morning" ? "Morning habits" : "Evening habits";
+      const when = on ? "" : " today";
+      const ask = simple ? title : batch === "morning" ? `🌱 ${title}. Tick each one you do${when}.` : `🌱 ${title}. Tick the ones you did${when}.`;
       return parts > 1 ? `${ask} (${part} of ${parts})` : ask;
     },
   ]),

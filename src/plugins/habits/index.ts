@@ -1,7 +1,7 @@
 import { definePlugin, type AnswerEvent, type Json, type Kit } from "../../sdk";
 import { CHECKIN_OPTIONS, copy, LOGGED, SAVED, SAY, type OwnHabit } from "./copy";
 import { askBatch, askOne, closePact, createPact, dueInGroup, existingGroup, extraHabits, ownerChange, ownerDay, ownerJoin, forFriend, forPoll, friendAnswer, friendIntent, friendMessage, friendTick, groupTick, hasFriends, isBatchRef, isOfferRef, isPactRef, MAIN, oneQuestion, openBatch, OWNER, sentBatch, type BatchRef, type Due, ownerOnExtra, pactAnswer, pactCheckins, pactIntent, pactMessage, pactsForWeb, POLL_LIMIT, privatePact, standings, type Tools } from "./pact";
-import { BATCH_HOUR, BATCH_WINDOW, batchOf, batchWord, usualHour, bestStreak, cells, cleanName, isOn, parseDays, scanDays, streak, type Batch } from "./streaks";
+import { askedOn, BATCH_HOUR, BATCH_WINDOW, batchOf, batchWord, usualHour, bestStreak, cells, cleanName, isOn, parseDays, scanDays, streak, type Batch } from "./streaks";
 
 /**
  * Habits: two check-ins a day, morning (6am) and evening (8pm). Each is one poll listing the
@@ -335,16 +335,17 @@ async function askOwnOne(kit: Kit, h: OwnDue): Promise<Json> {
   // The streak is on every check-in, a zero included. Simple messages: just the habit's
   // name and the streak.
   const simple = kit.settings.quickLog === true;
+  const on = askedOn(kit.today, kit.settings.lateTicks === true);
   const together = h.shared
-    ? { habit: h.name, ...forPoll(await standings(kit, id, h.habit.days, { name: kit.person.name, since: h.habit.createdDay, done: await doneDays(kit, id) })), limit: POLL_LIMIT }
+    ? { habit: h.name, ...forPoll(await standings(kit, id, h.habit.days, { name: kit.person.name, since: h.habit.createdDay, done: await doneDays(kit, id) })), limit: POLL_LIMIT, on }
     : null;
   const question = together
     ? simple
       ? copy.checkinTogetherSimple(together)
       : copy.checkinTogether(together)
     : simple
-      ? copy.checkinSimple({ habit: h.name, streak: h.streak })
-      : copy.checkin({ habit: h.name, streak: h.streak });
+      ? copy.checkinSimple({ habit: h.name, streak: h.streak, on })
+      : copy.checkin({ habit: h.name, streak: h.streak, on });
   const ref: PromptRef = { habitId: id, day: kit.today };
   kit.ask(question.slice(0, 255), CHECKIN_OPTIONS, {
     ref: ref as unknown as Json,
