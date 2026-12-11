@@ -30,7 +30,7 @@ The goal is a marketplace where developers publish plugins and **earn from them*
 | Plugin | Version | Tier | What it does |
 |---|---|---|---|
 | 🌱 [Habits](src/plugins/habits) | 3.5.0 | 1 | A daily poll per habit, with streaks. Several groups, each on your own or with other people. |
-| 🌸 [Period Tracker](src/plugins/lmp-tracker) | 3.1.2 | 1 | Period and pregnancy tracker: next period, fertile window, due date, weekly updates. |
+| 🩸 [Period Tracker](src/plugins/lmp-tracker) | 3.2.0 | 1 | Keeps the day each period starts, and reminds you when the next is due. |
 | 🎬 [MediaKeeper](src/plugins/mediastore) | 1.8.0 | 2 | Forward reels and videos; they are kept with title and caption and found again with a few words. Unlisted. |
 | 📍 [SafeButWhere](src/plugins/safebutwhere) | 1.1.0 | 2 | Remember where you put things: send a photo of the spot or a few words, ask for it later. Unlisted. |
 | 🧾 [TripExpenses](src/plugins/expense-tracker) | 1.10.0 | 1 | Trip expenses added up: send what you paid and the amount, say "end trip" for the total. Friends in the group can send theirs. A new group description starts a new trip. Once a trip has emoji groups, an expense nobody reacts to is put in one. |
