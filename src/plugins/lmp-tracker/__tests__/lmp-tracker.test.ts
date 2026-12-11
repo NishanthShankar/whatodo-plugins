@@ -141,7 +141,7 @@ describe("reminders at 4, 5 and 6 weeks", () => {
 
     t.setToday("2026-11-23"); // 5 weeks
     await t.schedule(lmp, "daily");
-    expect(last(t)).toContain("Has your period come? It's been 5 weeks");
+    expect(last(t)).toContain("It's been 5 weeks since your last period");
 
     for (const day of ["2026-11-30", "2026-12-01", "2026-12-07", "2027-01-15"]) {
       t.setToday(day);
@@ -259,7 +259,7 @@ describe("learning her cycle", () => {
     expect(last(t)).toContain("Your period is due around now. Your last one started *Mon 19 Oct*, 5 weeks ago.");
     t.setToday("2026-11-30"); // 6 weeks
     await t.schedule(lmp, "daily");
-    expect(last(t)).toContain("Has your period come? It's been 6 weeks");
+    expect(last(t)).toContain("It's been 6 weeks since your last period");
     t.setToday("2026-12-07"); // 7 weeks: 3.1 suggested a test here; now nothing
     await t.schedule(lmp, "daily");
     expect(reminders()).toBe(2);
@@ -279,7 +279,7 @@ describe("learning her cycle", () => {
     await t.message(lmp, "lmp today"); // a 40-day cycle; usual is still 28
     t.setToday("2026-08-17");
     await t.schedule(lmp, "daily");
-    expect(last(t)).toContain("Has your period come?");
+    expect(last(t)).toContain("If it has started, send the day");
     const n = t.sent.length;
     t.setToday("2026-08-22"); // 47 days
     await t.schedule(lmp, "daily");
@@ -307,7 +307,7 @@ describe("reminders paused: only ever because she said she is pregnant", () => {
     // Asked when her last period was: that, and that reminders are paused. Weeks only when she asks for them.
     t.setToday("2026-12-12");
     await t.message(lmp, "when was my last lmp?");
-    expect(last(t)).toBe("🩸 Your last period started *Sat 3 Oct* (70 days ago).\nReminders are paused.\n\nIf a new one started today, react ✅ to this message.");
+    expect(last(t)).toBe("🩸 Your last period started *Sat 3 Oct* (70 days ago).\nReminders are paused.\n\nIf a new period started today, react ✅ to this message.");
     await t.message(lmp, "how far along");
     expect(last(t)).toContain("You're about *10 weeks* along, due around *Sat 10 Jul 2027*.");
   });
@@ -341,7 +341,7 @@ describe("reminders paused: only ever because she said she is pregnant", () => {
     await t.message(lmp, "pregnant");
     t.setToday("2026-12-20");
     await t.message(lmp, "lmp");
-    expect(last(t)).toBe("🩸 Your last period started *Sat 3 Oct* (78 days ago).\nReminders are paused.\n\nIf a new one started today, react ✅ to this message.");
+    expect(last(t)).toBe("🩸 Your last period started *Sat 3 Oct* (78 days ago).\nReminders are paused.\n\nIf a new period started today, react ✅ to this message.");
     expect(said(t)).not.toMatch(/Reply _/);
     expect(lmps(t)).toEqual(["2026-10-03"]);
     const ref = t.sent.at(-1)!.ref;
@@ -502,7 +502,7 @@ describe("blood or moon", () => {
     const t = T({ today: "2026-10-19" });
     await t.message(lmp, "lmp");
     expect(t.sent).toHaveLength(1);
-    expect(lmp.help).toContain("_moon_ and _blood_ change the sign");
+    expect(lmp.help).toContain("_moon_ and _blood_ choose the picture");
   });
 
   it("a no to 3.1's 🩸 question is still read when quoted, and a plain no is not taken for it", async () => {

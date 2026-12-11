@@ -102,7 +102,7 @@ export const copy = {
       `_${LAST_PERIOD}_ shows your last one and when the next is due`,
       `_${HISTORY}_ lists your past periods, _${UNDO}_ removes the last one`,
       `_${REMINDERS_OFF}_, _${REMINDER_TIME_EXAMPLE}_`,
-      `_${MOON}_ and _${BLOOD}_ change the sign I use in my messages`,
+      `_${MOON}_ and _${BLOOD}_ choose the picture at the start of my messages: a moon or a drop`,
       "",
       NOTE,
     ].join("\n"),
@@ -140,7 +140,7 @@ export const copy = {
       if (next) lines.push(nextLine(next));
       else if (along) lines.push(alongLine(along));
       else if (paused) lines.push("Reminders are paused.");
-      if (today) lines.push("", "If a new one started today, react ✅ to this message.");
+      if (today) lines.push("", "If a new period started today, react ✅ to this message.");
       return lines.join("\n");
     },
   ]),
@@ -170,7 +170,7 @@ export const copy = {
   ]),
   againReminder: msg<{ last: string; since: string }>([
     ({ last, since }) =>
-      `🩸 Has your period come? It's been ${since} since your last one (*${last}*).\n\nSend the day it started, like _${LATE_DAY_EXAMPLE}_, or react ✅ if it started today.`,
+      `🩸 It's been ${since} since your last period (*${last}*). If it has started, send the day, like _${LATE_DAY_EXAMPLE}_, or react ✅ if it was today.`,
   ]),
   /** After "no" or "not yet" to a reminder. */
   okSendPeriod: msg([`OK. ${SEND_PERIOD}`]),

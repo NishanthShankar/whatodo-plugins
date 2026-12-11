@@ -217,7 +217,7 @@ exports[`lmp-tracker copy: people version 2 paused without asking > hear nothing
       "text": "🩸 Your last period started *Sat 3 Oct* (68 days ago).
 Reminders are paused.
 
-If a new one started today, react ✅ to this message.",
+If a new period started today, react ✅ to this message.",
     },
     {
       "group": null,
@@ -228,7 +228,7 @@ If a new one started today, react ✅ to this message.",
       "text": "🩸 Your last period started *Sat 3 Oct* (68 days ago).
 Reminders are paused.
 
-If a new one started today, react ✅ to this message.",
+If a new period started today, react ✅ to this message.",
     },
     {
       "group": null,
@@ -340,9 +340,7 @@ When it starts, send _period_ (or react ✅ to this message).",
         "date": "2026-10-19",
         "kind": "lmp-due",
       },
-      "text": "🩸 Has your period come? It's been 5 weeks since your last one (*Mon 19 Oct*).
-
-Send the day it started, like _20 nov_, or react ✅ if it started today.",
+      "text": "🩸 It's been 5 weeks since your last period (*Mon 19 Oct*). If it has started, send the day, like _20 nov_, or react ✅ if it was today.",
     },
   ],
   "unsures": [],
@@ -371,9 +369,7 @@ When it starts, send _period_ (or react ✅ to this message).",
         "date": "2026-10-19",
         "kind": "lmp-due",
       },
-      "text": "🌙 Has your period come? It's been 36 days since your last one (*Mon 19 Oct*).
-
-Send the day it started, like _20 nov_, or react ✅ if it started today.",
+      "text": "🌙 It's been 36 days since your last period (*Mon 19 Oct*). If it has started, send the day, like _20 nov_, or react ✅ if it was today.",
     },
   ],
   "unsures": [],
@@ -451,7 +447,7 @@ exports[`lmp-tracker copy: reminders paused, because she wrote that she is pregn
       "text": "🩸 Your last period started *Sat 3 Oct* (78 days ago).
 Reminders are paused.
 
-If a new one started today, react ✅ to this message.",
+If a new period started today, react ✅ to this message.",
     },
   ],
   "unsures": [],
@@ -503,7 +499,7 @@ exports[`lmp-tracker copy: reminders paused, because she wrote that she is pregn
       "text": "🩸 Your last period started *Mon 5 Oct* (42 days ago).
 Reminders are paused.
 
-If a new one started today, react ✅ to this message.",
+If a new period started today, react ✅ to this message.",
     },
     {
       "group": null,
@@ -526,7 +522,7 @@ You're about *9 weeks 5 days* along, due around *Mon 12 Jul 2027*.",
       "text": "🩸 Your last period started *Mon 5 Oct 2026* (300 days ago).
 Reminders are paused.
 
-If a new one started today, react ✅ to this message.",
+If a new period started today, react ✅ to this message.",
     },
     {
       "group": null,
@@ -782,7 +778,7 @@ If the next one hasn't come when it usually does, I'll remind you.
 _last period_ shows your last one and when the next is due
 _history_ lists your past periods, _undo_ removes the last one
 _reminders off_, _reminder time 8am_
-_moon_ and _blood_ change the sign I use in my messages
+_moon_ and _blood_ choose the picture at the start of my messages: a moon or a drop
 
 _Estimates from your dates, not medical advice._",
       },
@@ -797,7 +793,7 @@ If the next one hasn't come when it usually does, I'll remind you.
 _last period_ shows your last one and when the next is due
 _history_ lists your past periods, _undo_ removes the last one
 _reminders off_, _reminder time 8am_
-_moon_ and _blood_ change the sign I use in my messages
+_moon_ and _blood_ choose the picture at the start of my messages: a moon or a drop
 
 _Estimates from your dates, not medical advice._",
       },
@@ -820,7 +816,7 @@ If the next one hasn't come when it usually does, I'll remind you.
 _last period_ shows your last one and when the next is due
 _history_ lists your past periods, _undo_ removes the last one
 _reminders off_, _reminder time 8am_
-_moon_ and _blood_ change the sign I use in my messages
+_moon_ and _blood_ choose the picture at the start of my messages: a moon or a drop
 
 _Estimates from your dates, not medical advice._",
       },
@@ -841,7 +837,7 @@ If the next one hasn't come when it usually does, I'll remind you.
 _last period_ shows your last one and when the next is due
 _history_ lists your past periods, _undo_ removes the last one
 _reminders off_, _reminder time 8am_
-_moon_ and _blood_ change the sign I use in my messages
+_moon_ and _blood_ choose the picture at the start of my messages: a moon or a drop
 
 _Estimates from your dates, not medical advice._",
   "welcome": "🩸 You've installed *Period Tracker*.

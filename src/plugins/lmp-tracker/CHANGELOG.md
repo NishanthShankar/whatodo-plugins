@@ -5,7 +5,7 @@ All notable changes to this plugin. The format follows [Keep a Changelog](https:
 ## [3.2.0] - 2026-12-10
 
 ### Changed
-- I never bring up a pregnancy or a pregnancy test. When your period is late I ask once more whether it has come, and then wait for you.
+- I never bring up a pregnancy or a pregnancy test. When your period is late I write once more, a week later, and then wait for you.
 - If you tell me you're pregnant, I stop the reminders and say only that. How far along you are comes only when you ask.
 - When you send a new period date while the reminders are stopped, they start again. You get a 👍 and nothing more.
 - Sending _lmp_ or a date never gets a numbered question. I show your last period instead, and a ✅ on that message means a new one started today.
