@@ -323,7 +323,7 @@ async function mainCheckin(kit: Kit, batch: Batch) {
   const extra = await dueInGroup(kit, MAIN, batch);
   const due: Due[] = [...own, ...extra];
   let refs: Json[] = [];
-  if (due.length > 1) refs = askBatch(kit, MAIN, batch, due, extra.length > 0 || own.some((h) => h.shared), askedOn(kit.today, await anyPatient(kit)));
+  if (due.length > 1) refs = askBatch(kit, MAIN, batch, due, extra.length > 0 || own.some((h) => h.shared), askedOn(kit.today, await anyPatient(kit, MAIN)));
   else if (extra.length) refs = [askOne(kit, MAIN, extra[0].id.slice(2), await oneQuestion(kit, extra[0].id.slice(2)))];
   else if (own.length) refs = [await askOwnOne(kit, own[0])];
   await sentBatch(kit, MAIN, batch, refs, older);
@@ -335,7 +335,7 @@ async function askOwnOne(kit: Kit, h: OwnDue): Promise<Json> {
   // The streak is on every check-in, a zero included. Simple messages: just the habit's
   // name and the streak.
   const simple = kit.settings.quickLog === true;
-  const on = askedOn(kit.today, await anyPatient(kit));
+  const on = askedOn(kit.today, await anyPatient(kit, MAIN));
   const together = h.shared
     ? { habit: h.name, ...forPoll(await standings(kit, id, h.habit.days, { name: kit.person.name, since: h.habit.createdDay, done: await doneDays(kit, id) })), limit: POLL_LIMIT, on }
     : null;

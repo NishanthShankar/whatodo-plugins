@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createTestKit } from "../../../testing";
 import habits from "../index";
+import { samePoll } from "../pact";
 
 type T = ReturnType<typeof createTestKit>;
 const P = "gym-buddies";
@@ -168,27 +169,43 @@ describe("checking in together", () => {
     expect(ravisDays(t)).toEqual([]);
   });
 
-  it("each person picks their own: a patient friend keeps the polls open, and the punctual owner's late tick isn't counted, said once", async () => {
+  it("each person picks their own: a patient friend keeps the polls open, and the punctual owner's late ticks aren't counted, said once a day", async () => {
     const t = createTestKit({ today: "2026-11-10", hour: 20 });
     await pact(t);
+    await t.schedule(habits, "checkin");
+    // Ravi takes part, then picks patient: theirs alone, the owner's setting is unchanged.
+    await t.answer(habits, checkin(t).ref, 0, ravi);
     await t.message(habits, "Patient", null, P, ravi);
-    // The friend's pick is theirs alone: the owner's setting is unchanged.
     expect(t.kit.settings.lateTicks).toBe(false);
     expect(t.reactions).toEqual(["👍"]);
-    const polls = await days(t, ["2026-11-10", "2026-11-11", "2026-11-12", "2026-11-13"]);
+    const polls = await days(t, ["2026-11-11", "2026-11-12", "2026-11-13"]);
     expect(polls.map((a) => a.open)).toEqual([true, true, true, true]);
-    await t.answer(habits, polls[0].ref, 0, ravi);
-    expect(ravisDays(t)).toEqual([expect.stringMatching(/:ravi:2026-11-10$/)]);
+    await t.answer(habits, polls[1].ref, 0, ravi);
+    expect(ravisDays(t)).toEqual([expect.stringMatching(/:ravi:2026-11-10$/), expect.stringMatching(/:ravi:2026-11-11$/)]);
     t.sent.length = 0;
-    await t.answer(habits, polls[0].ref, 0);
-    expect(Object.keys(t.dump()).filter((k) => k.startsWith("plogs/") && k.includes(":owner:") && k.endsWith("2026-11-10"))).toEqual([]);
-    expect(t.sent.map((m) => m.text)).toEqual(["Test, you're punctual, so Tue 10 Nov closed for you when the next poll came. I haven't counted that tick."]);
-    // Once per person and poll.
-    await t.answer(habits, polls[0].ref, 1);
-    expect(t.sent).toHaveLength(1);
+    await t.answer(habits, polls[1].ref, 0);
+    await t.answer(habits, polls[2].ref, 0);
+    expect(Object.keys(t.dump()).filter((k) => k.startsWith("plogs/") && k.includes(":owner:"))).toEqual([]);
+    // Once a day, however many earlier polls.
+    expect(t.sent.map((m) => m.text)).toEqual(["Test, you're punctual, so Wed 11 Nov closed for you when the next poll came. I haven't counted that tick."]);
     // Today's poll takes the owner's tick as always.
     await t.answer(habits, polls[3].ref, 0);
     expect(t.sent).toHaveLength(1);
+    expect(Object.keys(t.dump()).filter((k) => k.startsWith("plogs/") && k.includes(":owner:"))).toEqual([expect.stringMatching(/2026-11-13$/)]);
+  });
+
+  it("a patient friend in one group keeps only that group's polls open", async () => {
+    const t = createTestKit({ today: "2026-11-10", hour: 20 });
+    await pact(t);
+    await t.message(habits, "add read");
+    await t.schedule(habits, "checkin");
+    await t.answer(habits, checkin(t).ref, 0, ravi);
+    await t.message(habits, "patient", null, P, ravi);
+    t.setToday("2026-11-11");
+    await t.schedule(habits, "checkin");
+    const own = t.asked.filter((a) => !a.group);
+    expect(own.map((a) => a.open)).toEqual([false, true]);
+    expect(own[1].question).toBe("🌱 Did you Read today?  🔥 0");
   });
 
   it("a friend's own pick stays when the owner changes theirs, until the friend changes it", async () => {
@@ -573,5 +590,17 @@ describe("a pact's check-in and the clock", () => {
     t.setHour(20);
     await t.schedule(habits, "checkin");
     expect(sent()).toBe(1);
+  });
+});
+
+describe("which poll a tick is on", () => {
+  it("matches by its fields, whatever order its keys come back in", () => {
+    const sent = { batch: "evening", day: "2026-11-10", group: "", ids: ["h:a"], part: 0, shared: false };
+    const back = { shared: false, part: 0, ids: ["h:a"], group: "", day: "2026-11-10", batch: "evening" };
+    expect(samePoll(sent, back)).toBe(true);
+    expect(samePoll(sent, { ...back, day: "2026-11-11" })).toBe(false);
+    expect(samePoll(sent, { ...back, part: 1 })).toBe(false);
+    expect(samePoll({ habitId: "x", pact: "p", day: "2026-11-10" }, { day: "2026-11-10", pact: "p", habitId: "x" })).toBe(true);
+    expect(samePoll({ habitId: "x", day: "2026-11-10" }, { day: "2026-11-10", habitId: "y" })).toBe(false);
   });
 });

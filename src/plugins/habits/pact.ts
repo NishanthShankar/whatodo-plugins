@@ -24,7 +24,7 @@ import { askedOn, batchOf, batchWord, bestStreak, cleanName, isOn, LATE_DAYS, pa
  *   people   key = person id                      data = Person
  *   pasked   key = habit id                       data = the day of its latest check-in (before 4.0.0;
  *            read once more to close that poll, then removed)
- *   refused  key = "<personId|owner>:<group>:<poll>:<day>" data = 1   sort = day   (told their tick on it wasn't counted)
+ *   refused  key = "<personId|owner>:<day>"   data = 1   sort = day   (told today a tick on an earlier poll wasn't counted; kept LATE_DAYS)
  *   batches  key = "<group key>:<morning|evening>" data = Sent: the day that check-in last went
  *            out there and the refs of its polls ("" is the main group)
  */
@@ -92,18 +92,37 @@ export async function isPatient(kit: Kit, sender: Sender | null | undefined): Pr
   return typeof p?.late === "boolean" ? p.late : kit.settings.lateTicks === true;
 }
 
-/** Anyone patient (the owner, or someone who picked it): then polls stay open for LATE_DAYS and name their day. */
-export async function anyPatient(kit: Kit): Promise<boolean> {
+/**
+ * Anyone patient in this group (the owner, or someone there who picked it): then its polls stay
+ * open for LATE_DAYS and name their day. Someone is in a group once they take part in one of its
+ * habits; a patient person who hasn't yet keeps nothing open.
+ */
+export async function anyPatient(kit: Kit, group: string): Promise<boolean> {
   if (kit.settings.lateTicks === true) return true;
-  return (await kit.store.list<Person>("people")).some((p) => p.data.late === true);
+  const patient = new Set((await kit.store.list<Person>("people")).filter((p) => p.data.late === true).map((p) => p.key));
+  if (!patient.size) return false;
+  const ids = new Set((await kit.store.list<PactHabit>("phabits")).filter((h) => h.data.pact === group).map((h) => h.key));
+  if (group === MAIN) for (const h of await kit.store.list("habits")) ids.add(h.key);
+  return (await kit.store.list("pjoins")).some((j) => {
+    const at = j.key.indexOf(":");
+    return ids.has(j.key.slice(0, at)) && patient.has(j.key.slice(at + 1));
+  });
+}
+
+/** The same poll: a check-in's list by its day, batch and part; one habit's question by its day and habit. */
+export function samePoll(a: Json, b: Json & { day: string }): boolean {
+  if (!a || typeof a !== "object" || Array.isArray(a)) return false;
+  const x = a as { day?: string; batch?: string; part?: number; habitId?: string };
+  const y = b as { batch?: string; part?: number; habitId?: string };
+  if (x.day !== b.day) return false;
+  return y.batch ? x.batch === y.batch && (x.part ?? 0) === (y.part ?? 0) : x.habitId === y.habitId && !x.batch;
 }
 
 /** Is this poll the latest its check-in sent to the group? */
-async function isLatest(kit: Kit, group: string, ref: Json): Promise<boolean> {
-  const want = JSON.stringify(ref);
+async function isLatest(kit: Kit, group: string, ref: Json & { day: string }): Promise<boolean> {
   for (const batch of ["morning", "evening"] as Batch[]) {
     const sent = await kit.store.get<Sent>("batches", `${group}:${batch}`);
-    if (sent?.refs.some((r) => JSON.stringify(r) === want)) return true;
+    if (sent?.refs.some((r) => samePoll(r, ref))) return true;
   }
   return false;
 }
@@ -115,12 +134,11 @@ async function isLatest(kit: Kit, group: string, ref: Json): Promise<boolean> {
 export async function closedFor(kit: Kit, sender: Sender | null | undefined, group: string, ref: Json & { day: string }): Promise<boolean> {
   if (await isPatient(kit, sender)) return false;
   if (await isLatest(kit, group, ref)) return false;
-  // The poll: a check-in's list (its batch and part) or one habit's question.
-  const r = ref as { batch?: string; part?: number; habitId?: string };
-  const poll = r.batch ? `${r.batch}.${r.part ?? 0}` : (r.habitId ?? "");
-  const key = `${sender && !sender.owner ? sender.id : OWNER}:${group}:${poll}:${ref.day}`;
+  // Said once a day per person, however many earlier polls they tick.
+  const key = `${sender && !sender.owner ? sender.id : OWNER}:${kit.today}`;
   if (!(await kit.store.get("refused", key))) {
-    await kit.store.put("refused", key, 1 as Json, ref.day);
+    await kit.store.put("refused", key, 1 as Json, kit.today);
+    for (const old of await kit.store.list("refused", { to: kit.time.shiftDay(kit.today, -LATE_DAYS) })) await kit.store.delete("refused", old.key);
     kit.send(copy.closedForYou({ name: sender && !sender.owner ? first(sender.name) : kit.person.name ? first(kit.person.name) : null, day: askedOn(ref.day, true)! }));
   }
   return true;
@@ -707,7 +725,7 @@ export async function openBatch(kit: Kit, group: string, batch: Batch): Promise<
   if (last && last.day >= kit.today) return null;
   const earlier = last ? [{ day: last.day, refs: last.refs }, ...(last.older ?? [])] : [];
   // Turned off, every poll still open closes at the next check-in, as before.
-  const from = (await anyPatient(kit)) ? kit.time.shiftDay(kit.today, -LATE_DAYS) : kit.today;
+  const from = (await anyPatient(kit, group)) ? kit.time.shiftDay(kit.today, -LATE_DAYS) : kit.today;
   const open = [];
   for (const sent of earlier) {
     if (sent.day >= from) open.push(sent);
@@ -836,7 +854,7 @@ export function askOne(kit: Kit, group: string, habitId: string, question: strin
 /** A group habit's Yes or No question, with how everyone stands. */
 export async function oneQuestion(kit: Kit, id: string): Promise<string> {
   const habit = (await kit.store.get<PactHabit>("phabits", id))!;
-  return copy.checkinTogether({ habit: habit.name, ...forPoll(await standings(kit, id, habit.days)), limit: POLL_LIMIT, on: askedOn(kit.today, await anyPatient(kit)) });
+  return copy.checkinTogether({ habit: habit.name, ...forPoll(await standings(kit, id, habit.days)), limit: POLL_LIMIT, on: askedOn(kit.today, await anyPatient(kit, habit.pact)) });
 }
 
 /** A check-in for the pacts: each group gets one poll with its habits that are due. */
@@ -846,7 +864,7 @@ export async function pactCheckins(kit: Kit, batch: Batch): Promise<void> {
     const older = await openBatch(kit, p.key, batch);
     if (!older) continue;
     const due = await dueInGroup(kit, p.key, batch);
-    const refs = due.length > 1 ? askBatch(kit, p.key, batch, due, true, askedOn(kit.today, await anyPatient(kit))) : due.length ? [askOne(kit, p.key, due[0].id.slice(2), await oneQuestion(kit, due[0].id.slice(2)))] : [];
+    const refs = due.length > 1 ? askBatch(kit, p.key, batch, due, true, askedOn(kit.today, await anyPatient(kit, p.key))) : due.length ? [askOne(kit, p.key, due[0].id.slice(2), await oneQuestion(kit, due[0].id.slice(2)))] : [];
     await sentBatch(kit, p.key, batch, refs, older);
   }
 }
