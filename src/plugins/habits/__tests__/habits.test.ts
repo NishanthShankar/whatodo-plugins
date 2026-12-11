@@ -267,6 +267,52 @@ describe("habits", () => {
     expect(t.asked.map((a) => a.open)).toEqual([false, true]);
   });
 
+  it("in good time: a poll takes ticks for a week, and a late tick counts for its own day", async () => {
+    const t = createTestKit({ today: "2026-11-14", hour: 20 });
+    await t.message(habits, "add meditate");
+    await t.message(habits, "add read");
+    await t.message(habits, "In good time.");
+    expect(t.kit.settings.lateTicks).toBe(true);
+    expect(((await t.load(habits)) as { lateTicks: boolean }).lateTicks).toBe(true);
+    const evening = async (day: string) => {
+      t.setToday(day);
+      t.setHour(20);
+      await t.schedule(habits, "checkin");
+    };
+    await t.schedule(habits, "checkin");
+    for (const d of ["15", "16", "17", "18", "19", "20", "21"]) await evening(`2026-11-${d}`);
+    // The 14th's poll is still open a week on, with every one after it.
+    expect(t.asked.map((a) => a.open)).toEqual(Array(8).fill(true));
+    // Ticked late, on the 21st: both days logged, and the streak runs unbroken.
+    await t.answer(habits, t.asked[0].ref, [0, 1]);
+    await t.answer(habits, t.asked[1].ref, [0, 1]);
+    const id = habitRows(t)[0].id;
+    expect(Object.keys(t.dump()).filter((k) => k.startsWith(`logs/${id}:`))).toEqual([`logs/${id}:2026-11-14`, `logs/${id}:2026-11-15`]);
+    // The next day the 14th's poll closes; the 15th's stays.
+    await evening("2026-11-22");
+    expect(t.asked.map((a) => a.open)).toEqual([false, ...Array(8).fill(true)]);
+  });
+
+  it("on the dot, the default, closes every earlier poll at the next check-in", async () => {
+    const t = createTestKit({ today: "2026-11-14", hour: 20 });
+    await t.message(habits, "add meditate");
+    await t.message(habits, "add read");
+    expect(((await t.load(habits)) as { lateTicks: boolean }).lateTicks).toBe(false);
+    await t.message(habits, "in good time");
+    await t.schedule(habits, "checkin");
+    t.setToday("2026-11-15");
+    await t.schedule(habits, "checkin");
+    expect(t.asked.map((a) => a.open)).toEqual([true, true]);
+    await t.message(habits, "on the dot");
+    expect(t.kit.settings.lateTicks).toBe(false);
+    t.setToday("2026-11-16");
+    await t.schedule(habits, "checkin");
+    expect(t.asked.map((a) => a.open)).toEqual([false, false, true]);
+    // And from the page.
+    await t.act(habits, "setLateTicks", { on: true });
+    expect(t.kit.settings.lateTicks).toBe(true);
+  });
+
   it("moves a check-in to the hour its person usually answers, once that is seen on five days", async () => {
     const t = createTestKit({ today: "2026-11-01", hour: 20 });
     await t.message(habits, "add meditate");

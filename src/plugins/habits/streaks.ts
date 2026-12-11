@@ -157,3 +157,6 @@ export function batchWord(text: string): number | null {
   if (/^(?:in the |every |at )?(?:evenings?|nights?)$/.test(t)) return BATCH_HOUR.evening;
   return null;
 }
+
+/** With late ticks on ("in good time"), a check-in's poll takes ticks for this many days after its own. */
+export const LATE_DAYS = 7;

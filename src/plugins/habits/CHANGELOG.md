@@ -2,6 +2,15 @@
 
 All notable changes to this plugin. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/).
 
+## [4.2.0] - 2026-12-11
+
+### Added
+- _in good time_ keeps each check-in poll open for 7 days, so a day you forgot can be ticked later. A late tick counts for the poll's own day, streaks included. _on the dot_ goes back to closing each poll when the next one comes. On the dot is the default, so nothing changes until you ask. Also a switch on the web page (`setLateTicks`). It applies to your own Habits group and the groups you made.
+
+### Data
+- New setting `lateTicks` (default `false`).
+- `batches` keeps the polls still open in `older` (each with its day and refs).
+
 ## [4.1.2] - 2026-12-06
 
 ### Fixed

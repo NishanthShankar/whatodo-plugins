@@ -1,6 +1,6 @@
 import type { AnswerEvent, IntentEvent, Json, Kit, MessageEvent, Sender } from "../../sdk";
 import { CHECKIN_OPTIONS, copy, LOGGED, OFFER_OPTIONS, SAVED, type GroupHabit, type Streaker } from "./copy";
-import { batchOf, batchWord, bestStreak, cleanName, isOn, parseDays, scanDays, streak, type Batch } from "./streaks";
+import { batchOf, batchWord, bestStreak, cleanName, isOn, LATE_DAYS, parseDays, scanDays, streak, type Batch } from "./streaks";
 
 /**
  * Pacts: a habit kept together. A pact is its own WhatsApp group (one of the install's extra
@@ -91,10 +91,15 @@ export interface BatchRef {
 export const isBatchRef = (r: unknown): r is BatchRef =>
   !!r && typeof r === "object" && typeof (r as BatchRef).batch === "string" && typeof (r as BatchRef).day === "string" && Array.isArray((r as BatchRef).ids);
 
-/** What a check-in last sent to a group: the day, and its polls' refs (closed when the next one goes). */
+/**
+ * What a check-in last sent to a group: the day, and its polls' refs. They are closed when the
+ * next one goes, unless late ticks are on (kit.settings.lateTicks): then the polls of the last
+ * LATE_DAYS days stay open, kept in `older`, so a day can be ticked after it is over.
+ */
 export interface Sent {
   day: string;
   refs: Json[];
+  older?: { day: string; refs: Json[] }[];
 }
 
 export const isPactRef = (r: unknown): r is PactRef =>
@@ -618,17 +623,28 @@ export function askBatch(kit: Kit, group: string, batch: Batch, due: Due[], shar
  * Has this check-in gone out to the group today? If not, the polls of the last one stop
  * taking answers (they stay in the chat) and the caller sends today's.
  */
-export async function openBatch(kit: Kit, group: string, batch: Batch): Promise<boolean> {
+/**
+ * Before a check-in goes: null when it has gone today already, otherwise the earlier polls that
+ * stay open. Every other earlier poll is closed: all of them, unless late ticks are on.
+ */
+export async function openBatch(kit: Kit, group: string, batch: Batch): Promise<Sent["older"] & {} | null> {
   const last = await kit.store.get<Sent>("batches", `${group}:${batch}`);
   // A marker ahead of today means the clock went back (flying west): that day's check-in has
   // gone already, so nothing goes again until the day after it.
-  if (last && last.day >= kit.today) return false;
-  for (const ref of last?.refs ?? []) kit.close(ref);
-  return true;
+  if (last && last.day >= kit.today) return null;
+  const earlier = last ? [{ day: last.day, refs: last.refs }, ...(last.older ?? [])] : [];
+  // Turned off, every poll still open closes at the next check-in, as before.
+  const from = kit.settings.lateTicks === true ? kit.time.shiftDay(kit.today, -LATE_DAYS) : kit.today;
+  const open = [];
+  for (const sent of earlier) {
+    if (sent.day >= from) open.push(sent);
+    else for (const ref of sent.refs) kit.close(ref);
+  }
+  return open;
 }
 
-export async function sentBatch(kit: Kit, group: string, batch: Batch, refs: Json[]): Promise<void> {
-  await kit.store.put("batches", `${group}:${batch}`, { day: kit.today, refs } as unknown as Json, kit.today);
+export async function sentBatch(kit: Kit, group: string, batch: Batch, refs: Json[], older: Sent["older"] & {}): Promise<void> {
+  await kit.store.put("batches", `${group}:${batch}`, { day: kit.today, refs, ...(older.length ? { older } : {}) } as unknown as Json, kit.today);
 }
 
 /** Does anyone besides the owner take part in this habit? */
@@ -753,10 +769,11 @@ export async function oneQuestion(kit: Kit, id: string): Promise<string> {
 export async function pactCheckins(kit: Kit, batch: Batch): Promise<void> {
   for (const p of await kit.store.list<Pact>("pacts")) {
     if (p.data.closed) continue;
-    if (!(await openBatch(kit, p.key, batch))) continue;
+    const older = await openBatch(kit, p.key, batch);
+    if (!older) continue;
     const due = await dueInGroup(kit, p.key, batch);
     const refs = due.length > 1 ? askBatch(kit, p.key, batch, due, true) : due.length ? [askOne(kit, p.key, due[0].id.slice(2), await oneQuestion(kit, due[0].id.slice(2)))] : [];
-    await sentBatch(kit, p.key, batch, refs);
+    await sentBatch(kit, p.key, batch, refs, older);
   }
 }
 

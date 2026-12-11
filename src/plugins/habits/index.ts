@@ -1,5 +1,5 @@
 import { definePlugin, type AnswerEvent, type Json, type Kit } from "../../sdk";
-import { CHECKIN_OPTIONS, copy, LOGGED, SAVED, type OwnHabit } from "./copy";
+import { CHECKIN_OPTIONS, copy, LOGGED, SAVED, SAY, type OwnHabit } from "./copy";
 import { askBatch, askOne, closePact, createPact, dueInGroup, existingGroup, extraHabits, ownerChange, ownerDay, ownerJoin, forFriend, forPoll, friendAnswer, friendIntent, friendMessage, friendTick, groupTick, hasFriends, isBatchRef, isOfferRef, isPactRef, MAIN, oneQuestion, openBatch, OWNER, sentBatch, type BatchRef, type Due, ownerOnExtra, pactAnswer, pactCheckins, pactIntent, pactMessage, pactsForWeb, POLL_LIMIT, privatePact, standings, type Tools } from "./pact";
 import { BATCH_HOUR, BATCH_WINDOW, batchOf, batchWord, usualHour, bestStreak, cells, cleanName, isOn, parseDays, scanDays, streak, type Batch } from "./streaks";
 
@@ -317,7 +317,8 @@ async function dueOwn(kit: Kit, batch: Batch): Promise<OwnDue[]> {
 
 /** A check-in in the person's own Habits group: their habits, and the ones friends added there. */
 async function mainCheckin(kit: Kit, batch: Batch) {
-  if (!(await openBatch(kit, MAIN, batch))) return;
+  const older = await openBatch(kit, MAIN, batch);
+  if (!older) return;
   const own = await dueOwn(kit, batch);
   const extra = await dueInGroup(kit, MAIN, batch);
   const due: Due[] = [...own, ...extra];
@@ -325,7 +326,7 @@ async function mainCheckin(kit: Kit, batch: Batch) {
   if (due.length > 1) refs = askBatch(kit, MAIN, batch, due, extra.length > 0 || own.some((h) => h.shared));
   else if (extra.length) refs = [askOne(kit, MAIN, extra[0].id.slice(2), await oneQuestion(kit, extra[0].id.slice(2)))];
   else if (own.length) refs = [await askOwnOne(kit, own[0])];
-  await sentBatch(kit, MAIN, batch, refs);
+  await sentBatch(kit, MAIN, batch, refs, older);
 }
 
 /** One habit on its own: a poll needs two options, so it is asked with Yes or No. */
@@ -383,7 +384,7 @@ async function batchAnswer(event: AnswerEvent, kit: Kit, ref: BatchRef) {
 
 export default definePlugin({
   id: "habits",
-  version: "4.1.2",
+  version: "4.2.0",
   sdk: "1",
   name: "Habits",
   icon: "🌱",
@@ -408,9 +409,11 @@ export default definePlugin({
   // only a habit's name logs it for today. Off unless turned on.
   // deletePolls: a check-in for one habit (Yes or No) is deleted once it is answered, and a
   // line says what was chosen. A list of several always stays. Off unless turned on.
+  // lateTicks ("in good time"): a check-in's poll takes ticks for LATE_DAYS days, so a day
+  // can be ticked after it is over. Off ("on the dot"): it closes when the next one goes.
   // checkinHour: only whether it is before noon matters now: it says which check-in habits
   // without an hour of their own are in. null: they aren't asked about.
-  settings: { checkinHour: 21, quickLog: false, deletePolls: false },
+  settings: { checkinHour: 21, quickLog: false, deletePolls: false, lateTicks: false },
   // Hourly, because the two check-ins go by the person's own clock.
   schedules: [{ id: "checkin", hour: "hourly" }],
 
@@ -470,6 +473,14 @@ export default definePlugin({
     const del = lower.replace(/[!.]+$/, "").match(/^delete (?:the )?polls?(?: after (?:voting|answering|i vote|i answer))?\s+(on|off)$/);
     if (del) {
       await kit.setSettings({ deletePolls: del[1] === "on" });
+      return kit.react(SAVED);
+    }
+
+    // "in good time" / "on the dot": whether a check-in's poll takes ticks for LATE_DAYS days
+    // or closes when the next one goes (the default).
+    const late = lower.replace(/[!.]+$/, "").trim();
+    if (late === SAY.inGoodTime || late === SAY.onTheDot) {
+      await kit.setSettings({ lateTicks: late === SAY.inGoodTime });
       return kit.react(SAVED);
     }
 
@@ -705,6 +716,7 @@ export default definePlugin({
         habitHour: typeof hour === "number" ? hour : null,
         quickLog: kit.settings.quickLog === true,
         deletePolls: kit.settings.deletePolls === true,
+        lateTicks: kit.settings.lateTicks === true,
         habits: out,
         groups: await pactsForWeb(kit, days),
       };
@@ -790,6 +802,10 @@ export default definePlugin({
       /** Whether an answered check-in poll is deleted (with a line saying what was chosen) or stays. */
       async setDeletePolls(kit, { on }) {
         await kit.setSettings({ deletePolls: on === true });
+      },
+      /** In good time (polls take ticks for LATE_DAYS days) or on the dot (closed by the next one). */
+      async setLateTicks(kit, { on }) {
+        await kit.setSettings({ lateTicks: on === true });
       },
       async setHour(kit, { hour }) {
         const h = hour === null ? null : Number(hour);

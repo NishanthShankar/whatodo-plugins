@@ -18,6 +18,7 @@ Send these in the Habits group.
 | `time morning` / `time evening` / `time off` | Which check-in habits without a mark are in, or stop asking about them. 👍 |
 | `time meditate morning` / `time meditate evening` / `time meditate default` | Move one habit to the morning or the evening check-in, or back to the usual one. 👍 |
 | `simple on` / `simple off` | Simple messages: when on, the check-in is just the habit's name and its streak, and a message that is only a habit's name (`meditate`, `Gym!`) logs it for today. Off by default. `quick log on` / `quick log off` still work. 👍 |
+| `in good time` / `on the dot` | Whether each check-in poll takes ticks for 7 days, so a forgotten day can be ticked later and still counts for its streak, or closes when the next one comes. On the dot by default. 👍 |
 | `delete polls on` / `delete polls off` | Whether a check-in poll for one habit (Yes or No) is deleted once you answer it (with a line saying what you chose) or stays so you can change it. A list of several habits always stays. Off by default. 👍 |
 | `help` | This list. |
 
@@ -86,6 +87,7 @@ How groups behave (the owner's decisions, 2026-11-18):
 |---|---|---|
 | `checkinHour` | `21` | Which check-in habits without an hour of their own are in: before noon is morning, else evening. `null`: they are not asked about. |
 | `quickLog` | `false` | Simple messages: the check-in is just the habit's name and streak, and a message that is only a habit's name logs it for today. |
+| `lateTicks` | `false` | In good time: each check-in poll stays open for 7 days and a late tick counts for its own day. Off (on the dot): a poll closes when the next one of the same check-in goes out. Applies in the main group and the groups the owner made. |
 | `deletePolls` | `false` | Delete a one-habit check-in poll once it is answered and post what was chosen. Off: the poll stays and the answer can be changed until the next day's check-in. A list of several habits always stays. |
 
 ## Data
@@ -106,7 +108,7 @@ How groups behave (the owner's decisions, 2026-11-18):
 
 ## Web page
 
-Lockable. `load({ days? })` returns `{ today, timezone, habitHour, quickLog, deletePolls, habits: [{ id, name, hour, days, createdDay, streak, best, total, doneDays }] }`. Actions: `create`, `rename`, `archive`, `setDay`, `setHabitHour`, `setHabitDays`, `setHour`, `setQuickLog { on }`, `setDeletePolls { on }`, `createPact { name }` and `closePact { key }` (make and end a group), and for the owner's own side of a group habit `groupDay { id, day, done }`, `groupJoin { id, on }`, `groupRename { id, name }`, `groupHour { id, hour }`, `groupDays { id, days }`, `groupStop { id }`. Each group habit in `load` carries `mine: { joined, streak, best, total, doneDays }` and `me` on the owner's entry in `people`; nobody else's days can be changed from the page. `loadFor(sender, { days? })` returns `{ today, groups: [{ key, name, habits: [{ id, name, streak, total, doneDays, together, people: [{ name, me, streak }] }] }] }` for a friend: only habits they take part in. `load` also returns `groups: [{ key, name, closed, habits: [{ id, name, hour, days, together, people: [{ id, name, streak, total, doneDays }] }] }]`.
+Lockable. `load({ days? })` returns `{ today, timezone, habitHour, quickLog, deletePolls, lateTicks, habits: [{ id, name, hour, days, createdDay, streak, best, total, doneDays }] }`. Actions: `create`, `rename`, `archive`, `setDay`, `setHabitHour`, `setHabitDays`, `setHour`, `setQuickLog { on }`, `setDeletePolls { on }`, `setLateTicks { on }`, `createPact { name }` and `closePact { key }` (make and end a group), and for the owner's own side of a group habit `groupDay { id, day, done }`, `groupJoin { id, on }`, `groupRename { id, name }`, `groupHour { id, hour }`, `groupDays { id, days }`, `groupStop { id }`. Each group habit in `load` carries `mine: { joined, streak, best, total, doneDays }` and `me` on the owner's entry in `people`; nobody else's days can be changed from the page. `loadFor(sender, { days? })` returns `{ today, groups: [{ key, name, habits: [{ id, name, streak, total, doneDays, together, people: [{ name, me, streak }] }] }] }` for a friend: only habits they take part in. `load` also returns `groups: [{ key, name, closed, habits: [{ id, name, hour, days, together, people: [{ id, name, streak, total, doneDays }] }] }]`.
 
 ## Privacy
 

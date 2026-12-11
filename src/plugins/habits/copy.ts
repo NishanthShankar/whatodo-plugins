@@ -7,7 +7,7 @@
  * that the parser reads back, is written with `fixed` and has one wording.
  */
 import { fixed, msg } from "../../sdk";
-import type { Batch, Cell, Days } from "./streaks";
+import { LATE_DAYS, type Batch, type Cell, type Days } from "./streaks";
 
 // ── Words the parser reads ──
 
@@ -39,6 +39,8 @@ export const SAY = {
   simpleOff: fixed("simple off"),
   deletePollsOn: fixed("delete polls on"),
   deletePollsOff: fixed("delete polls off"),
+  inGoodTime: fixed("in good time"),
+  onTheDot: fixed("on the dot"),
   newGroup: fixed("new group gym buddies"),
   closeGroup: fixed("close group gym buddies"),
 };
@@ -187,13 +189,14 @@ export const copy = {
       `_${SAY.daysGymTueThu}_ changes its days, _${SAY.daysGymEveryDay}_ puts it back`,
       `_${SAY.simpleOn}_ makes my check-in just the habit's name and streak, and lets you send just the name to log it. _${SAY.simpleOff}_ turns it off`,
       `_${SAY.deletePollsOn}_ deletes a one-habit poll once you answer it. _${SAY.deletePollsOff}_ keeps it`,
+      `_${SAY.inGoodTime}_ keeps each poll open for ${LATE_DAYS} days, so you can tick a day you forgot. Streaks count those too. _${SAY.onTheDot}_ closes each poll when the next one comes, as it does at first`,
       "",
       `*More groups:* _${SAY.newGroup}_ makes another Habits group, for a different set of habits or of people`,
       `_${SAY.groups}_ lists yours, _${SAY.closeGroup}_ ends one`,
       "",
       `*With other people:* add anyone to any Habits group. They can answer a habit's poll to do it with you, or add habits of their own. Everyone sees who did what on the poll, and _${SAY.habits}_ shows everyone's streaks`,
       "",
-      `Twice a day I send one poll with the habits that are due: morning habits at ${AT.morning}, evening ones at ${AT.evening}. Once I see when you usually answer, I send it around then. Tick what you did. You can tick more, or take a tick back, until the next day's poll. When only one habit is due I ask about it with ${YES} or ${NO}.`,
+      `Twice a day I send one poll with the habits that are due: morning habits at ${AT.morning}, evening ones at ${AT.evening}. Once I see when you usually answer, I send it around then. Tick what you did. You can tick more, or take a tick back, until the next day's poll, or for a week with _${SAY.inGoodTime}_. When only one habit is due I ask about it with ${YES} or ${NO}.`,
     ].join("\n"),
   ]),
 
