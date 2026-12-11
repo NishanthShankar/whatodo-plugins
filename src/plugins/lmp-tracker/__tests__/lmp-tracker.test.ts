@@ -352,6 +352,26 @@ describe("reminders paused: only ever because she said she is pregnant", () => {
     expect(t.reactions.at(-1)).toBe("👍");
   });
 
+  it("a ✅ on the last period shown, taken back, stops the reminders again", async () => {
+    const t = T();
+    await t.message(lmp, "lmp 3 oct");
+    await t.message(lmp, "pregnant");
+    t.setToday("2026-12-20");
+    await t.message(lmp, "lmp");
+    const ref = t.sent.at(-1)!.ref;
+    await t.react(lmp, "✅", ref);
+    expect(pregnant(t)).toBeUndefined();
+    await t.react(lmp, null, ref);
+    expect(lmps(t)).toEqual(["2026-10-03"]);
+    expect(pregnant(t)).toEqual({ since: "2026-11-16" });
+    const n = t.sent.length;
+    for (const day of ["2026-12-27", "2027-01-17", "2027-01-24"]) {
+      t.setToday(day);
+      await t.schedule(lmp, "daily");
+    }
+    expect(t.sent).toHaveLength(n);
+  });
+
   it("a ✅ on the last period shown never moves a period that has only just started", async () => {
     const t = T();
     await t.message(lmp, "lmp 12 nov");
@@ -438,13 +458,17 @@ describe("reminders paused: only ever because she said she is pregnant", () => {
     expect(pregnant(t)).toBeUndefined();
   });
 
-  it("is forgotten on its own after 42 weeks if she never comes back", async () => {
+  it("is forgotten on its own after 42 weeks if she never comes back, and nothing is sent then or after", async () => {
     const t = T();
     await t.message(lmp, "lmp 3 oct");
     await t.message(lmp, "pregnant");
-    t.setToday("2027-07-25"); // 295 days
-    await t.schedule(lmp, "daily");
+    const n = t.sent.length;
+    for (const day of ["2027-07-25", "2027-07-26", "2027-08-01", "2027-08-08", "2027-09-01", "2028-01-01"]) {
+      t.setToday(day);
+      await t.schedule(lmp, "daily");
+    }
     expect(pregnant(t)).toBeUndefined();
+    expect(t.sent).toHaveLength(n);
   });
 
   it("upgrading from 2.x moves an LMP kept only in the pregnancy record into the LMPs, once, and says nothing", async () => {

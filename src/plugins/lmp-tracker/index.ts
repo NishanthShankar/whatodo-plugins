@@ -436,10 +436,22 @@ export default definePlugin({
       // On the last period shown: only a period that is clearly a new one, never a correction of the one shown.
       if (event.ref.kind === "lmp-last" && daysBetween(event.ref.date, kit.today) < SAME_PERIOD_DAYS) return;
       await saveLmp(kit, kit.today);
-      if (paused) await kit.store.delete("pregnancy", "current");
+      if (paused) {
+        // Remembered, so taking the ✅ back stops the reminders again: a mistaken tap must not start them.
+        const was = await kit.store.get<Pregnancy>("pregnancy", "current");
+        await kit.store.put("sent", `unpaused:${kit.today}`, { since: was?.since ?? kit.today });
+        await kit.store.delete("pregnancy", "current");
+      }
       return kit.react(DONE);
     }
-    if (!event.emoji && (await kit.store.get("periods", kit.today))) await kit.store.delete("periods", kit.today);
+    if (!event.emoji && (await kit.store.get("periods", kit.today))) {
+      await kit.store.delete("periods", kit.today);
+      const was = await kit.store.get<{ since: string }>("sent", `unpaused:${kit.today}`);
+      if (was && event.ref.kind === "lmp-last") {
+        await kit.store.put("pregnancy", "current", { since: was.since });
+        await kit.store.delete("sent", `unpaused:${kit.today}`);
+      }
+    }
   },
 
   async onUpgrade(fromVersion, kit) {
