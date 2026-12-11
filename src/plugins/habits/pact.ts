@@ -65,17 +65,17 @@ interface Person {
   /** Someone else voted on their offer and was told it needs their own consent (said once). */
   told?: boolean;
   /**
-   * Their own mode, once they said one: true patient (a poll takes their ticks for LATE_DAYS
-   * days), false punctual. Unset: the owner's (kit.settings.lateTicks). Kept when the owner
+   * Their own mode, once they said one: true relaxed (a poll takes their ticks for LATE_DAYS
+   * days), false strict. Unset: the owner's (kit.settings.lateTicks). Kept when the owner
    * changes theirs; only they change it (the Maker, 2026-12-11).
    */
   late?: boolean;
 }
 
-/** "patient" or "punctual" said on its own: the mode it picks, else null. */
+/** "relaxed" or "strict" said on its own: the mode it picks, else null. */
 export function modeWord(lower: string): boolean | null {
   const w = lower.replace(/[!.]+$/, "").trim();
-  return w === SAY.patient ? true : w === SAY.punctual ? false : null;
+  return w === SAY.relaxed ? true : w === SAY.strict ? false : null;
 }
 
 /** Someone picks their mode: the owner's is the setting (and everyone's who never picked), anyone else's their own. */
@@ -85,7 +85,7 @@ export async function setMode(kit: Kit, sender: Sender | null | undefined, late:
   await kit.store.put("people", sender.id, { ...p, name: sender.name, late } as unknown as Json);
 }
 
-/** Whether this person is patient: their own pick, or the owner's when they made none. */
+/** Whether this person is relaxed: their own pick, or the owner's when they made none. */
 export async function isPatient(kit: Kit, sender: Sender | null | undefined): Promise<boolean> {
   if (!sender || sender.owner) return kit.settings.lateTicks === true;
   const p = await kit.store.get<Person>("people", sender.id);
@@ -93,19 +93,19 @@ export async function isPatient(kit: Kit, sender: Sender | null | undefined): Pr
 }
 
 /**
- * Anyone patient in this group (the owner, or someone there who picked it): then its polls stay
+ * Anyone relaxed in this group (the owner, or someone there who picked it): then its polls stay
  * open for LATE_DAYS and name their day. Someone is in a group once they take part in one of its
- * habits; a patient person who hasn't yet keeps nothing open.
+ * habits; a relaxed person who hasn't yet keeps nothing open.
  */
 export async function anyPatient(kit: Kit, group: string): Promise<boolean> {
   if (kit.settings.lateTicks === true) return true;
-  const patient = new Set((await kit.store.list<Person>("people")).filter((p) => p.data.late === true).map((p) => p.key));
-  if (!patient.size) return false;
+  const relaxed = new Set((await kit.store.list<Person>("people")).filter((p) => p.data.late === true).map((p) => p.key));
+  if (!relaxed.size) return false;
   const ids = new Set((await kit.store.list<PactHabit>("phabits")).filter((h) => h.data.pact === group).map((h) => h.key));
   if (group === MAIN) for (const h of await kit.store.list("habits")) ids.add(h.key);
   return (await kit.store.list("pjoins")).some((j) => {
     const at = j.key.indexOf(":");
-    return ids.has(j.key.slice(0, at)) && patient.has(j.key.slice(at + 1));
+    return ids.has(j.key.slice(0, at)) && relaxed.has(j.key.slice(at + 1));
   });
 }
 
@@ -128,7 +128,7 @@ async function isLatest(kit: Kit, group: string, ref: Json & { day: string }): P
 }
 
 /**
- * A punctual person's tick on a poll that is open only because someone else is patient: not
+ * A strict person's tick on a poll that is open only because someone else is relaxed: not
  * counted, and said once per person and poll. True when refused.
  */
 export async function closedFor(kit: Kit, sender: Sender | null | undefined, group: string, ref: Json & { day: string }): Promise<boolean> {
@@ -172,7 +172,7 @@ export const isBatchRef = (r: unknown): r is BatchRef =>
 
 /**
  * What a check-in last sent to a group: the day, and its polls' refs. They are closed when the
- * next one goes, unless anyone is patient (the owner's kit.settings.lateTicks, or a person's own pick): then the polls of the last
+ * next one goes, unless anyone is relaxed (the owner's kit.settings.lateTicks, or a person's own pick): then the polls of the last
  * LATE_DAYS days stay open, kept in `older`, so a day can be ticked after it is over.
  */
 export interface Sent {
@@ -496,7 +496,7 @@ export async function pactMessage(event: MessageEvent, kit: Kit, tools: Tools): 
   if (SET_UP.test(lower)) return setUp(kit, sender);
   // A group of one's own is made from one's own Zelfred, which means logging in first.
   if (!sender.owner && OWN_GROUP.test(lower)) return kit.send(copy.ownGroup());
-  // Patient or punctual: the owner's sets theirs and everyone's who never picked; anyone else's their own.
+  // Relaxed or strict: the owner's sets theirs and everyone's who never picked; anyone else's their own.
   const mode = modeWord(lower);
   if (mode !== null) {
     await setMode(kit, sender, mode);
@@ -691,7 +691,7 @@ export function distinct(labels: string[]): string[] {
  * Send a check-in's polls for several habits: twelve to a poll. Returns their refs, to close
  * when the next one goes out.
  */
-/** `on`: the day the poll names, when anyone is patient (askedOn). */
+/** `on`: the day the poll names, when anyone is relaxed (askedOn). */
 export function askBatch(kit: Kit, group: string, batch: Batch, due: Due[], shared: boolean, on: string | null): Json[] {
   const refs: Json[] = [];
   // Split evenly, so no poll is left with a single habit (a poll needs two options).

@@ -39,8 +39,8 @@ export const SAY = {
   simpleOff: fixed("simple off"),
   deletePollsOn: fixed("delete polls on"),
   deletePollsOff: fixed("delete polls off"),
-  patient: fixed("patient"),
-  punctual: fixed("punctual"),
+  relaxed: fixed("relaxed"),
+  strict: fixed("strict"),
   newGroup: fixed("new group gym buddies"),
   closeGroup: fixed("close group gym buddies"),
 };
@@ -192,20 +192,20 @@ export const copy = {
       `_${SAY.daysGymTueThu}_ changes its days, _${SAY.daysGymEveryDay}_ puts it back`,
       `_${SAY.simpleOn}_ makes my check-in just the habit's name and streak, and lets you send just the name to log it. _${SAY.simpleOff}_ turns it off`,
       `_${SAY.deletePollsOn}_ deletes a one-habit poll once you answer it. _${SAY.deletePollsOff}_ keeps it`,
-      `_${SAY.punctual}_ closes each poll for you when the next one comes. That is how I start. _${SAY.patient}_ keeps each poll open for you for ${LATE_DAYS} days, so a day you forgot still counts for your streak. In a group each person picks their own. You start as the group's owner did`,
+      `_${SAY.strict}_ closes each poll for you when the next one comes. That is how I start. _${SAY.relaxed}_ keeps each poll open for you for ${LATE_DAYS} days, so a day you forgot still counts for your streak. In a group each person picks their own. You start as the group's owner did`,
       "",
       `*More groups:* _${SAY.newGroup}_ makes another Habits group, for a different set of habits or of people`,
       `_${SAY.groups}_ lists yours, _${SAY.closeGroup}_ ends one`,
       "",
       `*With other people:* add anyone to any Habits group. They can answer a habit's poll to do it with you, or add habits of their own. Everyone sees who did what on the poll, and _${SAY.habits}_ shows everyone's streaks`,
       "",
-      `Twice a day I send one poll with the habits that are due: morning habits at ${AT.morning}, evening ones at ${AT.evening}. Once I see when you usually answer, I send it around then. Tick what you did. You can tick more, or take a tick back, until the next day's poll, or for ${LATE_DAYS} days with _${SAY.patient}_. When only one habit is due I ask about it with ${YES} or ${NO}.`,
+      `Twice a day I send one poll with the habits that are due: morning habits at ${AT.morning}, evening ones at ${AT.evening}. Once I see when you usually answer, I send it around then. Tick what you did. You can tick more, or take a tick back, until the next day's poll, or for ${LATE_DAYS} days with _${SAY.relaxed}_. When only one habit is due I ask about it with ${YES} or ${NO}.`,
     ].join("\n"),
   ]),
 
-  /** Someone punctual ticked a day whose poll is open only because someone else in the group is patient. Said once a day per person. */
+  /** Someone strict ticked a day whose poll is open only because someone else in the group is relaxed. Said once a day per person. */
   closedForYou: msg<{ name: string | null; day: string }>([
-    ({ name, day }) => `${name ? `${name}, you're` : "You're"} punctual, so ${day} has closed for you. I haven't counted that tick.`,
+    ({ name, day }) => `${name ? `${name}, you're on` : "You're on"} strict, so ${day} has closed for you. I haven't counted that tick.`,
   ]),
 
   // Not understood

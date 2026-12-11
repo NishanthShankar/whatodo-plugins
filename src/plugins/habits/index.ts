@@ -376,7 +376,7 @@ async function batchAnswer(event: AnswerEvent, kit: Kit, ref: BatchRef) {
       else await friendTick(kit, sender, id, ref.day, done);
     } else if (sender) await groupTick(kit, ref.group, id, sender, ref.day, done);
   };
-  // Punctual, on a poll kept open for someone patient: not counted.
+  // Strict, on a poll kept open for someone relaxed: not counted.
   if (await closedFor(kit, sender, ref.group, ref as unknown as Json & { day: string })) return;
   if (owner && !ref.group) await noteAnswer(kit, ref.batch, ref.day);
   for (const i of event.added ?? []) await change(i, true);
@@ -412,8 +412,8 @@ export default definePlugin({
   // only a habit's name logs it for today. Off unless turned on.
   // deletePolls: a check-in for one habit (Yes or No) is deleted once it is answered, and a
   // line says what was chosen. A list of several always stays. Off unless turned on.
-  // lateTicks ("patient"): a check-in's poll takes the owner's ticks for LATE_DAYS days, so a
-  // day can be ticked after it is over. Off ("punctual"): it closes when the next one goes.
+  // lateTicks ("relaxed"): a check-in's poll takes the owner's ticks for LATE_DAYS days, so a
+  // day can be ticked after it is over. Off ("strict"): it closes when the next one goes.
   // Everyone else in their groups starts with this and can pick their own (pact.ts, setMode).
   // checkinHour: only whether it is before noon matters now: it says which check-in habits
   // without an hour of their own are in. null: they aren't asked about.
@@ -480,7 +480,7 @@ export default definePlugin({
       return kit.react(SAVED);
     }
 
-    // "patient" / "punctual": whether a check-in's poll takes their ticks for LATE_DAYS days
+    // "relaxed" / "strict": whether a check-in's poll takes their ticks for LATE_DAYS days
     // or closes when the next one goes (the default).
     const mode = modeWord(lower);
     if (mode !== null) {
