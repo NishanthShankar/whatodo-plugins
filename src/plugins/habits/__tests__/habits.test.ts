@@ -282,7 +282,7 @@ describe("habits", () => {
     await t.schedule(habits, "checkin");
     for (const d of ["15", "16", "17", "18", "19", "20", "21"]) await evening(`2026-11-${d}`);
     // Each names its day, as several are open at once.
-    expect(t.asked[0].question).toBe("🌱 Saturday evening habits. Tick the ones you did.");
+    expect(t.asked[0].question).toBe("🌱 Evening habits, Sat 14 Nov. Tick the ones you did.");
     // The 14th's poll is still open a week on, with every one after it.
     expect(t.asked.map((a) => a.open)).toEqual(Array(8).fill(true));
     // Ticked late, on the 21st: both days logged, and the streak runs unbroken.

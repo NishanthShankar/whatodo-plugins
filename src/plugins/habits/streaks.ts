@@ -161,9 +161,15 @@ export function batchWord(text: string): number | null {
 /** With late ticks on ("in good time"), a check-in's poll takes ticks for this many days after its own. */
 export const LATE_DAYS = 7;
 
-const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const DAY_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const MONTH_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-/** The weekday a check-in names, like "Thursday": only when its poll stays open for days. */
+/**
+ * The day a check-in names, like "Sat 14 Nov": only when its poll stays open for days, so the
+ * open ones tell apart (a weekday alone repeats within the 7 days).
+ */
 export function askedOn(today: string, lateTicks: boolean): string | null {
-  return lateTicks ? WEEKDAY_NAMES[weekday(today)] : null;
+  if (!lateTicks) return null;
+  const [, m, d] = today.split("-").map(Number);
+  return `${DAY_SHORT[weekday(today)]} ${d} ${MONTH_SHORT[m - 1]}`;
 }

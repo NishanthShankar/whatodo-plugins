@@ -6,7 +6,7 @@ All notable changes to this plugin. The format follows [Keep a Changelog](https:
 
 ### Added
 - _in good time_ keeps each check-in poll open for 7 days, so a day you forgot can be ticked later. A late tick counts for the poll's own day, streaks included. _on the dot_ goes back to closing each poll when the next one comes. On the dot is the default, so nothing changes until you ask. Also a switch on the web page (`setLateTicks`). It applies to your own Habits group and the groups you made. Said in any of those groups, it changes the setting for all of them; friends can't change it.
-- With _in good time_ on, each poll names its day ("Saturday evening habits", "Did you Read on Saturday?") instead of saying today, as several are open at once.
+- With _in good time_ on, each poll names its day ("Evening habits, Sat 14 Nov", "Did you Read on Sat 14 Nov?") instead of saying today, as several are open at once.
 
 ### Data
 - New setting `lateTicks` (default `false`).

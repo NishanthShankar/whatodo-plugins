@@ -250,9 +250,11 @@ export const copy = {
   /** The question of a check-in with more than one habit: a poll where each habit done is ticked. */
   checkinBatch: msg<{ batch: Batch; simple: boolean; part: number; parts: number; on?: string | null }>([
     ({ batch, simple, part, parts, on }) => {
-      const title = on ? `${on} ${batch} habits` : batch === "morning" ? "Morning habits" : "Evening habits";
-      const when = on ? "" : " today";
-      const ask = simple ? title : batch === "morning" ? `🌱 ${title}. Tick each one you do${when}.` : `🌱 ${title}. Tick the ones you did${when}.`;
+      // With the day named (in good time), the line must hold true read days later.
+      const name = batch === "morning" ? "Morning habits" : "Evening habits";
+      const title = on ? `${name}, ${on}` : name;
+      const tick = batch === "morning" ? (on ? "Tick each one once it's done." : "Tick each one you do today.") : on ? "Tick the ones you did." : "Tick the ones you did today.";
+      const ask = simple ? title : `🌱 ${title}. ${tick}`;
       return parts > 1 ? `${ask} (${part} of ${parts})` : ask;
     },
   ]),

@@ -148,7 +148,7 @@ describe("checking in together", () => {
     const polls = t.asked.filter((a) => (a.ref as { habitId?: string })?.habitId);
     expect(polls.map((a) => a.open)).toEqual([true, true, true, true]);
     // Each names its day, as several are open at once.
-    expect(polls[0].question).toBe("🌱 Did you Gym on Tuesday?  Test 🔥 0");
+    expect(polls[0].question).toBe("🌱 Did you Gym on Tue 10 Nov?  Test 🔥 0");
     await t.answer(habits, polls[0].ref, 0, ravi);
     expect(Object.keys(t.dump()).filter((k) => k.startsWith("plogs/") && k.includes(":ravi:"))).toEqual([expect.stringMatching(/:ravi:2026-11-10$/)]);
   });
