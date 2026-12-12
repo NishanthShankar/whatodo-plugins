@@ -56,7 +56,7 @@ export default definePlugin({
   sdk: "1",
   name: "Journal",
   icon: "📓",
-  tagline: "An encrypted journal you write in WhatsApp. Lock it and only you can open it.",
+  tagline: "A diary with a lock, written in WhatsApp. Once locked, only you can open it.",
   description:
     "Every message in its WhatsApp group becomes a journal entry: words, photos, voice notes. Each one is locked as it arrives, and once you lock the journal with a key of your own nobody but you can open it, Zelfred included. Reading, searching and editing happen on the web page, after unlocking.",
   groupName: copy.groupName(),
@@ -67,8 +67,8 @@ export default definePlugin({
   // "lock-members": the journal is one person's, so nobody else is brought into the group.
   permissions: ["vault", "lock-members"],
   listing: {
-    title: "Encrypted Private Journal on WhatsApp | Zelfred",
-    description: "Write your journal in WhatsApp and read it on the web. Encrypted with a key only you hold once you lock it, so nobody else can read it. Photos too.",
+    title: "Private Diary with a Lock, Written in WhatsApp | Zelfred",
+    description: "A private diary you write in WhatsApp and lock with your face, your fingerprint or a passphrase. Once locked, only you can open it. Photos too. Free.",
     h1: "A private journal you write in WhatsApp",
   },
   welcome: copy.welcome(),
