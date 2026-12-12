@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.7.3] - 2026-12-11
+
+### Changed
+
+- Help's example for keeping two numbers at once is "flat 402 parking 17".
+
 ## [1.7.2] - 2026-12-06
 
 ### Changed

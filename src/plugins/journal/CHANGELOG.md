@@ -1,5 +1,10 @@
 # Changelog: Journal
 
+## [1.2.3] - 2026-12-11
+
+### Changed
+- The tagline and the site's title and description say the diary has a lock, in place of "encrypted" (1.2.1). How it is locked has not changed. Once locked, only its person can open it.
+
 ## [1.2.2] - 2026-11-25
 
 ### Changed
