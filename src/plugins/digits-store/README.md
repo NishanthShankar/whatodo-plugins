@@ -51,12 +51,12 @@ Send these in the group. Your own words work too.
 | Message | What happens |
 |---|---|
 | `weight 90`, `90 weight`, `my weight is 86 kg` | Kept under "weight". 👍. The very first keep is said in words instead. |
-| `waist 34 hips 39 thigh 22` | Three kept at once. 👍 |
+| `flat 402 parking 17` | Two kept at once. 👍 |
 | `height 5'6"`, `bp 120/80`, `salary 1.5 lakh`, `rent ₹25,000`, `steps 10k`, `car MH 12 AB 1234`, `flat 4B`, `mobile +91 98765 43210` | Kept as typed. The number in it (66 inches, 150000) is kept for the graph. |
 | `weight 71 yesterday` | Kept on yesterday. |
 | `Riya birthday 12/03`, `passport expires 3/3/2031` | A date, said back in words ("12 March"), day first, and reminded (see Schedules). No 👍: the words are the receipt. A short date like `bangle 2/4` is a date only with a date word next to it. |
 | `72.4` alone | Under the only label there is. With none or several: "What is 72.4?", and the next words (within the hour) name it. |
-| a new value far from the last (`waist 340` after `waist 34`) | Kept, and both said: "The one before was 34." No verdict. |
+| a new value far from the last (`rent 250000` after `rent 25000`) | Kept, and both said: "The one before was 25000." No verdict. |
 | `weight?`, `what's my weight`, `Amma ring` | The latest, with its day; with more than one kept, the first too and how many. Every label that fits the words is answered. The photo kept with the latest is sent with it. |
 | `gym`, `gym today` (a label that counts) | Adds one and says the new count: "*Gym*: 14 now." The first time, once, it adds 'To start again, send "gym 0".'; `gym 0` is kept as 0, so the next `gym` says 1. Undo or ❌ takes it back and says where it stands: "Taken out. Gym: 13." A label counts once it was seen added to one at a time twice in a row ("gym 12", "gym 13", "gym 14"; one step is not enough, as a waist can go from 30 to 31), and that is said once. Any other label's name alone gives its number back (the owner, 2026-11-26: "it'll mostly be a get"). |
 | `gym?`, `gym count`, `get gym`, `show gym` | The count, nothing added. |
